@@ -1,0 +1,118 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1120" viewBox="0 0 1600 1120" role="img" aria-labelledby="title desc"><title id="title">Carbon Passport — facility-to-product evidence architecture</title><desc id="desc">Target architecture including industrial acquisition, carbon calculations, supervised Facility Agent, maintenance and mitigation assessment, independent review and versioned passports. Tenant graph, time-series and evidence storage have separate responsibilities.</desc><defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#7c91aa"/></marker></defs><rect width="1600" height="1120" fill="#f8fafc"/><g font-family="Arial, Helvetica, sans-serif">
+<text x="40" y="53" font-size="36" font-weight="bold" fill="#132a47">Carbon Passport</text>
+<text x="40" y="88" font-size="22" font-weight="normal" fill="#52647a">Facility intelligence, carbon evidence and versioned product identity</text>
+<text x="1345" y="49" font-size="15" font-weight="bold" fill="#176e51">TARGET DESIGN</text>
+<text x="1345" y="76" font-size="15" font-weight="normal" fill="#52647a">5 December 2026</text>
+<rect x="32" y="135" width="302" height="600" rx="14" fill="#f1f5fa" stroke="#b9c9dd" stroke-width="1.5"/>
+<text x="55" y="172" font-size="22" font-weight="bold" fill="#132a47">Facility &amp; connectivity</text>
+<rect x="55" y="205" width="256" height="130" rx="14" fill="#fff" stroke="#b9c9dd" stroke-width="1.5"/>
+<text x="73" y="237" font-size="21" font-weight="bold" fill="#132a47">Measured activity</text>
+<text x="73" y="266" font-size="18" font-weight="normal" fill="#52647a">Electricity meters</text>
+<text x="73" y="290" font-size="18" font-weight="normal" fill="#52647a">Approved PLC/BMS tags</text>
+<text x="73" y="314" font-size="18" font-weight="normal" fill="#52647a">Analog / digital inputs</text>
+<rect x="55" y="385" width="256" height="105" rx="14" fill="#fff" stroke="#b9c9dd" stroke-width="1.5"/>
+<text x="73" y="417" font-size="21" font-weight="bold" fill="#132a47">SaurEdge acquisition</text>
+<text x="73" y="446" font-size="16" font-weight="normal" fill="#52647a">Compatible Instrutel hardware</text>
+<text x="73" y="470" font-size="16" font-weight="normal" fill="#52647a">Modbus / approved interfaces</text>
+<rect x="55" y="540" width="256" height="110" rx="14" fill="#fff" stroke="#b9c9dd" stroke-width="1.5"/>
+<text x="73" y="572" font-size="21" font-weight="bold" fill="#132a47">Instrutel MQTT broker</text>
+<text x="73" y="601" font-size="17" font-weight="normal" fill="#52647a">Existing pilot provider</text>
+<text x="73" y="625" font-size="17" font-weight="normal" fill="#52647a">Broker remains configurable</text>
+<path d="M183 335 V385" fill="none" stroke="#7c91aa" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="183.0,385.0 179.0,377.0 187.0,377.0" fill="#7c91aa"/>
+<path d="M183 490 V540" fill="none" stroke="#7c91aa" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="183.0,540.0 179.0,532.0 187.0,532.0" fill="#7c91aa"/>
+<text x="55" y="693" font-size="17" font-weight="bold" fill="#132a47">Read-only plant access</text>
+<text x="55" y="719" font-size="15" font-weight="normal" fill="#52647a">Device capability is commissioned.</text>
+<rect x="55" y="785" width="256" height="125" rx="14" fill="#fff" stroke="#b9c9dd" stroke-width="1.5"/>
+<text x="73" y="817" font-size="21" font-weight="bold" fill="#132a47">Additional inputs</text>
+<text x="73" y="846" font-size="17" font-weight="normal" fill="#52647a">Production and suppliers</text>
+<text x="73" y="870" font-size="17" font-weight="normal" fill="#52647a">Fuel, invoices and imports</text>
+<text x="73" y="894" font-size="17" font-weight="normal" fill="#52647a">Manual evidence</text>
+<rect x="380" y="135" width="1160" height="64" rx="14" fill="#eaf1fc" stroke="#b9c9dd" stroke-width="1.5"/>
+<text x="398" y="167" font-size="21" font-weight="bold" fill="#132a47">Operators · facility engineers · verifiers · passport officers</text>
+<rect x="380" y="235" width="1160" height="74" rx="14" fill="#eaf1fc" stroke="#b9c9dd" stroke-width="1.5"/>
+<text x="398" y="267" font-size="21" font-weight="bold" fill="#132a47">Identity and tenant gateway</text>
+<text x="398" y="296" font-size="18" font-weight="normal" fill="#52647a">Authenticated tenant, facility and engagement permissions; shared UI and protected APIs</text>
+<path d="M960 199 V235" fill="none" stroke="#7c91aa" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="960.0,235.0 956.0,227.0 964.0,227.0" fill="#7c91aa"/>
+<rect x="358" y="335" width="1206" height="370" rx="14" fill="#fff" stroke="#b9c9dd" stroke-width="1.5"/>
+<text x="380" y="365" font-size="17" font-weight="bold" fill="#52647a">Application capabilities</text>
+<rect x="380" y="385" width="250" height="110" rx="14" fill="#eaf1fc" stroke="#b9c9dd" stroke-width="1.5"/>
+<text x="398" y="417" font-size="21" font-weight="bold" fill="#132a47">Collect &amp; validate</text>
+<text x="398" y="446" font-size="16" font-weight="normal" fill="#52647a">Raw messages and quality</text>
+<text x="398" y="470" font-size="16" font-weight="normal" fill="#52647a">Decoded consumption windows</text>
+<rect x="670" y="385" width="250" height="110" rx="14" fill="#eaf1fc" stroke="#b9c9dd" stroke-width="1.5"/>
+<text x="688" y="417" font-size="21" font-weight="bold" fill="#132a47">Accounting &amp; PCF</text>
+<text x="688" y="446" font-size="16" font-weight="normal" fill="#52647a">Factors, batch allocation</text>
+<text x="688" y="470" font-size="16" font-weight="normal" fill="#52647a">Deterministic CEL calculations</text>
+<rect x="960" y="385" width="250" height="110" rx="14" fill="#eaf1fc" stroke="#b9c9dd" stroke-width="1.5"/>
+<text x="978" y="417" font-size="21" font-weight="bold" fill="#132a47">Evidence &amp; MRV</text>
+<text x="978" y="446" font-size="16" font-weight="normal" fill="#52647a">Freeze exact input versions</text>
+<text x="978" y="470" font-size="16" font-weight="normal" fill="#52647a">Independent review</text>
+<rect x="1250" y="385" width="290" height="110" rx="14" fill="#eaf1fc" stroke="#b9c9dd" stroke-width="1.5"/>
+<text x="1268" y="417" font-size="21" font-weight="bold" fill="#132a47">Carbon Passport</text>
+<text x="1268" y="446" font-size="16" font-weight="normal" fill="#52647a">Authorized versioned issuance</text>
+<text x="1268" y="470" font-size="16" font-weight="normal" fill="#52647a">Public QR and controlled export</text>
+<path d="M311 595 H345 V440 H380" fill="none" stroke="#7c91aa" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="380.0,440.0 372.0,444.0 372.0,436.0" fill="#7c91aa"/>
+<path d="M630 440 H670" fill="none" stroke="#7c91aa" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="670.0,440.0 662.0,444.0 662.0,436.0" fill="#7c91aa"/>
+<path d="M920 440 H960" fill="none" stroke="#7c91aa" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="960.0,440.0 952.0,444.0 952.0,436.0" fill="#7c91aa"/>
+<path d="M1210 440 H1250" fill="none" stroke="#7c91aa" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="1250.0,440.0 1242.0,444.0 1242.0,436.0" fill="#7c91aa"/>
+<path d="M960 309 V335" fill="none" stroke="#7c91aa" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="960.0,335.0 956.0,327.0 964.0,327.0" fill="#7c91aa"/>
+<rect x="480" y="570" width="350" height="125" rx="14" fill="#e1f7eb" stroke="#11865d" stroke-width="1.5"/>
+<text x="498" y="602" font-size="21" font-weight="bold" fill="#132a47">FACILITY AGENT</text>
+<text x="498" y="631" font-size="16" font-weight="normal" fill="#52647a">One logical agent per facility</text>
+<text x="498" y="655" font-size="16" font-weight="normal" fill="#52647a">Asset rules + bounded AI explanations</text>
+<text x="498" y="679" font-size="16" font-weight="normal" fill="#52647a">Schedules, evidence and alert suppression</text>
+<rect x="875" y="570" width="285" height="125" rx="14" fill="#e1f7eb" stroke="#11865d" stroke-width="1.5"/>
+<text x="893" y="602" font-size="21" font-weight="bold" fill="#132a47">Maintenance Desk</text>
+<text x="893" y="631" font-size="17" font-weight="normal" fill="#52647a">Assign and correct</text>
+<text x="893" y="655" font-size="17" font-weight="normal" fill="#52647a">Record action and review</text>
+<rect x="1200" y="570" width="340" height="125" rx="14" fill="#e1f7eb" stroke="#11865d" stroke-width="1.5"/>
+<text x="1218" y="602" font-size="21" font-weight="bold" fill="#132a47">Mitigation Results</text>
+<text x="1218" y="631" font-size="17" font-weight="normal" fill="#52647a">Comparable baseline and monitoring</text>
+<text x="1218" y="655" font-size="17" font-weight="normal" fill="#52647a">Assessed outcome and evidence</text>
+<path d="M505 495 V530 H550 V570" fill="none" stroke="#7c91aa" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="550.0,570.0 546.0,562.0 554.0,562.0" fill="#7c91aa"/>
+<path d="M830 625 H875" fill="none" stroke="#7c91aa" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="875.0,625.0 867.0,629.0 867.0,621.0" fill="#7c91aa"/>
+<path d="M1160 625 H1200" fill="none" stroke="#7c91aa" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="1200.0,625.0 1192.0,629.0 1192.0,621.0" fill="#7c91aa"/>
+<path d="M1370 570 V525 H1085 V495" fill="none" stroke="#7c91aa" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="1085.0,495.0 1089.0,503.0 1081.0,503.0" fill="#7c91aa"/>
+<text x="1140" y="518" font-size="15" font-weight="normal" fill="#52647a">Reviewable evidence</text>
+<path d="M311 848 H345 V325 H795 V385" fill="none" stroke="#7c91aa" stroke-width="2" stroke-linejoin="round" stroke-dasharray="6 5"/>
+<polygon points="795.0,385.0 791.0,377.0 799.0,377.0" fill="#7c91aa"/>
+<rect x="380" y="745" width="1160" height="80" rx="14" fill="#eaf1fc" stroke="#b9c9dd" stroke-width="1.5"/>
+<text x="398" y="777" font-size="21" font-weight="bold" fill="#132a47">Tenant graph platform across the application</text>
+<text x="398" y="806" font-size="18" font-weight="normal" fill="#52647a">Generated model and APIs / SDKs · subscriptions · ownership and access policy · tenant lifecycle</text>
+<path d="M555 825 V875" fill="none" stroke="#7c91aa" stroke-width="2" stroke-linejoin="round" stroke-dasharray="6 5"/>
+<polygon points="555.0,875.0 551.0,867.0 559.0,867.0" fill="#7c91aa"/>
+<path d="M945 825 V875" fill="none" stroke="#7c91aa" stroke-width="2" stroke-linejoin="round" stroke-dasharray="6 5"/>
+<polygon points="945.0,875.0 941.0,867.0 949.0,867.0" fill="#7c91aa"/>
+<path d="M1350 825 V875" fill="none" stroke="#7c91aa" stroke-width="2" stroke-linejoin="round" stroke-dasharray="6 5"/>
+<polygon points="1350.0,875.0 1346.0,867.0 1354.0,867.0" fill="#7c91aa"/>
+<rect x="380" y="875" width="350" height="145" rx="14" fill="#fff" stroke="#b9c9dd" stroke-width="1.5"/>
+<text x="398" y="907" font-size="21" font-weight="bold" fill="#132a47">Time-series database</text>
+<text x="398" y="936" font-size="17" font-weight="normal" fill="#52647a">Raw deliveries and validated metrics</text>
+<text x="398" y="960" font-size="17" font-weight="normal" fill="#52647a">Consumption and aggregate windows</text>
+<text x="398" y="984" font-size="17" font-weight="normal" fill="#52647a">Processing progress / operation keys</text>
+<rect x="770" y="875" width="350" height="145" rx="14" fill="#fff" stroke="#b9c9dd" stroke-width="1.5"/>
+<text x="788" y="907" font-size="21" font-weight="bold" fill="#132a47">Graph API &amp; etcd</text>
+<text x="788" y="936" font-size="17" font-weight="normal" fill="#52647a">Business records and relationships</text>
+<text x="788" y="960" font-size="17" font-weight="normal" fill="#52647a">Agent config, tickets and assessments</text>
+<text x="788" y="984" font-size="17" font-weight="normal" fill="#52647a">Review, versions and status</text>
+<rect x="1160" y="875" width="380" height="145" rx="14" fill="#fff" stroke="#b9c9dd" stroke-width="1.5"/>
+<text x="1178" y="907" font-size="21" font-weight="bold" fill="#132a47">Evidence object storage</text>
+<text x="1178" y="936" font-size="17" font-weight="normal" fill="#52647a">Raw archives and original documents</text>
+<text x="1178" y="960" font-size="17" font-weight="normal" fill="#52647a">Frozen manifests and source extracts</text>
+<text x="1178" y="984" font-size="17" font-weight="normal" fill="#52647a">Reports and protected exports</text>
+<text x="40" y="1073" font-size="18" font-weight="bold" fill="#132a47">Core product loop</text>
+<text x="240" y="1073" font-size="19" font-weight="normal" fill="#132a47">Observe → detect → assign → correct → assess → prepare evidence → review → issue</text>
+<text x="40" y="1101" font-size="16" font-weight="normal" fill="#52647a">Target includes existing foundations and planned features. Human approval owns corrective work, verification and issuance.</text>
+</g></svg>
