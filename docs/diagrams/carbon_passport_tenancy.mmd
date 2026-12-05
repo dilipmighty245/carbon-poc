@@ -1,0 +1,48 @@
+flowchart TB
+    Identity["Users and identity provider<br/>Validated identity and authorized tenant/engagement"]
+
+    subgraph Control["Shared platform control plane — separate admin runtime"]
+        Directory["Tenant directory and provisioning<br/>Desired and observed runtime state<br/>Admin graph API and etcd"]
+        Gateway["Authenticated tenant routing<br/>Graph gateway and application policy<br/>Quotas and explicit engagement grants"]
+        Publication["Approved public and programme projections<br/>QR/status and explicitly shared aggregates<br/>No raw-source access"]
+        Directory --> Gateway
+    end
+    Identity --> Gateway
+
+    subgraph A["Tenant A — organisation boundary"]
+        AppA["Tenant API, ingestion, Facility Agent<br/>Maintenance, calculation and review workers"]
+        GraphA["Tenant A graph API servers<br/>Generated model, authorization and admission"]
+        EtcdA[("Tenant A etcd<br/>3 members across failure domains")]
+        DBA[("Tenant A telemetry/operation database<br/>Own database role; HA database service")]
+        ObjA[("Tenant A objects and key references<br/>Evidence, archives and frozen snapshots")]
+        AppA --> GraphA --> EtcdA
+        AppA --> DBA
+        AppA --> ObjA
+    end
+
+    subgraph B["Tenant B — organisation boundary"]
+        AppB["Tenant API, ingestion, Facility Agent<br/>Maintenance, calculation and review workers"]
+        GraphB["Tenant B graph API servers<br/>Generated model, authorization and admission"]
+        EtcdB[("Tenant B etcd<br/>3 members across failure domains")]
+        DBB[("Tenant B telemetry/operation database<br/>Own database role; HA database service")]
+        ObjB[("Tenant B objects and key references<br/>Evidence, archives and frozen snapshots")]
+        AppB --> GraphB --> EtcdB
+        AppB --> DBB
+        AppB --> ObjB
+    end
+
+    Gateway -->|"Authorized route"| AppA
+    Gateway -->|"Authorized route"| AppB
+    Directory -.->|"Reconcile provisioning"| A
+    Directory -.->|"Reconcile provisioning"| B
+    AppA -.->|"Publish approved projection only"| Publication
+    AppB -.->|"Publish approved projection only"| Publication
+
+    Hosting["Shared hosting Kubernetes cluster<br/>Namespace/service-account/network boundaries for compute<br/>Per-tenant graph runtimes isolate cluster-scoped graph resources<br/>Dedicated node/database/hosting tiers where required"]
+    Hosting --- A
+    Hosting --- B
+
+    classDef control fill:#eaf1fc,stroke:#7999ca,color:#152d52
+    classDef tenant fill:#e9f7f0,stroke:#79aa94,color:#163d30
+    class Directory,Gateway,Publication control
+    class AppA,AppB,GraphA,GraphB tenant

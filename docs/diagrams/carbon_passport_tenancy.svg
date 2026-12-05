@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1160" viewBox="0 0 1600 1160" role="img" aria-labelledby="title desc"><title id="title">Carbon Passport — production tenant and deployment boundaries</title><desc id="desc">Shared platform routing directs authenticated requests into separate organisation graph runtimes, application workers and protected data. Workloads share a hosting Kubernetes cluster; cluster-scoped business resources are isolated by distinct graph API servers and etcd stores, not merely namespaces.</desc><defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#7c91aa"/></marker></defs><rect width="1600" height="1160" fill="#f8fafc"/><g font-family="Arial, Helvetica, sans-serif">
+<text x="40" y="53" font-size="36" font-weight="bold" fill="#132a47">Production tenant boundaries</text>
+<text x="40" y="88" font-size="22" font-weight="normal" fill="#52647a">Separate graph runtimes; shared hosting infrastructure with explicit data and job isolation</text>
+<rect x="40" y="155" width="300" height="120" rx="14" fill="#fff" stroke="#b9c9dd" stroke-width="1.5"/>
+<text x="58" y="187" font-size="21" font-weight="bold" fill="#132a47">Users &amp; identity provider</text>
+<text x="58" y="216" font-size="17" font-weight="normal" fill="#52647a">Validated principal</text>
+<text x="58" y="240" font-size="17" font-weight="normal" fill="#52647a">Tenant and engagement grants</text>
+<rect x="390" y="125" width="1160" height="225" rx="14" fill="#f1f5fb" stroke="#b9c9dd" stroke-width="1.5"/>
+<text x="415" y="160" font-size="22" font-weight="bold" fill="#132a47">Shared control plane — separate admin runtime</text>
+<rect x="415" y="185" width="330" height="120" rx="14" fill="#eaf1fc" stroke="#b9c9dd" stroke-width="1.5"/>
+<text x="433" y="217" font-size="21" font-weight="bold" fill="#132a47">Directory &amp; provisioning</text>
+<text x="433" y="246" font-size="16" font-weight="normal" fill="#52647a">Desired / observed tenant state</text>
+<text x="433" y="270" font-size="16" font-weight="normal" fill="#52647a">Admin graph API and etcd</text>
+<text x="433" y="294" font-size="16" font-weight="normal" fill="#52647a">Placement, policy and key references</text>
+<rect x="785" y="185" width="340" height="120" rx="14" fill="#eaf1fc" stroke="#b9c9dd" stroke-width="1.5"/>
+<text x="803" y="217" font-size="21" font-weight="bold" fill="#132a47">Authenticated routing</text>
+<text x="803" y="246" font-size="16" font-weight="normal" fill="#52647a">Tenant-aware gateway and quotas</text>
+<text x="803" y="270" font-size="16" font-weight="normal" fill="#52647a">Explicit engagement permissions</text>
+<text x="803" y="294" font-size="16" font-weight="normal" fill="#52647a">Route to authorized tenant runtime</text>
+<rect x="1165" y="185" width="360" height="120" rx="14" fill="#eaf1fc" stroke="#b9c9dd" stroke-width="1.5"/>
+<text x="1183" y="217" font-size="21" font-weight="bold" fill="#132a47">Approved projections</text>
+<text x="1183" y="246" font-size="16" font-weight="normal" fill="#52647a">Public QR and current status</text>
+<text x="1183" y="270" font-size="16" font-weight="normal" fill="#52647a">Permissioned programme aggregates</text>
+<text x="1183" y="294" font-size="16" font-weight="normal" fill="#52647a">No raw-source access</text>
+<path d="M340 215 H380 V177 H955 V185" fill="none" stroke="#7c91aa" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="955.0,185.0 951.0,177.0 959.0,177.0" fill="#7c91aa"/>
+<path d="M745 245 H785" fill="none" stroke="#7c91aa" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="785.0,245.0 777.0,249.0 777.0,241.0" fill="#7c91aa"/>
+<rect x="40" y="420" width="730" height="500" rx="14" fill="#f0f8f4" stroke="#9fbfad" stroke-width="1.5"/>
+<text x="64" y="460" font-size="25" font-weight="bold" fill="#132a47">Tenant A — organisation boundary</text>
+<rect x="65" y="490" width="680" height="90" rx="14" fill="#e1f7eb" stroke="#9fbfad" stroke-width="1.5"/>
+<text x="83" y="522" font-size="21" font-weight="bold" fill="#132a47">Tenant application and workers</text>
+<text x="83" y="551" font-size="16" font-weight="normal" fill="#52647a">API / ingestion / FACILITY AGENT / maintenance / calculation / MRV</text>
+<rect x="65" y="625" width="300" height="105" rx="14" fill="#fff" stroke="#b9c9dd" stroke-width="1.5"/>
+<text x="83" y="657" font-size="21" font-weight="bold" fill="#132a47">Tenant graph API</text>
+<text x="83" y="686" font-size="17" font-weight="normal" fill="#52647a">Generated model and policy</text>
+<text x="83" y="710" font-size="17" font-weight="normal" fill="#52647a">Authorization and admission</text>
+<rect x="410" y="625" width="335" height="105" rx="14" fill="#fff" stroke="#b9c9dd" stroke-width="1.5"/>
+<text x="428" y="657" font-size="21" font-weight="bold" fill="#132a47">Tenant etcd</text>
+<text x="428" y="686" font-size="17" font-weight="normal" fill="#52647a">Three members across domains</text>
+<text x="428" y="710" font-size="17" font-weight="normal" fill="#52647a">Own business state and history</text>
+<rect x="65" y="780" width="300" height="100" rx="14" fill="#fff" stroke="#b9c9dd" stroke-width="1.5"/>
+<text x="83" y="812" font-size="21" font-weight="bold" fill="#132a47">Telemetry / operations DB</text>
+<text x="83" y="841" font-size="17" font-weight="normal" fill="#52647a">Own database and role</text>
+<text x="83" y="865" font-size="17" font-weight="normal" fill="#52647a">HA database service</text>
+<rect x="410" y="780" width="335" height="100" rx="14" fill="#fff" stroke="#b9c9dd" stroke-width="1.5"/>
+<text x="428" y="812" font-size="21" font-weight="bold" fill="#132a47">Evidence and key references</text>
+<text x="428" y="841" font-size="16" font-weight="normal" fill="#52647a">Tenant-scoped objects and access</text>
+<text x="428" y="865" font-size="16" font-weight="normal" fill="#52647a">Archives and frozen manifests</text>
+<path d="M215 580 V625" fill="none" stroke="#7c91aa" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="215.0,625.0 211.0,617.0 219.0,617.0" fill="#7c91aa"/>
+<path d="M365 677 H410" fill="none" stroke="#7c91aa" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="410.0,677.0 402.0,681.0 402.0,673.0" fill="#7c91aa"/>
+<path d="M150 580 V600 H50 V753 H215 V780" fill="none" stroke="#7c91aa" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="215.0,780.0 211.0,772.0 219.0,772.0" fill="#7c91aa"/>
+<path d="M640 580 V600 H755 V753 H577 V780" fill="none" stroke="#7c91aa" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="577.0,780.0 573.0,772.0 581.0,772.0" fill="#7c91aa"/>
+<rect x="820" y="420" width="730" height="500" rx="14" fill="#f0f8f4" stroke="#9fbfad" stroke-width="1.5"/>
+<text x="844" y="460" font-size="25" font-weight="bold" fill="#132a47">Tenant B — organisation boundary</text>
+<rect x="845" y="490" width="680" height="90" rx="14" fill="#e1f7eb" stroke="#9fbfad" stroke-width="1.5"/>
+<text x="863" y="522" font-size="21" font-weight="bold" fill="#132a47">Tenant application and workers</text>
+<text x="863" y="551" font-size="16" font-weight="normal" fill="#52647a">API / ingestion / FACILITY AGENT / maintenance / calculation / MRV</text>
+<rect x="845" y="625" width="300" height="105" rx="14" fill="#fff" stroke="#b9c9dd" stroke-width="1.5"/>
+<text x="863" y="657" font-size="21" font-weight="bold" fill="#132a47">Tenant graph API</text>
+<text x="863" y="686" font-size="17" font-weight="normal" fill="#52647a">Generated model and policy</text>
+<text x="863" y="710" font-size="17" font-weight="normal" fill="#52647a">Authorization and admission</text>
+<rect x="1190" y="625" width="335" height="105" rx="14" fill="#fff" stroke="#b9c9dd" stroke-width="1.5"/>
+<text x="1208" y="657" font-size="21" font-weight="bold" fill="#132a47">Tenant etcd</text>
+<text x="1208" y="686" font-size="17" font-weight="normal" fill="#52647a">Three members across domains</text>
+<text x="1208" y="710" font-size="17" font-weight="normal" fill="#52647a">Own business state and history</text>
+<rect x="845" y="780" width="300" height="100" rx="14" fill="#fff" stroke="#b9c9dd" stroke-width="1.5"/>
+<text x="863" y="812" font-size="21" font-weight="bold" fill="#132a47">Telemetry / operations DB</text>
+<text x="863" y="841" font-size="17" font-weight="normal" fill="#52647a">Own database and role</text>
+<text x="863" y="865" font-size="17" font-weight="normal" fill="#52647a">HA database service</text>
+<rect x="1190" y="780" width="335" height="100" rx="14" fill="#fff" stroke="#b9c9dd" stroke-width="1.5"/>
+<text x="1208" y="812" font-size="21" font-weight="bold" fill="#132a47">Evidence and key references</text>
+<text x="1208" y="841" font-size="16" font-weight="normal" fill="#52647a">Tenant-scoped objects and access</text>
+<text x="1208" y="865" font-size="16" font-weight="normal" fill="#52647a">Archives and frozen manifests</text>
+<path d="M995 580 V625" fill="none" stroke="#7c91aa" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="995.0,625.0 991.0,617.0 999.0,617.0" fill="#7c91aa"/>
+<path d="M1145 677 H1190" fill="none" stroke="#7c91aa" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="1190.0,677.0 1182.0,681.0 1182.0,673.0" fill="#7c91aa"/>
+<path d="M930 580 V600 H830 V753 H995 V780" fill="none" stroke="#7c91aa" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="995.0,780.0 991.0,772.0 999.0,772.0" fill="#7c91aa"/>
+<path d="M1420 580 V600 H1535 V753 H1357 V780" fill="none" stroke="#7c91aa" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="1357.0,780.0 1353.0,772.0 1361.0,772.0" fill="#7c91aa"/>
+<path d="M955 305 V385 H405 V490" fill="none" stroke="#7c91aa" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="405.0,490.0 401.0,482.0 409.0,482.0" fill="#7c91aa"/>
+<path d="M955 385 H1185 V490" fill="none" stroke="#7c91aa" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="1185.0,490.0 1181.0,482.0 1189.0,482.0" fill="#7c91aa"/>
+<path d="M580 305 V365 H65 V420" fill="none" stroke="#7c91aa" stroke-width="2" stroke-linejoin="round" stroke-dasharray="6 5"/>
+<polygon points="65.0,420.0 61.0,412.0 69.0,412.0" fill="#7c91aa"/>
+<path d="M580 365 H845 V420" fill="none" stroke="#7c91aa" stroke-width="2" stroke-linejoin="round" stroke-dasharray="6 5"/>
+<polygon points="845.0,420.0 841.0,412.0 849.0,412.0" fill="#7c91aa"/>
+<text x="675" y="379" font-size="16" font-weight="normal" fill="#52647a">Authorized tenant routes</text>
+<path d="M745 535 H790 V940 H1575 V535" fill="none" stroke="#7c91aa" stroke-width="2" stroke-linejoin="round" stroke-dasharray="6 5"/>
+<polygon points="1575.0,535.0 1579.0,543.0 1571.0,543.0" fill="#7c91aa"/>
+<path d="M1525 535 H1575 V245 H1525" fill="none" stroke="#7c91aa" stroke-width="2" stroke-linejoin="round" stroke-dasharray="6 5"/>
+<polygon points="1525.0,245.0 1533.0,241.0 1533.0,249.0" fill="#7c91aa"/>
+<text x="1178" y="403" font-size="16" font-weight="normal" fill="#52647a">Publish approved fields only</text>
+<rect x="40" y="965" width="1510" height="115" rx="14" fill="#eaf1fc" stroke="#b9c9dd" stroke-width="1.5"/>
+<text x="58" y="997" font-size="21" font-weight="bold" fill="#132a47">Shared hosting Kubernetes cluster</text>
+<text x="58" y="1026" font-size="18" font-weight="normal" fill="#52647a">Namespaces, service accounts, network policies, workload quotas and failure-domain placement isolate compute.</text>
+<text x="58" y="1050" font-size="18" font-weight="normal" fill="#52647a">Separate tenant graph API servers and etcd isolate cluster-scoped graph resources. Dedicated infrastructure tiers remain available.</text>
+<text x="40" y="1120" font-size="17" font-weight="normal" fill="#52647a">Target production topology; current single-runtime pilot does not yet implement these tenant silos or HA guarantees.</text>
+</g></svg>
