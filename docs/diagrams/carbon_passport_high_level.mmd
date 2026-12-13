@@ -3,46 +3,44 @@ flowchart TB
     Access["Identity and tenant gateway<br/>Authenticated tenant, facility and engagement permissions"]
     Users --> Access
 
-    subgraph Sources["Facility and external data"]
-        Instruments["Electricity meters · approved PLC/BMS tags<br/>Analog sensors · digital machine state"]
-        Edge["SaurEdge / compatible Instrutel acquisition<br/>Modbus and approved field interfaces"]
-        Broker["Instrutel MQTT broker<br/>Configurable provider boundary"]
-        Other["Production · suppliers · fuel · invoices<br/>Approved imports and manual evidence"]
+    subgraph Sources["Industrial acquisition and external inputs"]
+        Instruments["Machines · energy meters · condition sensors<br/>Production counts · analog / digital state"]
+        Edge["SaurEdge / qualified Instrutel hardware<br/>Modbus RTU/TCP; planned OPC UA / BACnet profiles<br/>Device certificates · offline spool · hardware signing where qualified"]
+        Broker["Configurable MQTT broker / authenticated ingestion adapter<br/>Direct Saurient endpoint demonstration; vendor-broker fallback"]
+        Other["Production · suppliers · materials · fuel · logistics<br/>Approved imports and manual evidence"]
         Instruments --> Edge --> Broker
     end
 
-    subgraph Platform["Carbon Passport target application capabilities"]
-        Ingest["Collect and validate<br/>Raw delivery, decoder, quality, consumption windows"]
-        Calculate["Carbon accounting and PCF<br/>Approved factors, allocation and CEL rules"]
-        Review["Evidence and MRV<br/>Freeze exact versions; independent review"]
-        Passport["Versioned Carbon Passport<br/>Authorized issuance, public QR and controlled export"]
-        Agent["FACILITY AGENT — CORE FEATURE<br/>One logical agent per facility<br/>Deterministic rules and bounded AI explanations"]
-        Maintenance["Maintenance Desk<br/>Assign, correct, record action and review"]
-        Assessment["Mitigation Results<br/>Comparable baseline, monitoring and evidence"]
+    subgraph Platform["Carbon Passport integrated target capabilities — phased delivery"]
+        Registry["Industrial Asset Registry<br/>Facility → area → line → machine → device → sensor<br/>Effective-dated mapping, calibration and meter coverage"]
+        Ingest["Collect and Validate<br/>Original bytes · signature / provenance · event identity<br/>Quality · replay · consumption windows"]
+        Calculate["Accounting and PCF<br/>Deterministic factors, allocation and CEL<br/>Versioned Scope 1/2/3, PCF/CCF, CBAM / CCTS modules"]
+        Review["Evidence and MRV<br/>Tamper-evident frozen manifests · key history<br/>Exact review scope and independent decisions"]
+        Passport["Versioned Carbon Passport<br/>Authorized issuance · public QR · controlled export"]
+        Agent["FACILITY AGENT — one logical agent per facility<br/>Facility Master · Energy · Asset Health · Predictive Maintenance<br/>Production / OEE · Carbon · Maintenance Supervisor · Passport Evidence"]
+        Maintenance["Maintenance Desk<br/>Deduplicated incidents · human approved work · technician closure"]
+        Assessment["Mitigation Results<br/>Comparable baseline · normalization · assessed improvement"]
+        Reports["Daily machine and facility reports<br/>Energy · runtime · OEE where supported · carbon<br/>Completeness · provenance · controlled revisions"]
+        Registry -.->|"Authorized device and mapping context"| Ingest
         Ingest --> Calculate --> Review --> Passport
         Ingest --> Agent --> Maintenance --> Assessment
         Assessment -->|"Reviewable assessment evidence"| Review
+        Agent --> Reports
+        Calculate --> Reports
+        Assessment --> Reports
     end
 
-    Access --> Platform
+    Access -.->|"Authorize every API, job and tool"| Ingest
     Broker --> Ingest
     Other --> Calculate
-    Other --> Review
-
-    Graph["Tenant graph platform<br/>Ownership, generated APIs/SDKs, subscriptions<br/>Policies, workflow and version references"]
-    TS[("TimescaleDB<br/>Raw deliveries, validated measurements<br/>Consumption and aggregate windows")]
-    State[("Graph API and etcd<br/>Tenant business records and relationships<br/>Agent configuration, tickets and status")]
-    Objects[("Evidence object storage<br/>Archives, documents, frozen manifests<br/>Reports and protected exports")]
-    Platform -.->|"Shared model and policy"| Graph
-    Ingest --> TS
-    Calculate --> TS
-    Agent --> TS
-    Assessment --> TS
-    Graph --> State
-    Review --> Objects
-    Passport --> Objects
+    subgraph Foundation["Shared tenant platform and long-term storage — used by all application modules"]
+        Graph["Tenant graph API / etcd<br/>Generated APIs / SDKs · tenant policies<br/>Registry, business workflows and version references<br/>Retain store; evaluate workload before migration"]
+        TS[("TimescaleDB<br/>Raw / normalized telemetry and aggregates<br/>Durable processing and retention")]
+        Objects[("Versioned object storage<br/>Signed / raw archives · evidence extracts<br/>Frozen manifests · reports · legal holds")]
+    end
+    Platform -.->|"Shared model, policy and persistence"| Foundation
 
     classDef agent fill:#d9f8e9,stroke:#11865d,stroke-width:3px,color:#103d2f
     classDef foundation fill:#eaf1fc,stroke:#7999ca,color:#152d52
     class Agent,Maintenance,Assessment agent
-    class Ingest,Calculate,Review,Passport,Access,Graph foundation
+    class Registry,Ingest,Calculate,Review,Passport,Reports,Access,Graph foundation

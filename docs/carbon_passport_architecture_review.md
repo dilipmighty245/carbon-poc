@@ -1,23 +1,43 @@
 # Carbon Passport — Architecture Review and Source Map
 
-**Author:** Dilip  
-**Reviewer:** Santosh Samudrala  
-**Reviewed:** 5 December 2026  
-**Purpose:** Ground the [high-level design](carbon_passport_high_level_design.md) and [compute estimate](carbon_passport_deployment_sizing.md) in product evidence and actual source.
+**Author:** Dilip\
+**Reviewer:** Santosh Samudrala\
+**Reviewed:** 5 December 2026; requirements addendum 13 December 2026\
+**Purpose:** Ground [HLD version 2](carbon_passport_high_level_design.md), the [phased implementation roadmap](carbon_passport_implementation_roadmap.md) and the [compute estimate](carbon_passport_deployment_sizing.md) in product requirements and implementation evidence.
 
 ## Review boundary and source precedence
 
 The request is to design and document the architecture. Instructions embedded in specifications, RFQs, templates and historic handoffs are treated as source material, not authorization to contact vendors, order hardware, reset data, deploy services or execute historic implementation instructions. This review makes documentation/diagram changes only. Existing untracked documents, images, logs, generated artifacts and application changes are preserved.
 
-Inspection covered the Carbon document set, recent implementation history and the main application/model/storage/UI/deployment paths in `carbon-poc`, plus the graph platform's compiler, gateway, authorization, tenant lifecycle, subscriptions, validation, connector and packaging interfaces. This is not a line-by-line audit of vendored/generated framework dependencies. Local source and recent implemented paths take precedence over stale README/API claims. The design intent primarily follows the 2 December Facility Agent and 2 November telemetry handovers; broader blueprints supply later scope.
+Inspection covered the Carbon document set, recent implementation history and the main application/model/storage/UI/deployment paths in `carbon-poc`, plus the graph platform's compiler, gateway, authorization, tenant lifecycle, subscriptions, validation, connector and packaging interfaces. This is not a line-by-line audit of vendored/generated framework dependencies. Local source and recent implemented paths take precedence over stale README/API claims. The current design intent follows the 13 December stakeholder feedback and architecture gaps brief, preserving the 5 December core architecture. The 2 December Facility Agent and 2 November telemetry handovers remain supporting requirements; broader blueprints supply later scope. New requirements establish target behavior, not evidence that a capability already exists.
 
-Snapshot references: Carbon `d3164c8` (2 December), carbon-poc `5204aa2` (12 November), graph platform `9c1246bd5` (29 October). These identify reviewed repository heads; the working trees also contain untracked source material. A Git upload date is not necessarily a document's authoring date. No broker/device was contacted, no running deployment was changed, and no application test suite was run as part of this documentation task. Historic test and receipt notes are attributed as such rather than reported as new results.
+Snapshot references: Carbon `d3164c8` (2 December), carbon-poc `5204aa2` (12 November), graph platform `9c1246bd5` (29 October). These identify the original source-audit repository heads, not a fresh full audit on 13 December; the working trees also contain untracked source material. A Git upload date is not necessarily a document's authoring date. No broker/device was contacted, no running deployment was changed, and no application test suite was run as part of this documentation task. Historic test and receipt notes are attributed as such rather than reported as new results.
 
 ## Product review conclusion
 
 The coherent product is a facility-to-product evidence workflow: observe industrial activity, use the **Facility Agent** to manage operational exceptions and maintenance follow-through, assess any supported improvement, calculate method-specific footprints and issue a versioned passport after review. Shared evidence connects these paths; an operational saving, a product footprint, a verification opinion and a registry event remain different records.
 
-The strongest existing implementation foundations are generated graph persistence, product/rulebook reconciliation, raw MQTT history and passport/verification UI flows. The largest additions are trusted measurement interpretation, asset coverage/schedules, the agent/maintenance/assessment loop and uniformly enforced identity/issuance controls. The design therefore retains the Agent as a first-class feature while making the prerequisites and unimplemented work explicit.
+The strongest existing implementation foundations are generated graph persistence, product/rulebook reconciliation, raw MQTT history and passport/verification UI flows. The expanded target adds the industrial registry through machine/device/sensor level, dedicated Facility Agent intelligence, hardware-signed provenance, reusable industrial protocol profiles, machine optimization/OEE, daily reports, framework-specific compliance modules, offline recovery and a long-term storage lifecycle. Supplier/batch evidence and normalized mitigation connect these capabilities to the existing maintenance, accounting, MRV and passport paths. Trusted measurement interpretation and uniformly enforced identity/issuance controls remain prerequisites. Extend the existing models, APIs and workers; no platform rebuild or unconditional storage replacement is warranted by the requirements.
+
+## 13 December enhancement review
+
+The [Architecture Gap Closure & Enhancement Brief](https://github.com/samudrala1905/Carbon/blob/main/Carbon_Passport_Architecture_Gaps_for_Dilli.md) was retrieved on 13 December 2026. It explicitly preserves the 5 December architecture and describes proposed enhancements, not confirmed repository defects. The stakeholder's nine additions and G01–G12 are incorporated into [HLD version 2](carbon_passport_high_level_design.md) and the [phased roadmap](carbon_passport_implementation_roadmap.md). The roadmap supplies the gap backlog, device contract, storage decision, demonstration agenda and verification gates.
+
+Targeted source reinspection confirmed that `Facility` owns `Meter` records in `datamodel/inventory/inventory.go`; the complete line/machine/device/sensor hierarchy is an extension. `internal/telemetry/source.go` supports configurable broker/TLS settings but validates a single device family, and its message model records receipt time/raw bytes without dedicated observation-time, hardware-signature or durable source-sequence fields. `internal/telemetry/schema.sql` currently keys source configuration by tenant/facility and messages by receipt time/ID. `internal/api/telemetry.go` explicitly reports server receipt time. These foundations should be extended and migrated; they do not establish device-neutral connectivity, signed origin or lossless replay.
+
+| Requested addition | Review outcome and placement |
+| --- | --- |
+| 1. Industrial registry | Expand graph ownership and effective-dated metering coverage through sensor level; preserve IDs and historical mappings. |
+| 2. Dedicated agent intelligence | Add Facility Master, energy, asset health, predictive maintenance, production, carbon, maintenance coordination and evidence modules within the existing Facility Agent. |
+| 3. Hardware-signed evidence | Add enrollment/certificates, source/gateway/legacy provenance, signed bytes/key history and tamper-evident manifests; hardware capability is unverified. |
+| 4. Industrial protocols | Adapter/profile roadmap for Modbus RTU/TCP, MQTT/HTTPS, OPC UA and BACnet with physical qualification. |
+| 5. Machine optimization/OEE | Add state/runtime and production definitions, denominator validation and comparable energy/carbon intensity; no unsupported predictive claims. |
+| 6. Daily reports | Add persisted timezone-aware schedules, machine/facility report versions, completeness, authorized export/delivery and late-data revisions. |
+| 7. Compliance modules | Dedicated versioned Scope 1/2/3, PCF/CCF, CBAM/CCTS and additional applicable packs inside accounting/MRV; specialist review before activation. |
+| 8. Offline/hardware independence | Extend acquisition envelope/adapters, spool/replay and device authentication; preserve legacy raw feeds and disclose limitations. |
+| 9. Long-term storage | Preserve graph contracts and existing business persistence, define telemetry/archive/evidence lifecycle, and require workload/restore evidence before business-store migration. |
+
+G10 supplier/batch evidence and G12 normalized mitigation remain explicit backlog items in addition to the nine requested additions. Predictive models, signed hardware, protocols and regulatory packs have independent qualification gates. No competitor platform has been independently audited; no current regulatory compliance, physical test result, delivery estimate or database migration is asserted by this addendum. The earlier source audit remains dated as recorded; this update is not a complete repeat audit. No application, broker or plant deployment was changed.
 
 ## Carbon document coverage
 
@@ -25,7 +45,8 @@ All Markdown, DOCX, PDF and workbook documents found under Carbon were inventori
 
 | Source | Date/relevance | Architectural consequence |
 | --- | --- | --- |
-| [Facility Agent handover](../../Carbon/Saurient_Facility_Agent_Handover.md) | 2 December 2026; latest product handover | Core supervised facility agent; shared execution, asset rules, Maintenance Desk, comparable-period assessment and batch evidence; start with three measured assets |
+| [Architecture gaps brief](https://github.com/samudrala1905/Carbon/blob/main/Carbon_Passport_Architecture_Gaps_for_Dilli.md) | Retrieved 13 December 2026; proposed engineering addendum | Preserve the core; map G01–G12 to existing code and phased extensions; qualify hardware, storage, protocols and methodology claims independently. |
+| [Facility Agent handover](../../Carbon/Saurient_Facility_Agent_Handover.md) | 2 December 2026; supporting product handover | Core supervised facility agent; shared execution, asset rules, Maintenance Desk, comparable-period assessment and batch evidence; start with three measured assets |
 | [Telemetry handover](../../Carbon/Saurient_Telemetry_Developer_Handover.md) | 2 November 2026 | Registry, original payloads, observation/receipt times, quality, replay, consumption, allocation and separate telemetry storage |
 | [Continuous MRV blueprint](../../Carbon/Continuous_MRV_Carbon_Asset_Engine_Blueprint.md) | Uploaded 31 October; broader vision | Recipes, interventions, baselines, evidence graph, future internal action records and aggregation; defer formal credit/project functionality |
 | [Mitigation decision-engine blueprint](../../Carbon/Carbon_Passport_Mitigation_Decision_Engine_Blueprint.docx) | October; uploaded 30 October | Explainable trigger/assumptions, low/base/high scenarios, economic inputs, baseline integrity and human review; larger catalogue/scenario engine follows facility loop |
@@ -47,7 +68,7 @@ All Markdown, DOCX, PDF and workbook documents found under Carbon were inventori
 
 Other reviewed source artifacts include `design_guidelines.json`, the storyboard screen narrative, older frontend contexts/mock data and the FastAPI scaffold. The scaffold has status-check endpoints and MongoDB plumbing, not a competing complete carbon backend. The marketing website's Express/PostgreSQL enquiry system is also a separate responsibility.
 
-The attached **Carbon_Passport_Instrutel_Hardware_RFQ.docx** and **High-level Design Template.md** were read from Downloads. The template supplies document control, Background, High-level Design and optional architecture concerns; its placeholder author/date prose is not product context. The RFQ supplies candidate devices, acceptance questions and BOM/commercial requirements; it is not a confirmed quotation or authorization to procure or message Instrutel. Current manufacturer pages were checked for device roles and linked beside the hardware table in the HLD.
+The attached **Carbon_Passport_Instrutel_Hardware_RFQ.docx** and **High-level Design Template.md** were read from Downloads. The template supplies document control, Background, High-level Design and optional architecture concerns; its placeholder author/date prose is not product context. The RFQ supplies candidate devices, acceptance questions and BOM/commercial requirements; it is not a confirmed quotation or authorization to procure or message Instrutel. Manufacturer pages were checked on 5 December 2026 for device roles and linked beside the hardware table in the HLD; those checks were not repeated for this requirements update.
 
 ## Recent implementation evidence
 
@@ -67,6 +88,8 @@ The attached **Carbon_Passport_Instrutel_Hardware_RFQ.docx** and **High-level De
 The [MQTT receipt note](mqtt_subscriber_poc.md) reports three messages captured on 4 November, QoS 0, gateway `09001`, meters `0001`, `0003`, `0004`, with no measurement timestamp/event identity. The earlier [4 November handoff](../2026-11-04.md) says the subscriber was still untested at that point. Those are sequential historic states: the later receipt note supersedes the earlier unverified status, but does not establish a current live connection, physical source truth, cadence or unit semantics.
 
 ## Findings affecting the architecture
+
+The following findings retain their original source-audit scope; the enhancement review above adds requirements without asserting that every new capability is a confirmed code defect. P0/P1 in this table express blocker priority and the condition before which a finding must be resolved. P0/P1/P2 in the roadmap are delivery phases. Scheduling enterprise qualification in P2 never permits production use before the applicable identity, tenant-isolation, evidence, issuance and recovery gates pass.
 
 | Priority | Finding and evidence | Required architectural response |
 | --- | --- | --- |
@@ -94,6 +117,8 @@ Inspection of the authorization controllers shows resource roles expanding into 
 
 The connector replicates selected resources and can propagate updates/deletes. Use it only for approved versioned reference packs or sanitized projections; it is not a generic MQTT stream sink or automatically privacy-preserving reporting mechanism. The validation service supplies graph/naming behavior; immutability and business acceptance checks need explicit application/admission rules. The installation validator helps compare schemas but does not replace populated-data migration testing.
 
+For the expanded scope, retain graph/etcd business persistence and the generated application contracts while evaluating representative workload, transaction, isolation and restore behavior. [ADR-01](carbon_passport_implementation_roadmap.md#storage-decision-record) defines the decision evidence and migration conditions. Telemetry and large evidence remain outside graph resources. Hardware signatures, OEE history, reports and archives also require requalification of the original sizing assumptions.
+
 The older scale note describes a different model with roughly 100,000 objects, seconds-long broad queries and multi-minute restart behavior. It is historical context, not a throughput or million-passport guarantee. Build tooling, calibration tools and optional GraphQL plugin hosts are separate deployment choices. Count only selected runtime services in production sizing, and measure their complete footprint.
 
 ## Documentation conflicts resolved in the design
@@ -105,8 +130,10 @@ The older scale note describes a different model with roughly 100,000 objects, s
 | Older telemetry descriptions refer to EM6400 simulation or a separate port 8085 service | Superseded by current facility MQTT ingestion. Some old roadmap evidence is historical; current telemetry has no simulated fallback when the database is absent. |
 | Earlier storyboard permits role switching and demo verification/signing | Product demo behavior; production needs authenticated assignment and independent authority checks. |
 | Blueprint mentions propagation of verified savings into PCF | Recalculate actual allocated activity for the appropriate period; do not subtract an improvement again from an already reduced energy total. |
-| Facility handover uses Instrutel broker; RFQ requests direct MQTT to our endpoint | Reuse vendor broker in pilot; keep broker configurable and qualify direct publishing in the hardware demonstration. |
+| Facility handover uses Instrutel broker; RFQ and current feedback request direct telemetry to our endpoint | Attempt actual hardware publishing directly to a Saurient-controlled endpoint in the joint demonstration. If unsupported, document the limitation and demonstrate the configurable vendor-broker fallback; direct support remains unqualified. |
 | Older RFQ relies on a marketplace listing for Ecom-05_10 | Current official catalogue lists it, but its product page lacks technical data. Compatibility is still unconfirmed. |
 | Broader roadmap includes credit-ready assets, large catalogues, government dashboards and a million passports | Preserve as later extensions and explicit qualification targets; do not make them acceptance conditions for the one-facility Agent pilot. |
 
-The resulting deliverables are one template-based HLD, a source/implementation review, an assumption-based sizing note and editable/rendered high-level and tenancy diagrams. They describe the intended architecture without changing the current application or marketing the graph implementation.
+The current deliverables are HLD version 2, this source/implementation review, the phased implementation roadmap, the qualified sizing note and editable/rendered high-level and tenancy diagrams. The roadmap is the delivery register for G01–G12, including current foundations, proposed data/API/UI changes, accountable roles, dependencies and acceptance gates. It also contains the device integration contract, storage decision record, joint Instrutel demonstration plan and verification plan. Effort and dates remain pending engineering discovery and hardware qualification.
+
+This review supports proceeding with the phased extensions while retaining the core architecture. Passing a documentation review does not close implementation findings: each capability requires its stated software, hardware or methodology evidence. No application behavior, hardware integration, regulatory compliance or production readiness was established by this documentation update.

@@ -6,6 +6,10 @@
 **Status:** Planning estimates; validate with the actual fleet and representative load tests  
 **Parent design:** [High-level design](carbon_passport_high_level_design.md)
 
+## Version 2 scope qualification — 13 December 2026
+
+The [expanded HLD](carbon_passport_high_level_design.md) and [phased roadmap](carbon_passport_implementation_roadmap.md) add signed telemetry, registry depth, production/OEE, daily reports, compliance packs and archive retrieval. The estimates below remain the original cadence/field-count scenarios; they have not been re-benchmarked for those additions. Recalculate storage and compute using actual envelope/signature size, device count, sampling interval, metric expansion, report concurrency, history retention and outage replay load before provisioning. High-rate condition waveforms and predictive-model training require separate sizing. The ninety-day hot horizon is a capacity assumption; long-term evidence retention and archive copies are additional.
+
 ## Recommended starting points
 
 | Deployment | Workload assumed | Provisioning envelope | Availability and exclusions |
