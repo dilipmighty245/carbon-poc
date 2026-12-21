@@ -47,6 +47,9 @@ a later schema; it must not be assigned wholesale to each facility.
 
 ## Payload dictionary: observations versus interpretation
 
+See the [telemetry JSON field reference](telemetry_json_fields.md) for application
+metadata, meter field explanations, and the saved snapshot verification.
+
 Evidence is the three local captures described in `mqtt_subscriber_poc.md`.
 Definitions and scaling are **not vendor-confirmed**. Preserve raw values;
 do not silently map this payload into the older EM6400 schema.
