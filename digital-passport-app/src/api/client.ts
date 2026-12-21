@@ -920,3 +920,16 @@ export async function getFacilityTelemetry(facilityId: string, signal?: AbortSig
   }
   return response.json();
 }
+
+/** Latest delivery plus subscription state; a lightweight per-facility health check. */
+export async function getFacilityLatest(facilityId: string, signal?: AbortSignal): Promise<TelemetryResponse> {
+  const response = await fetch(`${API_BASE_URL}/telemetry/latest?${new URLSearchParams({ facility_id: facilityId })}`, {
+    signal,
+    headers: { 'X-Tenant-ID': getActiveTenantId(), Authorization: `Bearer ${localStorage.getItem('saurient_auth_token') || ''}` },
+  });
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({}));
+    throw new Error(error.error || `Telemetry request failed (${response.status})`);
+  }
+  return response.json();
+}

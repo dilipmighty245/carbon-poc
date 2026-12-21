@@ -2,18 +2,21 @@ import React, { useState } from 'react';
 import { Factory, X, Trash2, Activity } from 'lucide-react';
 import type { Facility } from '../OrgFacilitiesTab';
 import { DataStateBadge } from './DataStateBadge';
+import { FacilityStatusBadge } from './FacilityStatusBadge';
+import type { FacilityStatus } from './facilityStatus';
 
 type Tab = 'Overview' | 'Hierarchy' | 'Source';
 const TABS: Tab[] = ['Overview', 'Hierarchy', 'Source'];
 
 interface Props {
   facility: Facility;
+  status: FacilityStatus;
   onClose: () => void;
   onDelete: (id: string) => void;
   onOpenTelemetry: (facility: Facility) => void;
 }
 
-export const FacilityDetailDrawer: React.FC<Props> = ({ facility, onClose, onDelete, onOpenTelemetry }) => {
+export const FacilityDetailDrawer: React.FC<Props> = ({ facility, status, onClose, onDelete, onOpenTelemetry }) => {
   const [tab, setTab] = useState<Tab>('Overview');
 
   return (
@@ -49,7 +52,7 @@ export const FacilityDetailDrawer: React.FC<Props> = ({ facility, onClose, onDel
         <div role="tabpanel" className="p-6 space-y-6 overflow-y-auto flex-1 text-xs">
           {tab === 'Overview' && <OverviewPanel f={facility} />}
           {tab === 'Hierarchy' && <HierarchyPanel f={facility} onOpenTelemetry={onOpenTelemetry} />}
-          {tab === 'Source' && <SourcePanel f={facility} onOpenTelemetry={onOpenTelemetry} />}
+          {tab === 'Source' && <SourcePanel f={facility} status={status} onOpenTelemetry={onOpenTelemetry} />}
         </div>
 
         <div className="p-4 border-t border-slate-200 bg-slate-50 flex items-center justify-between">
@@ -169,7 +172,7 @@ const Row: React.FC<{ label: string; children: React.ReactNode }> = ({ label, ch
   </div>
 );
 
-const SourcePanel: React.FC<{ f: Facility; onOpenTelemetry: (f: Facility) => void }> = ({ f, onOpenTelemetry }) => {
+const SourcePanel: React.FC<{ f: Facility; status: FacilityStatus; onOpenTelemetry: (f: Facility) => void }> = ({ f, status, onOpenTelemetry }) => {
   const t = f.telemetry;
   if (!t) {
     return (
@@ -183,6 +186,8 @@ const SourcePanel: React.FC<{ f: Facility; onOpenTelemetry: (f: Facility) => voi
     <div className="space-y-4">
       <div className="flex items-center gap-2"><h4 className="font-bold text-slate-900 text-sm">Telemetry source</h4><DataStateBadge state="receipt-time" /></div>
       <dl className="p-4 bg-slate-50 rounded-xl border border-slate-200/80">
+        <Row label="Status"><FacilityStatusBadge status={status} /></Row>
+        <Row label="Status detail"><span className="font-medium text-slate-600">{status.detail}</span></Row>
         <Row label="Device">{t.device}</Row>
         <Row label="Gateway serial">{t.gateway_serial}</Row>
         <Row label="Broker">{t.host}:{t.port}</Row>

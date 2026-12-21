@@ -3,6 +3,9 @@ import { getOrgFacilities, saveOrgFacility, deleteOrgFacility, type TelemetrySou
 import { LiveTelemetryModal } from '../../telemetry/LiveTelemetryModal';
 import { FacilityDetailDrawer } from './facility/FacilityDetailDrawer';
 import { DataStateBadge, isEmissionsUnknown } from './facility/DataStateBadge';
+import { FacilityStatusBadge } from './facility/FacilityStatusBadge';
+import { deriveFacilityStatus } from './facility/facilityStatus';
+import { useFacilityStatuses } from './facility/useFacilityStatuses';
 import {
   Factory,
   MapPin,
@@ -101,6 +104,10 @@ export const OrgFacilitiesTab: React.FC = () => {
       (f.id || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
       (f.country || '').toLowerCase().includes(searchQuery.toLowerCase())
   );
+
+  const statuses = useFacilityStatuses(facilitiesList.filter((f) => f.telemetry).map((f) => f.id));
+  const statusOf = (f: Facility) =>
+    deriveFacilityStatus({ hasSource: !!f.telemetry, response: statuses[f.id]?.response, error: statuses[f.id]?.error });
 
   const [activeTelemetryMeter, setActiveTelemetryMeter] = useState<{
     facilityId: string;
@@ -334,9 +341,7 @@ export const OrgFacilitiesTab: React.FC = () => {
                     <Activity className="w-3 h-3 text-emerald-600 animate-pulse" />
                     <span>Telemetry</span>
                   </button>
-                  <span className="bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold px-2.5 py-1 rounded-md">
-                    {f.readiness}
-                  </span>
+                  <FacilityStatusBadge status={statusOf(f)} />
                 </div>
               </div>
 
@@ -405,9 +410,7 @@ export const OrgFacilitiesTab: React.FC = () => {
                   </td>
                   <td className="py-3.5 px-4 font-mono font-bold text-slate-900">{isEmissionsUnknown(f.emissions) ? 'Not calculated' : f.emissions}</td>
                   <td className="py-3.5 px-4">
-                    <span className="bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold px-2 py-0.5 rounded">
-                      {f.readiness}
-                    </span>
+                    <FacilityStatusBadge status={statusOf(f)} compact />
                   </td>
                   <td className="py-3.5 px-4 text-right">
                     <div className="flex items-center justify-end gap-1.5">
@@ -443,6 +446,7 @@ export const OrgFacilitiesTab: React.FC = () => {
       {selectedFacility && (
         <FacilityDetailDrawer
           facility={selectedFacility}
+          status={statusOf(selectedFacility)}
           onClose={() => setSelectedFacility(null)}
           onDelete={handleDeleteFacility}
           onOpenTelemetry={(fac) => setActiveTelemetryMeter({ facilityId: fac.id, facilityName: fac.name })}
