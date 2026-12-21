@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { getOrgFacilities, saveOrgFacility, deleteOrgFacility, type TelemetrySource } from '../../../api/client';
 import { LiveTelemetryModal } from '../../telemetry/LiveTelemetryModal';
+import { FacilityDetailDrawer } from './facility/FacilityDetailDrawer';
+import { DataStateBadge, isEmissionsUnknown } from './facility/DataStateBadge';
 import {
   Factory,
   MapPin,
@@ -18,7 +20,6 @@ import {
   Zap,
   Globe,
   PlusCircle,
-  Trash2,
   Activity,
   Radio
 } from 'lucide-react';
@@ -153,11 +154,13 @@ export const OrgFacilitiesTab: React.FC = () => {
     0
   );
 
+  // Facilities without a telemetry source have unknown completeness; exclude them rather than count them as 0%.
+  const connectedFacilities = facilitiesList.filter((f) => f.telemetry);
   const avgCompleteness =
-    activeSitesCount > 0
+    connectedFacilities.length > 0
       ? Math.round(
-          facilitiesList.reduce((sum, f) => sum + (f.dataCompleteness || 0), 0) /
-            activeSitesCount
+          connectedFacilities.reduce((sum, f) => sum + (f.dataCompleteness || 0), 0) /
+            connectedFacilities.length
         )
       : 0;
 
@@ -209,7 +212,7 @@ export const OrgFacilitiesTab: React.FC = () => {
           <div>
             <span className="text-[10px] font-mono font-bold text-slate-400 uppercase block">Avg Data Completeness</span>
             <span className="text-xl font-black text-emerald-700">
-              {activeSitesCount > 0 ? `${avgCompleteness}%` : '0%'}
+              {totalConfiguredGateways > 0 ? `${avgCompleteness}%` : '—'}
             </span>
           </div>
         </div>
@@ -222,7 +225,7 @@ export const OrgFacilitiesTab: React.FC = () => {
             <span className="text-[10px] font-mono font-bold text-slate-400 uppercase block">Total Emissions Scope</span>
             <span className="text-xl font-black text-slate-900">
               {activeSitesCount === 0 || totalEmissionsVal === 0
-                ? '0 tCO₂e'
+                ? 'Not calculated'
                 : `${Math.round(totalEmissionsVal).toLocaleString()} tCO₂e`}
             </span>
           </div>
@@ -346,12 +349,12 @@ export const OrgFacilitiesTab: React.FC = () => {
               <div className="space-y-1">
                 <div className="flex justify-between text-[11px] font-mono font-bold">
                   <span className="text-slate-500">Data Completeness</span>
-                  <span className="text-emerald-700">{f.dataCompleteness}%</span>
+                  {f.telemetry ? <span className="text-emerald-700">{f.dataCompleteness}%</span> : <DataStateBadge state="unavailable" />}
                 </div>
                 <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
                   <div
                     className="h-full bg-emerald-600 rounded-full transition-all"
-                    style={{ width: `${f.dataCompleteness}%` }}
+                    style={{ width: f.telemetry ? `${f.dataCompleteness}%` : '0%' }}
                   />
                 </div>
               </div>
@@ -364,7 +367,7 @@ export const OrgFacilitiesTab: React.FC = () => {
                     <span><strong className="text-slate-900">{f.telemetry ? 1 : 0}</strong> WG-05 gateway</span>
                   </span>
                 </div>
-                <span className="font-mono font-bold text-slate-900">{f.emissions || '0 tCO₂e'}</span>
+                <span className="font-mono font-bold text-slate-900">{isEmissionsUnknown(f.emissions) ? 'Not calculated' : f.emissions}</span>
               </div>
             </div>
           ))}
@@ -395,12 +398,12 @@ export const OrgFacilitiesTab: React.FC = () => {
                   <td className="py-3.5 px-4">
                     <div className="flex items-center gap-2">
                       <div className="w-20 h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                        <div className="h-full bg-emerald-600 rounded-full" style={{ width: `${f.dataCompleteness}%` }} />
+                        <div className="h-full bg-emerald-600 rounded-full" style={{ width: f.telemetry ? `${f.dataCompleteness}%` : '0%' }} />
                       </div>
-                      <span className="font-mono text-[10px] font-bold text-slate-700">{f.dataCompleteness}%</span>
+                      {f.telemetry ? <span className="font-mono text-[10px] font-bold text-slate-700">{f.dataCompleteness}%</span> : <DataStateBadge state="unavailable" />}
                     </div>
                   </td>
-                  <td className="py-3.5 px-4 font-mono font-bold text-slate-900">{f.emissions || '0 tCO₂e'}</td>
+                  <td className="py-3.5 px-4 font-mono font-bold text-slate-900">{isEmissionsUnknown(f.emissions) ? 'Not calculated' : f.emissions}</td>
                   <td className="py-3.5 px-4">
                     <span className="bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold px-2 py-0.5 rounded">
                       {f.readiness}
@@ -438,148 +441,12 @@ export const OrgFacilitiesTab: React.FC = () => {
 
       {/* Facility Detail Drawer */}
       {selectedFacility && (
-        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex justify-end">
-          <div className="bg-white w-full max-w-xl h-full shadow-2xl border-l border-slate-200 flex flex-col justify-between overflow-hidden animate-in slide-in-from-right">
-            <div className="p-6 border-b border-slate-200 flex items-center justify-between bg-slate-50">
-              <div className="flex items-center gap-3">
-                <div className="p-3 bg-emerald-50 text-emerald-800 rounded-xl">
-                  <Factory className="w-6 h-6" />
-                </div>
-                <div>
-                  <span className="text-[10px] font-mono text-slate-400 font-bold uppercase">{selectedFacility.id}</span>
-                  <h3 className="font-bold text-slate-900 text-lg">{selectedFacility.name}</h3>
-                </div>
-              </div>
-              <button onClick={() => setSelectedFacility(null)} className="p-1 text-slate-400 hover:text-slate-600 rounded-lg">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="p-6 space-y-6 overflow-y-auto flex-1 text-xs">
-              <div className="grid grid-cols-2 gap-3 p-4 bg-slate-50 rounded-xl border border-slate-200/80">
-                <div>
-                  <span className="text-[10px] font-mono text-slate-400 uppercase block">Facility Type</span>
-                  <span className="font-bold text-slate-900">{selectedFacility.type}</span>
-                </div>
-                <div>
-                  <span className="text-[10px] font-mono text-slate-400 uppercase block">Capacity</span>
-                  <span className="font-bold text-slate-900">{selectedFacility.productionCapacity}</span>
-                </div>
-                <div className="col-span-2 pt-2 border-t border-slate-200/60">
-                  <span className="text-[10px] font-mono text-slate-400 uppercase block">Physical Address</span>
-                  <span className="font-bold text-slate-900">{selectedFacility.address}</span>
-                </div>
-              </div>
-
-              {/* Operations Manager */}
-              <div className="p-4 bg-emerald-50/50 rounded-xl border border-emerald-100 space-y-2">
-                <span className="text-[10px] font-mono font-bold text-emerald-800 uppercase block">Operations Manager</span>
-                <div className="flex items-center justify-between">
-                  <div>
-                    <h4 className="font-bold text-slate-900 text-sm">{selectedFacility.manager?.name || 'Unassigned'}</h4>
-                    <p className="text-slate-500 font-medium text-[11px]">{selectedFacility.manager?.title || ''}</p>
-                  </div>
-                  <span className="font-mono text-[11px] text-slate-600 font-medium">{selectedFacility.manager?.email || ''}</span>
-                </div>
-              </div>
-
-              {/* Energy Mix & Utilities */}
-              <div className="space-y-3">
-                <h4 className="font-bold text-slate-900 text-sm">Energy Mix & Utility Connectivity</h4>
-                <div className="flex flex-wrap gap-2">
-                  {(selectedFacility.energySources || []).map((e, idx) => (
-                    <span key={idx} className="bg-slate-100 text-slate-800 font-medium px-3 py-1 rounded-lg text-xs border border-slate-200">
-                      ⚡ {e}
-                    </span>
-                  ))}
-                  {(selectedFacility.utilities || []).map((u, idx) => (
-                    <span key={idx} className="bg-slate-100 text-slate-800 font-medium px-3 py-1 rounded-lg text-xs border border-slate-200">
-                      💧 {u}
-                    </span>
-                  ))}
-                </div>
-              </div>
-
-              {/* Data Hierarchy Tree */}
-              <div className="space-y-3 pt-2">
-                <div className="flex items-center justify-between">
-                  <h4 className="font-bold text-slate-900 text-sm">Telemetry Data Hierarchy</h4>
-                  <span className="text-[10px] font-mono text-slate-400">Organisation → Facility → Process → Line → Meter</span>
-                </div>
-
-                <div className="p-4 bg-slate-50/80 rounded-2xl border border-slate-200 space-y-2 text-xs font-mono">
-                  {/* Root Node: Facility */}
-                  <div className="flex items-center gap-2 p-2.5 bg-emerald-50 text-emerald-900 rounded-xl border border-emerald-200 font-bold">
-                    <span>🏢 {selectedFacility.name} ({selectedFacility.id})</span>
-                  </div>
-
-                  {/* Level 1: Processes */}
-                  {(selectedFacility.processTree || []).map((proc) => (
-                    <div key={proc.id} className="pl-4 border-l-2 border-slate-300 space-y-2 my-1">
-                      <div className="flex items-center gap-2 p-2 bg-sky-50 text-sky-900 rounded-xl border border-sky-200 font-semibold">
-                        <span>⚙️ Process: {proc.name} ({proc.id})</span>
-                      </div>
-
-                      {/* Level 2: Lines */}
-                      {(proc.lines || []).map((line) => (
-                        <div key={line.id} className="pl-4 border-l-2 border-slate-300 space-y-2 my-1">
-                          <div className="flex items-center gap-2 p-2 bg-slate-100 text-slate-800 rounded-xl border border-slate-200 font-medium">
-                            <span>🏭 Line: {line.name} ({line.id})</span>
-                          </div>
-
-                          {/* Level 3: Meters / Sensors */}
-                          {(line.meters || []).map((meter, mIdx) => (
-                            <div key={mIdx} className="pl-4 border-l-2 border-emerald-400 my-1">
-                              <div className="flex items-center justify-between p-2.5 bg-white text-emerald-800 rounded-xl border border-emerald-100 font-mono text-[11px] gap-2">
-                                <div className="flex items-center gap-2 min-w-0">
-                                  <span>📡</span>
-                                  <span className="font-bold truncate">{meter.name}</span>
-                                </div>
-                                <div className="flex items-center gap-2 shrink-0">
-                                  <span className="text-[9px] bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded border border-emerald-200 font-bold">
-                                    {meter.type}
-                                  </span>
-                                  <button
-                                    onClick={() => {
-                                      setActiveTelemetryMeter({
-                                        facilityId: selectedFacility.id,
-                                        facilityName: selectedFacility.name,
-                                      });
-                                    }}
-                                    className="flex items-center gap-1 px-2.5 py-1 bg-emerald-700 hover:bg-emerald-800 text-white font-sans font-bold text-[10px] rounded-lg transition-colors shadow-xs"
-                                  >
-                                    <Activity className="w-3 h-3 animate-pulse" />
-                                    <span>Live Feed</span>
-                                  </button>
-                                </div>
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      ))}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            <div className="p-4 border-t border-slate-200 bg-slate-50 flex items-center justify-between">
-              <button
-                onClick={() => handleDeleteFacility(selectedFacility.id)}
-                className="px-4 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-xs rounded-xl border border-rose-200 flex items-center gap-1.5 transition-colors"
-              >
-                <Trash2 className="w-3.5 h-3.5 text-rose-600" />
-                <span>Delete Facility</span>
-              </button>
-              <button
-                onClick={() => setSelectedFacility(null)}
-                className="px-4 py-2 bg-slate-900 text-white font-bold text-xs rounded-xl hover:bg-slate-800"
-              >
-                Close View
-              </button>
-            </div>
-          </div>
-        </div>
+        <FacilityDetailDrawer
+          facility={selectedFacility}
+          onClose={() => setSelectedFacility(null)}
+          onDelete={handleDeleteFacility}
+          onOpenTelemetry={(fac) => setActiveTelemetryMeter({ facilityId: fac.id, facilityName: fac.name })}
+        />
       )}
 
       {/* Add Facility Modal */}
