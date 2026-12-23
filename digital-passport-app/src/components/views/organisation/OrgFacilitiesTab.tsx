@@ -70,15 +70,15 @@ export const OrgFacilitiesTab: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedFacility, setSelectedFacility] = useState<Facility | null>(null);
   const [isAddOpen, setIsAddOpen] = useState(false);
+  const [loadState, setLoadState] = useState<'loading' | 'loaded' | 'error'>('loading');
 
   useEffect(() => {
     getOrgFacilities()
       .then((data) => {
-        if (Array.isArray(data)) {
-          setFacilitiesList(data);
-        }
+        setFacilitiesList(Array.isArray(data) ? data : []);
+        setLoadState('loaded');
       })
-      .catch((err) => console.warn('Failed to fetch facilities from backend:', err));
+      .catch(() => setLoadState('error'));
   }, []);
 
   // New facility form state
@@ -186,6 +186,11 @@ export const OrgFacilitiesTab: React.FC = () => {
   return (
     <div className="space-y-6">
       {saveError && !isAddOpen && <p role="alert" className="text-red-700">{saveError}</p>}
+      {loadState === 'error' && (
+        <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-red-700">
+          Facilities could not be loaded from the server, so the list below is not the organisation's real state. Reload to retry.
+        </p>
+      )}
       {/* Top Stats Bar */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex items-center gap-3">
@@ -290,15 +295,17 @@ export const OrgFacilitiesTab: React.FC = () => {
           </div>
           <div className="max-w-md mx-auto space-y-1.5">
             <h3 className="text-base font-black text-slate-900 tracking-tight">
-              {facilitiesList.length === 0 ? 'No Operating Facilities Registered' : 'No Facilities Match Search'}
+              {loadState === 'loading' ? 'Loading facilities…' : loadState === 'error' ? 'Facilities unavailable' : facilitiesList.length === 0 ? 'No Operating Facilities Registered' : 'No Facilities Match Search'}
             </h3>
             <p className="text-xs text-slate-500 leading-relaxed">
-              {facilitiesList.length === 0
+              {loadState !== 'loaded'
+                ? ''
+                : facilitiesList.length === 0
                 ? 'Register a facility and select SaurEdge/WG-05 to receive MQTT readings from its gateway. Configure the broker and topic during setup.'
                 : 'Try adjusting your search criteria or clear active filters.'}
             </p>
           </div>
-          {facilitiesList.length === 0 && (
+          {loadState === 'loaded' && facilitiesList.length === 0 && (
             <button
               onClick={() => setIsAddOpen(true)}
               className="px-5 py-2.5 bg-emerald-800 hover:bg-emerald-900 text-white font-bold text-xs rounded-xl shadow-xs transition-colors inline-flex items-center gap-2"

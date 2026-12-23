@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	nexus_client "saurient-platform/build/nexus-client"
@@ -853,5 +854,42 @@ func TestOrganisationCannotAssignAuthorityRoles(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestOrganisationHandler_LocalisationIsNeverInvented(t *testing.T) {
+	client := nexus_client.NewFakeClient()
+	_, _ = nexus.EnsureGraphRoots(context.Background(), client)
+	handler := NewOrganisationHandlerWithClient(client, nexus.GetNexusEngine())
+	mux := http.NewServeMux()
+	handler.RegisterRoutes(mux)
+	tenantID := "tenant-localisation-test"
+
+	call := func(method string, body string) *httptest.ResponseRecorder {
+		var r *http.Request
+		if body == "" {
+			r = httptest.NewRequest(method, "/api/v1/organisation/localisation", nil)
+		} else {
+			r = httptest.NewRequest(method, "/api/v1/organisation/localisation", strings.NewReader(body))
+		}
+		r.Header.Set("X-Tenant-ID", tenantID)
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, r)
+		return w
+	}
+
+	// Nothing saved: no default country, currency or timezone is made up.
+	w := call(http.MethodGet, "")
+	if w.Code != http.StatusNotFound || strings.Contains(w.Body.String(), "Netherlands") || strings.Contains(w.Body.String(), "EUR") {
+		t.Fatalf("unconfigured localisation must be 404 without invented values, got %d %s", w.Code, w.Body.String())
+	}
+
+	// What the organisation saves is what it gets back.
+	if w = call(http.MethodPut, `{"country":"India (IN)","currency":"INR","timezone":"IST (UTC+5:30)"}`); w.Code != http.StatusOK {
+		t.Fatalf("save: %d %s", w.Code, w.Body.String())
+	}
+	w = call(http.MethodGet, "")
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"country":"India (IN)"`) {
+		t.Fatalf("saved localisation not returned: %d %s", w.Code, w.Body.String())
 	}
 }

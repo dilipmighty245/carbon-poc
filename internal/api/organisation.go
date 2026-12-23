@@ -1183,16 +1183,16 @@ func (h *OrganisationHandler) HandleLocalisation(w http.ResponseWriter, r *http.
 	switch r.Method {
 	case http.MethodGet:
 		loc, err := h.engine.GetLocalisation(ctx)
-		if err != nil || loc == nil {
-			loc = &nexus.LocalisationModel{
-				TenantID:   tenantID,
-				Country:    "Netherlands",
-				Currency:   "EUR",
-				Timezone:   "Europe/Amsterdam",
-				Language:   "en",
-				Units:      json.RawMessage(`{"mass":"kg","energy":"kWh","carbon":"kgCO2e"}`),
-				Regulatory: json.RawMessage(`{"cbamReporting":true,"iso14067":true}`),
-			}
+		if err != nil {
+			writeJSONError(w, "localisation settings are unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		// The engine returns neutral defaults when nothing is stored. A saved
+		// record always has a country, so none means the organisation has not
+		// configured localisation, and no values are invented for it.
+		if loc == nil || strings.TrimSpace(loc.Country) == "" {
+			writeJSONError(w, "localisation has not been configured for this organisation", http.StatusNotFound)
+			return
 		}
 		w.WriteHeader(http.StatusOK)
 		_ = json.NewEncoder(w).Encode(loc)

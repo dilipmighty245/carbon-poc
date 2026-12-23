@@ -60,193 +60,50 @@ export interface OrgProfileData {
   };
 }
 
-export const steelOrgProfile: OrgProfileData = {
-  legalName: 'Saurient Demo Steel Industries Ltd',
-  tradingName: 'Saurient Steel',
-  organisationId: 'ORG-ST-2026-001',
-  registrationNumber: 'IN-2026-ST-7208',
-  countryOfIncorporation: 'India / EU CBAM Registered Declarant',
-  registeredAddress: 'IDAL Industrial Area, Hyderabad, Telangana 500037, India',
-  headquarters: 'Hyderabad, Telangana, India',
-  industry: 'Iron & Steel Manufacturing (CN 7208 39 00)',
-  naceCode: 'C 24.10 · Manufacture of basic iron and steel',
-  primaryProducts: 'Hot-Rolled Steel Coil (ST-2026-00981), S355JR Structural Steel',
-  website: 'https://www.saurient-steel.org',
-  taxId: '36AABCU9603R1ZM',
-  lei: '3358001KJTIIGC8Y1R99',
-  primaryContact: {
-    name: 'Santosh Samudrala',
-    title: 'Managing Director & CEO',
-    email: 'santosh.samudrala@saurient.org',
-    phone: '+91 40 2345 6789',
-  },
-  sustainabilityContact: {
-    name: 'Ramesh Varma',
-    title: 'Head of Decarbonization & CBAM Compliance',
-    email: 'r.varma@saurient-steel.org',
-    phone: '+91 40 2345 9988',
-  },
+const NOT_PROVIDED = 'Not provided';
+const show = (v?: string) => (v && v.trim() ? v : NOT_PROVIDED);
+
+/**
+ * A profile with nothing filled in. Nothing here is sample data: a field stays
+ * empty until the organisation provides it, and the screen says so.
+ */
+export const emptyOrgProfile: OrgProfileData = {
+  legalName: '', tradingName: '', organisationId: '', registrationNumber: '', countryOfIncorporation: '',
+  registeredAddress: '', headquarters: '', industry: '', naceCode: '', primaryProducts: '', website: '',
+  taxId: '', lei: '',
+  primaryContact: { name: '', title: '', email: '', phone: '' },
+  sustainabilityContact: { name: '', title: '', email: '', phone: '' },
   boundary: {
-    consolidationApproach: 'Operational Control',
-    baseYear: '2024',
-    reportingCurrency: 'EUR (€) / INR (₹)',
-    defaultUnits: 'tCO₂e (metric tonnes)',
-    ghgStandard: 'ISO 14067 / EU CBAM Regulation (EU) 2026/1740',
-    reportingPeriod: 'Calendar Year (Jan – Dec)',
+    consolidationApproach: '', baseYear: '', reportingCurrency: '', defaultUnits: '', ghgStandard: '', reportingPeriod: '',
   },
-  status: 'Verified',
+  status: 'Not set up',
   verification: {
-    provider: 'Meridian Assurance Ltd',
-    accreditorId: 'UKAS 0009 · ISO 14065 & ISO/IEC 17029',
-    standard: 'ISO 14064-3 / ISO 14067',
-    assuranceLevel: 'Reasonable Assurance',
-    certificateHash: '7e28a91f3e77a102bc9a1144cdcc7388105b907712e40122aa',
-    verifiedDate: '2026-03-28',
-    expiryDate: '2027-03-27',
+    provider: '', accreditorId: '', standard: '', assuranceLevel: '', certificateHash: '', verifiedDate: '', expiryDate: '',
   },
 };
 
-export const initialOrgProfile: OrgProfileData = {
-  legalName: 'Saurient Carbon Processing Ltd.',
-  tradingName: 'Saurient Eco-Logistics',
-  organisationId: 'ORG-CP-2026-009841',
-  registrationNumber: 'GH-2026-889104',
-  countryOfIncorporation: 'Ghana / EU Registered Declarant',
-  registeredAddress: 'Plot 14, Heavy Industrial Area, Tema, Greater Accra, Ghana',
-  headquarters: 'Accra / Tema, Ghana',
-  industry: 'Agri-Processing & Industrial Commodities',
-  naceCode: 'C 10.82 · Combined Nomenclature Annex I',
-  primaryProducts: 'Refined Cocoa Butter, Cocoa Liquor, Steel Process Frames',
-  website: 'https://www.saurient-carbon.com',
-  taxId: 'GH-TAX-99812-C',
-  lei: '5493001KJTIIGC8Y1R12',
-  primaryContact: {
-    name: "Santosh Samudrala",
-    title: "Chief Executive Officer",
-    email: "santosh.samudrala@saurient-carbon.com",
-    phone: "+233 24 412 3456",
-  },
-  sustainabilityContact: {
-    name: "Dr. Lena Hoffmann",
-    title: "Head of Sustainability & Compliance",
-    email: "l.hoffmann@saurient-carbon.com",
-    phone: "+233 24 498 7654",
-  },
-  boundary: {
-    consolidationApproach: "Operational Control",
-    baseYear: "2024",
-    reportingCurrency: "EUR (€) / GHS (₵)",
-    defaultUnits: "tCO₂e (metric tonnes)",
-    ghgStandard: "GHG Protocol Corporate Standard & EU CBAM Implementing Reg 2023/1773",
-    reportingPeriod: "Calendar Year (Jan – Dec)",
-  },
-  status: "Verified",
-  verification: {
-    provider: "Bureau Veritas Assurance UK Ltd. / SGS Ghana",
-    accreditorId: "UKAS 0009 · ISO 14065 & ISO/IEC 17029",
-    standard: "ISAE 3410 / ISO 14064-3",
-    assuranceLevel: "Reasonable Assurance",
-    certificateHash: "0x8f3a9c2e7b1d4f6a0c5e9b8d2a1f7c4e9910283b",
-    verifiedDate: "2026-01-15",
-    expiryDate: "2027-01-14",
-  },
-};
+/** Layers a stored profile over the empty one. Missing fields stay empty. */
+export function mergeProfile(stored?: Partial<OrgProfileData> | null): OrgProfileData {
+  const s = stored || {};
+  return {
+    ...emptyOrgProfile,
+    ...s,
+    status: s.status || emptyOrgProfile.status,
+    primaryContact: { ...emptyOrgProfile.primaryContact, ...(s.primaryContact || {}) },
+    sustainabilityContact: { ...emptyOrgProfile.sustainabilityContact, ...(s.sustainabilityContact || {}) },
+    boundary: { ...emptyOrgProfile.boundary, ...(s.boundary || {}) },
+    verification: { ...emptyOrgProfile.verification, ...(s.verification || {}) },
+  };
+}
 
-export const auditTrailData = [
-  {
-    id: "AUD-2026-1042",
-    timestamp: "2026-09-18 14:22:05 UTC",
-    user: "Dr. Lena Hoffmann",
-    role: "Head of Compliance",
-    section: "Carbon Accounting Boundary",
-    change: "Updated GHG Standard to EU CBAM Implementing Reg 2023/1773",
-    hash: "0x9a8f...1b2c",
-  },
-  {
-    id: "AUD-2026-1039",
-    timestamp: "2026-08-10 09:14:30 UTC",
-    user: "Kwame Mensah",
-    role: "Plant Operations Lead",
-    section: "Primary Contacts",
-    change: "Updated Primary Contact phone number and title",
-    hash: "0x3c4d...7e8f",
-  },
-  {
-    id: "AUD-2026-1011",
-    timestamp: "2026-01-15 11:00:00 UTC",
-    user: "Bureau Veritas Auditor",
-    role: "Verifier",
-    section: "Verification Status",
-    change: "Issued Reasonable Assurance Certificate (Hash 0x8f3a...7c4e)",
-    hash: "0x1a2b...3c4d",
-  },
-];
-
+/** The profile the server returned at registration, for a first paint before the fetch completes. */
 const getInitialProfile = (): OrgProfileData => {
-  const stored = localStorage.getItem('saurient_registered_company');
-  if (stored) {
-    try {
-      const c = JSON.parse(stored);
-      if (c.profile) {
-        return {
-          ...c.profile,
-          verification: {
-            provider: '', accreditorId: '', standard: '', assuranceLevel: '',
-            certificateHash: '', verifiedDate: '', expiryDate: '',
-            ...c.profile.verification,
-          },
-        };
-      }
-      return {
-        legalName: c.legalName || 'Saurient Registered Company',
-        tradingName: c.tradingName || c.legalName || 'Saurient Registered Company',
-        organisationId: 'ORG-REG-2026-001',
-        registrationNumber: c.registrationNumber || 'REG-2026-001',
-        countryOfIncorporation: c.countryOfRegistration || c.country || 'Global',
-        registeredAddress: `${c.addressLine1 || ''} ${c.city || ''} ${c.country || ''}`.trim() || 'Registered Address',
-        headquarters: `${c.city || ''}, ${c.country || ''}`.trim() || 'Headquarters',
-        industry: c.primarySector || 'Manufacturing & Industrial',
-        naceCode: c.hsTariffCode || 'C 24.10 · Industry Sector',
-        primaryProducts: c.primaryProducts || 'Industrial Products',
-        website: c.website || '',
-        taxId: c.taxId || '',
-        lei: c.leiNumber || '',
-        primaryContact: {
-          name: c.ownerName || 'Account Administrator',
-          title: c.ownerRole || 'Chief Executive Officer',
-          email: c.ownerEmail || 'admin@saurient.io',
-          phone: c.ownerPhone || '+1 (555) 019-2834',
-        },
-        sustainabilityContact: {
-          name: c.sustainabilityLead ? c.sustainabilityLead.split(' (')[0] : (c.ownerName || 'Sustainability Lead'),
-          title: 'Head of Sustainability',
-          email: c.ownerEmail || 'sustainability@saurient.io',
-          phone: c.ownerPhone || '+1 (555) 019-2834',
-        },
-        boundary: {
-          consolidationApproach: c.consolidationApproach || 'Operational Control',
-          baseYear: c.baseYear || '2026',
-          reportingCurrency: c.reportingCurrency || 'EUR (€)',
-          defaultUnits: c.defaultUnits || 'tCO₂e (metric tonnes)',
-          ghgStandard: c.ghgStandard || 'ISO 14067 / EU CBAM Regulation',
-          reportingPeriod: 'Calendar Year (Jan – Dec)',
-        },
-        status: 'Pending Verification',
-        verification: {
-          provider: '',
-          accreditorId: '',
-          standard: '',
-          assuranceLevel: '',
-          certificateHash: '',
-          verifiedDate: '',
-          expiryDate: '',
-        },
-      };
-    } catch (e) {
-      console.warn('Failed to parse registered company in profile:', e);
-    }
+  try {
+    const c = JSON.parse(localStorage.getItem('saurient_registered_company') || 'null');
+    return mergeProfile(c?.profile);
+  } catch {
+    return emptyOrgProfile;
   }
-  return initialOrgProfile;
 };
 
 export const OrgProfileTab: React.FC = () => {
@@ -255,6 +112,7 @@ export const OrgProfileTab: React.FC = () => {
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [draftProfile, setDraftProfile] = useState<OrgProfileData>(getInitialProfile());
   const [savedSuccess, setSavedSuccess] = useState(false);
+  const [loadState, setLoadState] = useState<'loading' | 'loaded' | 'missing' | 'error'>('loading');
 
   const getTargetTenant = () => {
     const regStr = localStorage.getItem('saurient_registered_company');
@@ -273,37 +131,18 @@ export const OrgProfileTab: React.FC = () => {
     const initP = getInitialProfile();
     setProfile(initP);
     setDraftProfile(initP);
-
-    const targetTenant = getTargetTenant();
-    getOrgProfile(targetTenant)
+    setLoadState('loading');
+    getOrgProfile(getTargetTenant())
       .then((data) => {
-        if (data && data.legalName) {
-          const cleanLegal = (data.legalName === targetTenant || !data.legalName || data.legalName.includes('demo'))
-            ? (initP.legalName || 'Registered Enterprise')
-            : data.legalName;
-          const cleanTrading = (data.tradingName === targetTenant || !data.tradingName || data.tradingName.includes('demo'))
-            ? (initP.tradingName || cleanLegal)
-            : (data.tradingName || cleanLegal);
-          const cleanOrgId = (!data.organisationId || data.organisationId.includes('demo'))
-            ? (initP.organisationId || targetTenant)
-            : (data.organisationId || initP.organisationId);
-
-          const merged: OrgProfileData = {
-            ...initP,
-            ...data,
-            legalName: cleanLegal,
-            tradingName: cleanTrading,
-            organisationId: cleanOrgId,
-            primaryContact: { ...initP.primaryContact, ...(data.primaryContact || {}) },
-            sustainabilityContact: { ...initP.sustainabilityContact, ...(data.sustainabilityContact || {}) },
-            boundary: { ...initP.boundary, ...(data.boundary || {}) },
-            verification: { ...initP.verification, ...(data.verification || {}) },
-          };
-          setProfile(merged);
-          setDraftProfile(merged);
-        }
+        const merged = mergeProfile(data);
+        setProfile(merged);
+        setDraftProfile(merged);
+        setLoadState('loaded');
       })
-      .catch((err) => console.warn('Failed to load profile from backend:', err));
+      .catch((err: Error) => {
+        // 404 means nothing has been saved for this organisation yet.
+        setLoadState(/404/.test(err.message) ? 'missing' : 'error');
+      });
   }, []);
 
   const handleOpenEdit = () => {
@@ -344,6 +183,17 @@ export const OrgProfileTab: React.FC = () => {
         </div>
       )}
 
+      {loadState === 'missing' && (
+        <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-800">
+          No organisation profile has been saved yet. Use Edit Organisation Profile to enter your details.
+        </div>
+      )}
+      {loadState === 'error' && (
+        <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-xs text-red-700">
+          The organisation profile could not be loaded from the server. What is shown may be out of date.
+        </div>
+      )}
+
       {/* Header Banner */}
       <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-6">
         <div className="flex items-center gap-5">
@@ -355,16 +205,16 @@ export const OrgProfileTab: React.FC = () => {
           <div className="space-y-1">
             <div className="flex items-center gap-2">
               <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-400">Legal Identity</span>
-              <span className="bg-emerald-50 text-emerald-700 border border-emerald-200/60 text-[10px] font-bold px-2.5 py-0.5 rounded-md flex items-center gap-1">
-                <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+              <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-md flex items-center gap-1 border ${profile.status === 'Verified' ? 'bg-emerald-50 text-emerald-700 border-emerald-200/60' : 'bg-amber-50 text-amber-800 border-amber-200'}`}>
+                {profile.status === 'Verified' && <CheckCircle2 className="w-3 h-3 text-emerald-600" />}
                 {profile.status}
               </span>
             </div>
             <h2 className="text-2xl font-black text-slate-900 tracking-tight">
-              {profile.legalName || 'Registered Organisation'}
+              {profile.legalName || 'Organisation name not set'}
             </h2>
             <p className="text-xs font-mono text-slate-500">
-              {profile.organisationId} · {profile.tradingName || profile.legalName || 'Registered Organisation'}
+              {profile.organisationId || 'No organisation ID'} · {profile.tradingName || profile.legalName || 'No trading name'}
             </p>
           </div>
         </div>
@@ -379,7 +229,7 @@ export const OrgProfileTab: React.FC = () => {
           </button>
           <span className="text-[11px] font-mono text-slate-400 flex items-center gap-1">
             <Clock className="w-3 h-3" />
-            Last audit: {auditTrailData[0].timestamp}
+            No audit log recorded
           </span>
         </div>
       </div>
@@ -401,51 +251,51 @@ export const OrgProfileTab: React.FC = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
             <div className="p-3 bg-slate-50/70 rounded-xl border border-slate-100">
               <span className="text-[10px] font-mono text-slate-400 block uppercase">Legal Name</span>
-              <span className="font-bold text-slate-900 mt-0.5 block">{profile.legalName}</span>
+              <span className="font-bold text-slate-900 mt-0.5 block">{show(profile.legalName)}</span>
             </div>
             <div className="p-3 bg-slate-50/70 rounded-xl border border-slate-100">
               <span className="text-[10px] font-mono text-slate-400 block uppercase">Trading Name</span>
-              <span className="font-bold text-slate-900 mt-0.5 block">{profile.tradingName}</span>
+              <span className="font-bold text-slate-900 mt-0.5 block">{show(profile.tradingName)}</span>
             </div>
             <div className="p-3 bg-slate-50/70 rounded-xl border border-slate-100">
               <span className="text-[10px] font-mono text-slate-400 block uppercase">Organisation ID</span>
-              <span className="font-mono font-bold text-slate-900 mt-0.5 block">{profile.organisationId}</span>
+              <span className="font-mono font-bold text-slate-900 mt-0.5 block">{show(profile.organisationId)}</span>
             </div>
             <div className="p-3 bg-slate-50/70 rounded-xl border border-slate-100">
               <span className="text-[10px] font-mono text-slate-400 block uppercase">Registration No.</span>
-              <span className="font-mono font-bold text-slate-900 mt-0.5 block">{profile.registrationNumber}</span>
+              <span className="font-mono font-bold text-slate-900 mt-0.5 block">{show(profile.registrationNumber)}</span>
             </div>
             <div className="p-3 bg-slate-50/70 rounded-xl border border-slate-100">
               <span className="text-[10px] font-mono text-slate-400 block uppercase">Country of Incorporation</span>
-              <span className="font-bold text-slate-900 mt-0.5 block">{profile.countryOfIncorporation}</span>
+              <span className="font-bold text-slate-900 mt-0.5 block">{show(profile.countryOfIncorporation)}</span>
             </div>
             <div className="p-3 bg-slate-50/70 rounded-xl border border-slate-100">
               <span className="text-[10px] font-mono text-slate-400 block uppercase">Headquarters</span>
-              <span className="font-bold text-slate-900 mt-0.5 block">{profile.headquarters}</span>
+              <span className="font-bold text-slate-900 mt-0.5 block">{show(profile.headquarters)}</span>
             </div>
             <div className="sm:col-span-2 p-3 bg-slate-50/70 rounded-xl border border-slate-100">
               <span className="text-[10px] font-mono text-slate-400 block uppercase">Registered Address</span>
-              <span className="font-bold text-slate-900 mt-0.5 block">{profile.registeredAddress}</span>
+              <span className="font-bold text-slate-900 mt-0.5 block">{show(profile.registeredAddress)}</span>
             </div>
             <div className="p-3 bg-slate-50/70 rounded-xl border border-slate-100">
               <span className="text-[10px] font-mono text-slate-400 block uppercase">Industry / Sector</span>
-              <span className="font-bold text-slate-900 mt-0.5 block">{profile.industry}</span>
+              <span className="font-bold text-slate-900 mt-0.5 block">{show(profile.industry)}</span>
             </div>
             <div className="p-3 bg-slate-50/70 rounded-xl border border-slate-100">
               <span className="text-[10px] font-mono text-slate-400 block uppercase">NACE / Tariff Code</span>
-              <span className="font-mono font-bold text-slate-900 mt-0.5 block">{profile.naceCode}</span>
+              <span className="font-mono font-bold text-slate-900 mt-0.5 block">{show(profile.naceCode)}</span>
             </div>
             <div className="sm:col-span-2 p-3 bg-slate-50/70 rounded-xl border border-slate-100">
               <span className="text-[10px] font-mono text-slate-400 block uppercase">Primary Commodities</span>
-              <span className="font-bold text-slate-900 mt-0.5 block">{profile.primaryProducts}</span>
+              <span className="font-bold text-slate-900 mt-0.5 block">{show(profile.primaryProducts)}</span>
             </div>
             <div className="p-3 bg-slate-50/70 rounded-xl border border-slate-100">
               <span className="text-[10px] font-mono text-slate-400 block uppercase">Tax / VAT ID</span>
-              <span className="font-mono font-bold text-slate-900 mt-0.5 block">{profile.taxId}</span>
+              <span className="font-mono font-bold text-slate-900 mt-0.5 block">{show(profile.taxId)}</span>
             </div>
             <div className="p-3 bg-slate-50/70 rounded-xl border border-slate-100">
               <span className="text-[10px] font-mono text-slate-400 block uppercase">LEI Number</span>
-              <span className="font-mono font-bold text-slate-900 mt-0.5 block">{profile.lei}</span>
+              <span className="font-mono font-bold text-slate-900 mt-0.5 block">{show(profile.lei)}</span>
             </div>
           </div>
 
@@ -455,21 +305,21 @@ export const OrgProfileTab: React.FC = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
             <div className="p-4 bg-slate-50 rounded-xl border border-slate-200/80 space-y-2">
               <span className="text-[10px] font-mono font-bold text-emerald-800 uppercase tracking-wider block">Primary Admin Contact</span>
-              <h4 className="font-bold text-slate-900 text-sm">{profile.primaryContact?.name || 'Unspecified'}</h4>
-              <p className="text-slate-500 font-medium">{profile.primaryContact?.title || ''}</p>
+              <h4 className="font-bold text-slate-900 text-sm">{show(profile.primaryContact?.name)}</h4>
+              <p className="text-slate-500 font-medium">{show(profile.primaryContact?.title)}</p>
               <div className="pt-2 text-[11px] text-slate-600 space-y-1">
-                <div className="flex items-center gap-1.5"><Mail className="w-3 h-3 text-slate-400" /> {profile.primaryContact?.email || ''}</div>
-                <div className="flex items-center gap-1.5"><Phone className="w-3 h-3 text-slate-400" /> {profile.primaryContact?.phone || ''}</div>
+                <div className="flex items-center gap-1.5"><Mail className="w-3 h-3 text-slate-400" /> {show(profile.primaryContact?.email)}</div>
+                <div className="flex items-center gap-1.5"><Phone className="w-3 h-3 text-slate-400" /> {show(profile.primaryContact?.phone)}</div>
               </div>
             </div>
 
             <div className="p-4 bg-slate-50 rounded-xl border border-slate-200/80 space-y-2">
               <span className="text-[10px] font-mono font-bold text-emerald-800 uppercase tracking-wider block">Sustainability & CBAM Lead</span>
-              <h4 className="font-bold text-slate-900 text-sm">{profile.sustainabilityContact?.name || 'Unspecified'}</h4>
-              <p className="text-slate-500 font-medium">{profile.sustainabilityContact?.title || ''}</p>
+              <h4 className="font-bold text-slate-900 text-sm">{show(profile.sustainabilityContact?.name)}</h4>
+              <p className="text-slate-500 font-medium">{show(profile.sustainabilityContact?.title)}</p>
               <div className="pt-2 text-[11px] text-slate-600 space-y-1">
-                <div className="flex items-center gap-1.5"><Mail className="w-3 h-3 text-slate-400" /> {profile.sustainabilityContact?.email || ''}</div>
-                <div className="flex items-center gap-1.5"><Phone className="w-3 h-3 text-slate-400" /> {profile.sustainabilityContact?.phone || ''}</div>
+                <div className="flex items-center gap-1.5"><Mail className="w-3 h-3 text-slate-400" /> {show(profile.sustainabilityContact?.email)}</div>
+                <div className="flex items-center gap-1.5"><Phone className="w-3 h-3 text-slate-400" /> {show(profile.sustainabilityContact?.phone)}</div>
               </div>
             </div>
           </div>
@@ -492,23 +342,23 @@ export const OrgProfileTab: React.FC = () => {
             <div className="space-y-3 text-xs">
               <div className="flex items-center justify-between p-3 bg-slate-50/70 rounded-xl border border-slate-100">
                 <span className="text-slate-500 font-medium">Consolidation Approach</span>
-                <span className="font-bold text-slate-900">{profile.boundary?.consolidationApproach || 'Operational Control'}</span>
+                <span className="font-bold text-slate-900">{show(profile.boundary?.consolidationApproach)}</span>
               </div>
               <div className="flex items-center justify-between p-3 bg-slate-50/70 rounded-xl border border-slate-100">
                 <span className="text-slate-500 font-medium">Base Year</span>
-                <span className="font-bold text-slate-900">{profile.boundary?.baseYear || '2024'}</span>
+                <span className="font-bold text-slate-900">{show(profile.boundary?.baseYear)}</span>
               </div>
               <div className="flex items-center justify-between p-3 bg-slate-50/70 rounded-xl border border-slate-100">
                 <span className="text-slate-500 font-medium">Reporting Currency</span>
-                <span className="font-bold text-slate-900">{profile.boundary?.reportingCurrency || 'EUR (€)'}</span>
+                <span className="font-bold text-slate-900">{show(profile.boundary?.reportingCurrency)}</span>
               </div>
               <div className="flex items-center justify-between p-3 bg-slate-50/70 rounded-xl border border-slate-100">
                 <span className="text-slate-500 font-medium">Default Units</span>
-                <span className="font-bold text-slate-900">{profile.boundary?.defaultUnits || 'tCO₂e'}</span>
+                <span className="font-bold text-slate-900">{show(profile.boundary?.defaultUnits)}</span>
               </div>
               <div className="p-3 bg-slate-50/70 rounded-xl border border-slate-100 space-y-1">
                 <span className="text-[10px] font-mono text-slate-400 block uppercase">Accounting Standard</span>
-                <span className="font-bold text-slate-900 block">{profile.boundary?.ghgStandard || 'GHG Protocol'}</span>
+                <span className="font-bold text-slate-900 block">{show(profile.boundary?.ghgStandard)}</span>
               </div>
             </div>
           </div>
@@ -529,21 +379,23 @@ export const OrgProfileTab: React.FC = () => {
               <div className="p-3 bg-emerald-50/50 rounded-xl border border-emerald-100 flex items-center justify-between">
                 <div>
                   <span className="text-[10px] font-mono text-emerald-700 uppercase font-bold block">Assurance Body</span>
-                  <span className="font-bold text-slate-900 text-xs block">{profile.verification?.provider || 'Unverified'}</span>
+                  <span className="font-bold text-slate-900 text-xs block">{profile.verification?.provider || 'Not verified'}</span>
                 </div>
-                <span className="bg-emerald-600 text-white font-mono text-[9px] font-bold px-2 py-0.5 rounded">ISO 14065</span>
+                {profile.verification?.provider && profile.verification?.accreditorId && (
+                  <span className="bg-emerald-600 text-white font-mono text-[9px] font-bold px-2 py-0.5 rounded" title="Accreditation as recorded in the profile">{profile.verification.accreditorId}</span>
+                )}
               </div>
               <div className="flex items-center justify-between p-3 bg-slate-50/70 rounded-xl border border-slate-100">
                 <span className="text-slate-500 font-medium">Assurance Level</span>
-                <span className="font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">{profile.verification?.assuranceLevel || 'N/A'}</span>
+                <span className="font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">{profile.verification?.assuranceLevel || NOT_PROVIDED}</span>
               </div>
               <div className="flex items-center justify-between p-3 bg-slate-50/70 rounded-xl border border-slate-100">
                 <span className="text-slate-500 font-medium">Valid Period</span>
-                <span className="font-mono text-slate-700 font-bold">{profile.verification?.verifiedDate || ''} → {profile.verification?.expiryDate || ''}</span>
+                <span className="font-mono text-slate-700 font-bold">{profile.verification?.verifiedDate || profile.verification?.expiryDate ? `${profile.verification?.verifiedDate || '?'} → ${profile.verification?.expiryDate || '?'}` : NOT_PROVIDED}</span>
               </div>
               <div className="p-3 bg-slate-50/70 rounded-xl border border-slate-100 space-y-1">
                 <span className="text-[10px] font-mono text-slate-400 block uppercase">Certificate Hash</span>
-                <span className="font-mono text-[11px] text-slate-700 font-bold block truncate">{profile.verification?.certificateHash || 'N/A'}</span>
+                <span className="font-mono text-[11px] text-slate-700 font-bold block truncate">{profile.verification?.certificateHash || NOT_PROVIDED}</span>
               </div>
             </div>
           </div>
@@ -551,46 +403,19 @@ export const OrgProfileTab: React.FC = () => {
       </div>
 
       {/* Audit Trail Section */}
-      <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
+      <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-3">
         <div className="flex items-center gap-3">
           <div className="p-2 bg-slate-100 text-slate-700 rounded-lg">
             <History className="w-5 h-5" />
           </div>
           <div>
-            <h3 className="font-bold text-slate-900 text-sm">Immutable Audit Trail</h3>
-            <p className="text-xs text-slate-500">Cryptographically verifiable log of all legal profile updates</p>
+            <h3 className="font-bold text-slate-900 text-sm">Audit Trail</h3>
+            <p className="text-xs text-slate-500">Log of changes to the legal profile</p>
           </div>
         </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead>
-              <tr className="border-b border-slate-100 text-[10px] font-mono uppercase text-slate-400 bg-slate-50/60">
-                <th className="py-2.5 px-3">Audit ID</th>
-                <th className="py-2.5 px-3">Timestamp</th>
-                <th className="py-2.5 px-3">User & Role</th>
-                <th className="py-2.5 px-3">Section</th>
-                <th className="py-2.5 px-3">Change Description</th>
-                <th className="py-2.5 px-3 text-right">Hash</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {auditTrailData.map((a) => (
-                <tr key={a.id} className="hover:bg-slate-50/80 transition-colors">
-                  <td className="py-3 px-3 font-mono font-bold text-slate-900">{a.id}</td>
-                  <td className="py-3 px-3 text-slate-500 font-mono text-[11px]">{a.timestamp}</td>
-                  <td className="py-3 px-3">
-                    <span className="font-bold text-slate-900 block">{a.user}</span>
-                    <span className="text-[10px] text-slate-400 font-medium">{a.role}</span>
-                  </td>
-                  <td className="py-3 px-3 font-medium text-slate-700">{a.section}</td>
-                  <td className="py-3 px-3 text-slate-600 font-medium">{a.change}</td>
-                  <td className="py-3 px-3 text-right font-mono text-[10px] text-slate-400">{a.hash}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <p className="text-xs text-slate-500 leading-relaxed">
+          No audit records are available. Changes to this profile are not logged yet, so none are shown rather than sample entries.
+        </p>
       </div>
 
       {/* Edit Profile Modal */}
