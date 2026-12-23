@@ -33,6 +33,7 @@ import (
 	"saurient-platform/internal/engine"
 	"saurient-platform/internal/nexus"
 	"saurient-platform/internal/telemetry"
+	"saurient-platform/internal/telemetry/consumption"
 	"saurient-platform/internal/tenant"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -651,6 +652,45 @@ func main() {
 	}
 	telemetryHandler := &api.TelemetryHandler{Store: telemetryStore, Manager: telemetryManager, StaleAfter: staleAfter}
 	telemetryHandler.RegisterRoutes(http.DefaultServeMux)
+
+	// Metered consumption and Scope 2 emissions are derived from the stored deliveries.
+	emissionsHandler := &api.EmissionsHandler{Telemetry: telemetryStore}
+	if telemetryStore != nil {
+		consumptionStore := consumption.NewStore(telemetryStore.DB, consumption.DefaultProfiles(), consumption.DefaultFactors())
+		seedCtx, cancelSeed := context.WithTimeout(ctx, 30*time.Second)
+		err := consumptionStore.SeedFactors(seedCtx)
+		cancelSeed()
+		if err != nil {
+			log.Fatalf("Emission factor initialization failed: %v", err)
+		}
+		emissionsHandler.Consumption = consumptionStore
+		emissionsHandler.CountryOf = func(ctx context.Context, tenantID, facilityID string) (string, error) {
+			root, err := nexus.GetNexusClient().GetRootRoot(ctx)
+			if err != nil {
+				return "", err
+			}
+			inventory, err := root.GetInventory(ctx)
+			if err != nil {
+				return "", err
+			}
+			organisation, err := inventory.GetTenants(ctx, tenantID)
+			if err != nil {
+				return "", err
+			}
+			node, err := organisation.GetFacilities(ctx, facilityID)
+			if err != nil {
+				return "", err
+			}
+			if m := nexus.FacilityModelFromNode(node); m != nil {
+				if m.CountryCode != "" {
+					return m.CountryCode, nil
+				}
+				return m.Country, nil
+			}
+			return node.Spec.CountryCode, nil
+		}
+	}
+	emissionsHandler.RegisterRoutes(http.DefaultServeMux)
 
 	// Redirect root / to /swagger/
 	http.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {

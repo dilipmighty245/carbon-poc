@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"errors"
 	"testing"
 )
 
@@ -271,5 +272,28 @@ func TestCELEngine_MissingVariableAutoDeclaration(t *testing.T) {
 	}
 	if result.TotalFootprintKg != expectedTotal {
 		t.Errorf("Total footprint expected %f, got %f", expectedTotal, result.TotalFootprintKg)
+	}
+}
+
+func TestRequiredInputsBlockInsteadOfDefaultingToZero(t *testing.T) {
+	rb := CalculationRulebook{
+		Version: "t", Scope2Formula: "electricity_consumed_kwh * grid_emission_factor",
+		RequiredInputs: []string{"electricity_consumed_kwh", "grid_emission_factor"},
+	}
+	_, err := NewCELEngine().Evaluate(context.Background(), rb, map[string]interface{}{"electricity_consumed_kwh": 10.0})
+	var missing *MissingInputsError
+	if !errors.As(err, &missing) || len(missing.Names) != 1 || missing.Names[0] != "grid_emission_factor" {
+		t.Fatalf("expected missing grid_emission_factor, got %v", err)
+	}
+	res, err := NewCELEngine().Evaluate(context.Background(), rb, map[string]interface{}{
+		"electricity_consumed_kwh": 10.0, "grid_emission_factor": 0.5})
+	if err != nil || res.Scope2Kg != 5 {
+		t.Fatalf("%v %+v", err, res)
+	}
+	// Without RequiredInputs the earlier behaviour is unchanged.
+	rb.RequiredInputs = nil
+	res, err = NewCELEngine().Evaluate(context.Background(), rb, map[string]interface{}{"electricity_consumed_kwh": 10.0})
+	if err != nil || res.Scope2Kg != 0 {
+		t.Fatalf("legacy behaviour changed: %v %+v", err, res)
 	}
 }

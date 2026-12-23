@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"math"
 	"regexp"
 	"sort"
 	"time"
@@ -39,6 +40,31 @@ func ensureFormulaVarsDeclared(formulas []string, normalizedVars map[string]inte
 	}
 }
 
+// MissingInputsError lists required activity variables that were not supplied.
+type MissingInputsError struct{ Names []string }
+
+func (e *MissingInputsError) Error() string {
+	return fmt.Sprintf("required activity inputs missing: %v", e.Names)
+}
+
+func checkRequiredInputs(required []string, vars map[string]interface{}) error {
+	var missing []string
+	for _, name := range required {
+		v, ok := vars[name]
+		if f, isFloat := v.(float64); ok && isFloat && (math.IsNaN(f) || math.IsInf(f, 0)) {
+			ok = false
+		}
+		if !ok || v == nil {
+			missing = append(missing, name)
+		}
+	}
+	if len(missing) == 0 {
+		return nil
+	}
+	sort.Strings(missing)
+	return &MissingInputsError{Names: missing}
+}
+
 type CELEngine struct{}
 
 func NewCELEngine() *CELEngine {
@@ -50,6 +76,10 @@ func (e *CELEngine) Evaluate(ctx context.Context, rulebook CalculationRulebook, 
 	// Recursively flatten nested activity data maps so leaf variables are accessible at top-level
 	flatVars := make(map[string]interface{})
 	flattenActivityData(activityData, flatVars)
+
+	if err := checkRequiredInputs(rulebook.RequiredInputs, flatVars); err != nil {
+		return nil, err
+	}
 
 	// Normalize activity data numbers to float64 for consistent CEL evaluation
 	normalizedVars := make(map[string]interface{})

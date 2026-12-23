@@ -51,6 +51,10 @@ type CalculationRulebook struct {
 	Scope3Formula  string           `json:"scope_3_formula,omitempty"`
 	FunctionalUnit string           `json:"functional_unit"`
 	BatchQuantity  float64          `json:"batch_quantity"`
+	// RequiredInputs names activity variables that must be supplied. If one is
+	// absent Evaluate fails with *MissingInputsError instead of treating it as
+	// zero. Empty keeps the earlier behaviour for existing rulebooks.
+	RequiredInputs []string `json:"required_inputs,omitempty"`
 }
 
 type CalculationResult struct {
