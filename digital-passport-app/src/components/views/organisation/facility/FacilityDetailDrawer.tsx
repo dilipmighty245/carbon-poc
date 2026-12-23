@@ -3,10 +3,12 @@ import { Factory, X, Trash2, Activity } from 'lucide-react';
 import type { Facility } from '../OrgFacilitiesTab';
 import { DataStateBadge } from './DataStateBadge';
 import { FacilityStatusBadge } from './FacilityStatusBadge';
+import { FacilityEnergyPanel } from './FacilityEnergyPanel';
 import type { FacilityStatus } from './facilityStatus';
 
-type Tab = 'Overview' | 'Hierarchy' | 'Source';
-const TABS: Tab[] = ['Overview', 'Hierarchy', 'Source'];
+type Tab = 'Overview' | 'Hierarchy' | 'Energy' | 'Source';
+const TABS: Tab[] = ['Overview', 'Hierarchy', 'Energy', 'Source'];
+const TAB_LABELS: Record<Tab, string> = { Overview: 'Overview', Hierarchy: 'Hierarchy', Energy: 'Energy & Emissions', Source: 'Source' };
 
 interface Props {
   facility: Facility;
@@ -44,7 +46,7 @@ export const FacilityDetailDrawer: React.FC<Props> = ({ facility, status, onClos
               onClick={() => setTab(t)}
               className={`pb-2 border-b-2 transition-colors ${tab === t ? 'border-emerald-700 text-emerald-800' : 'border-transparent text-slate-500 hover:text-slate-900'}`}
             >
-              {t}
+              {TAB_LABELS[t]}
             </button>
           ))}
         </div>
@@ -52,6 +54,7 @@ export const FacilityDetailDrawer: React.FC<Props> = ({ facility, status, onClos
         <div role="tabpanel" className="p-6 space-y-6 overflow-y-auto flex-1 text-xs">
           {tab === 'Overview' && <OverviewPanel f={facility} />}
           {tab === 'Hierarchy' && <HierarchyPanel f={facility} onOpenTelemetry={onOpenTelemetry} />}
+          {tab === 'Energy' && <FacilityEnergyPanel facilityId={facility.id} hasSource={!!facility.telemetry} />}
           {tab === 'Source' && <SourcePanel f={facility} status={status} onOpenTelemetry={onOpenTelemetry} />}
         </div>
 
@@ -198,7 +201,7 @@ const SourcePanel: React.FC<{ f: Facility; status: FacilityStatus; onOpenTelemet
         <Row label="QoS">{t.qos}</Row>
       </dl>
       <p className="text-slate-500 leading-relaxed">
-        Values are raw MQTT readings with the server receipt time. Meters on this gateway are identified by DEVID. Observed time, quality flags and mapping versions are not yet recorded.
+        Values are raw MQTT readings with the server receipt time. Meters on this gateway are identified by DEVID. Consumption and emissions derived from them, with quality flags and the meter profile version, are on the Energy &amp; Emissions tab. The payload carries no measurement time.
       </p>
       <button
         onClick={() => onOpenTelemetry(f)}

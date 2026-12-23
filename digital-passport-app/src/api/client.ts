@@ -933,3 +933,60 @@ export async function getFacilityLatest(facilityId: string, signal?: AbortSignal
   }
   return response.json();
 }
+
+export interface ConsumptionFactorUse {
+  FactorID: string; KgPerKWh: number; GasCoverage: string; Status: string;
+  Extrapolated: boolean; KWh: number; KgCO2: number;
+}
+
+export interface MeterEmissions {
+  country: string; kg_co2: number; gas_coverage: string; counted_kwh: number; complete: boolean;
+  factors_used: ConsumptionFactorUse[]; excluded_kwh?: Record<string, number>; warnings: string[];
+}
+
+export interface MeterConsumption {
+  meter_id: string; kind?: string; description?: string; profile_version?: string;
+  ignored?: boolean; ignore_reason?: string; error?: string; unit?: string; valid_quantity: number;
+  interval_counts?: Record<string, number>;
+  excluded_intervals?: { start: string; end: string; status: string; reason: string }[];
+  covered_from?: string; covered_to?: string; emissions?: MeterEmissions; calculation_id?: string;
+}
+
+export interface FacilityConsumption {
+  facility_id: string; gateway_serial: string; country: string; from: string; to: string;
+  meters: MeterConsumption[]; note: string;
+}
+
+async function consumptionFetch<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    ...init,
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Tenant-ID': getActiveTenantId(),
+      Authorization: `Bearer ${localStorage.getItem('saurient_auth_token') || ''}`,
+    },
+  });
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({}));
+    throw new Error(error.error || `Request failed (${response.status})`);
+  }
+  return response.json();
+}
+
+/** Metered consumption and Scope 2 emissions derived from stored readings. Writes nothing. */
+export function getFacilityConsumption(facilityId: string, hours: number, signal?: AbortSignal): Promise<FacilityConsumption> {
+  const to = new Date();
+  const from = new Date(to.getTime() - hours * 3_600_000);
+  const query = new URLSearchParams({ facility_id: facilityId, from: from.toISOString(), to: to.toISOString() });
+  return consumptionFetch(`/telemetry/consumption?${query}`, { signal });
+}
+
+/** Stores a calculation record for one meter and period (facility manager or above). */
+export function saveMeterCalculation(facilityId: string, meterId: string, hours: number): Promise<MeterConsumption> {
+  const to = new Date();
+  const from = new Date(to.getTime() - hours * 3_600_000);
+  return consumptionFetch('/telemetry/emissions/calculate', {
+    method: 'POST',
+    body: JSON.stringify({ facility_id: facilityId, meter_id: meterId, from: from.toISOString(), to: to.toISOString() }),
+  });
+}
