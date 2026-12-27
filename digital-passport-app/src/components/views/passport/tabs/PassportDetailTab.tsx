@@ -160,6 +160,7 @@ export const PassportDetailTab: React.FC<PassportDetailTabProps> = ({ passports,
   };
 
   const dataPeriod = passport?.carbon_footprint?.data_period;
+  const method = passport?.carbon_footprint?.scope_2_method;
   const formatDuration = (hours: number) => {
     const minutes = Math.round(hours * 60);
     if (minutes < 60) return `${minutes} min`;
@@ -582,6 +583,25 @@ export const PassportDetailTab: React.FC<PassportDetailTabProps> = ({ passports,
               <div data-testid="data-period-missing" className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-900">
                 The period in which this activity data was recorded was not provided, so the time span covered by these figures is unknown.
               </div>
+            )}
+
+            {method && (
+              <details data-testid="scope2-method" className="bg-white border border-slate-200 rounded-xl p-4 text-xs text-slate-700">
+                <summary className="cursor-pointer font-bold text-slate-900">How was the Scope 2 CO₂ calculated? ({method.counted_kwh.toFixed(3)} kWh × {method.effective_factor_kg_per_kwh} kg/kWh = {method.kg_co2.toFixed(4)} kg CO₂)</summary>
+                <ol className="list-decimal ml-5 mt-3 space-y-1.5">
+                  <li>Meter readings were taken from gateway <strong>{method.meter.gateway_serial}</strong>, device <strong>{method.meter.device_id}</strong>{method.meter.description ? ` (${method.meter.description})` : ''}, profile {method.meter.profile_version}.</li>
+                  <li>The cumulative <strong>{method.meter.register}</strong> register ({method.meter.source_unit}) was differenced between consecutive readings and multiplied by {method.meter.multiplier} to give {method.meter.base_unit} per interval.</li>
+                  <li>{method.intervals.total} interval(s) were assessed: {Object.entries(method.intervals.by_status).map(([k, v]) => `${v} ${k}`).join(', ')}. Only <em>ok</em> intervals are counted: <strong>{method.counted_kwh.toFixed(3)} kWh</strong>.</li>
+                  <li>Each interval is multiplied by the {method.country} grid factor in force when it ended:
+                    <ul className="list-disc ml-5 mt-1">
+                      {method.factors.map((f) => <li key={f.factor_id}>{f.factor_id}: {f.kg_per_kwh} kg {f.gas_coverage}/kWh ({f.status}{f.extrapolated ? ', applied beyond its published period' : ''}) × {f.kwh.toFixed(3)} kWh = {f.kg_co2.toFixed(4)} kg</li>)}
+                    </ul>
+                  </li>
+                  <li>Total: <strong>{method.kg_co2.toFixed(4)} kg {method.gas_coverage}</strong>{method.gas_coverage === 'CO2' ? ' (CO₂ only; CH₄ and N₂O are not included)' : ''}. {method.complete ? 'All intervals in the period were usable.' : 'Some intervals were excluded, so this covers part of the period only.'}</li>
+                </ol>
+                {method.warnings.length > 0 && <div className="mt-3"><strong>Warnings</strong><ul className="list-disc ml-5">{method.warnings.map((w) => <li key={w}>{w}</li>)}</ul></div>}
+                {method.assumptions && method.assumptions.length > 0 && <div className="mt-3"><strong>Assumptions</strong><ul className="list-disc ml-5">{method.assumptions.map((a) => <li key={a}>{a}</li>)}</ul></div>}
+              </details>
             )}
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

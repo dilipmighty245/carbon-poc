@@ -92,7 +92,8 @@ export async function createProduct(req: ProductCreateRequest): Promise<ProductC
       body: JSON.stringify(enrichedReq),
     });
     if (!res.ok) {
-      throw new Error(`HTTP error ${res.status}`);
+      const body = await res.json().catch(() => ({}));
+      throw new Error(body.error || `HTTP error ${res.status}`);
     }
     resp = await res.json();
     return resp;

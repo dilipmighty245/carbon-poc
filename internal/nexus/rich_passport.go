@@ -99,6 +99,7 @@ func dataPeriodFrom(activity map[string]interface{}) *DataPeriod {
 
 type CarbonFootprintSummary struct {
 	DataPeriod                *DataPeriod      `json:"data_period,omitempty"`
+	Scope2Method              interface{}      `json:"scope_2_method,omitempty"`
 	TotalBatchFootprintKgCO2e float64          `json:"total_batch_footprint_kg_co2e"`
 	IntensityPerUnit          IntensityPerUnit `json:"intensity_per_unit"`
 	ScopeBreakdown            ScopeBreakdown   `json:"scope_breakdown"`
@@ -531,7 +532,8 @@ func BuildRichPassportResponse(p *CarbonPassportModel) RichDigitalCarbonPassport
 			HSCode: hsCode,
 		},
 		CarbonFootprint: CarbonFootprintSummary{
-			DataPeriod:                dataPeriodFrom(activityData),
+			DataPeriod:                firstDataPeriod(activityData, calcMap),
+			Scope2Method:              firstNonNil(activityData["scope2_provenance"], calcMap["scope2_provenance"]),
 			TotalBatchFootprintKgCO2e: math.Round(total*100) / 100,
 			IntensityPerUnit: IntensityPerUnit{
 				Value: intensityVal,
@@ -723,4 +725,42 @@ func ResolveRulebookForCommodity(commodityType string) engine.CalculationRuleboo
 		rb.BatchQuantity = 1000.0
 	}
 	return rb
+}
+
+// ApplyMeteredScope2 makes Scope 2 use the measured grid emission factor when the
+// batch's electricity came from meter readings, in place of a rulebook constant.
+func ApplyMeteredScope2(rb *engine.CalculationRulebook, activity map[string]interface{}) {
+	if _, ok := activity["grid_emission_factor"].(float64); !ok {
+		return
+	}
+	const formula = "electricity_consumed_kwh * grid_emission_factor"
+	rb.Scope2Formula = formula
+	rules := make([]engine.RuleDefinition, len(rb.Rules))
+	copy(rules, rb.Rules)
+	for i := range rules {
+		if rules[i].Scope == engine.Scope2 {
+			rules[i].Formula = formula
+		}
+	}
+	rb.Rules = rules
+}
+
+// Batch inputs may sit in a nested activity_data block or at the top level of the
+// calculation details, depending on how the batch was submitted.
+func firstDataPeriod(maps ...map[string]interface{}) *DataPeriod {
+	for _, m := range maps {
+		if dp := dataPeriodFrom(m); dp != nil {
+			return dp
+		}
+	}
+	return nil
+}
+
+func firstNonNil(values ...interface{}) interface{} {
+	for _, v := range values {
+		if v != nil {
+			return v
+		}
+	}
+	return nil
 }

@@ -58,6 +58,8 @@ export interface ProductCreateRequest {
     export_market: string;
   };
   activity_data?: Record<string, any>;
+  /** from/to (RFC3339) take Scope 2 from the facility's meter readings. */
+  telemetry_context?: { from: string; to: string; meter_id?: string };
 }
 
 export interface ProductCreateResponse {
@@ -110,6 +112,7 @@ export interface RichDigitalPassport {
     };
   };
   carbon_footprint: {
+    scope_2_method?: Scope2Method;
     data_period?: { start: string; end: string; duration_hours: number; source?: string };
     total_batch_footprint_kg_co2e: number;
     intensity_per_unit: {
@@ -136,4 +139,21 @@ export interface RichDigitalPassport {
     assurance_level: string;
     verification_id: string;
   };
+}
+
+export interface Scope2Method {
+  method: string;
+  formula: string;
+  meter: { gateway_serial: string; device_id: string; description?: string; profile_version: string; register: string; source_unit: string; base_unit: string; multiplier: number };
+  requested_period: { start: string; end: string };
+  country: string;
+  counted_kwh: number;
+  kg_co2: number;
+  gas_coverage: string;
+  effective_factor_kg_per_kwh: number;
+  factors: { factor_id: string; kg_per_kwh: number; gas_coverage: string; status: string; extrapolated: boolean; kwh: number; kg_co2: number }[];
+  intervals: { total: number; by_status: Record<string, number> };
+  complete: boolean;
+  warnings: string[];
+  assumptions?: string[];
 }

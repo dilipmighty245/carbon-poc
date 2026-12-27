@@ -379,6 +379,7 @@ func (r *ProductReconciler) ReconcileProductNode(ctx context.Context, prodNode *
 	}
 
 	// 3. Evaluate CEL Rules
+	ApplyMeteredScope2(&rb, activityMap)
 	calcRes, err := r.celEngine.Evaluate(tenantCtx, rb, activityMap)
 	if err != nil {
 		prodNode.Spec.Phase = "Failed"

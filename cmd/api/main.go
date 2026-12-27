@@ -46,6 +46,8 @@ type VerificationServer struct {
 	gqlHandler  http.Handler
 	rulesMutex  sync.RWMutex
 	customRules map[string]RulebookItemResponse
+	// meteredScope2 is nil when telemetry storage is not configured.
+	meteredScope2 meteredScope2Func
 }
 
 func (s *VerificationServer) getNexusClient() *nexus_client.Clientset {
@@ -690,6 +692,9 @@ func main() {
 			return node.Spec.CountryCode, nil
 		}
 	}
+	if emissionsHandler.Consumption != nil {
+		server.meteredScope2 = newMeteredScope2(telemetryStore, emissionsHandler.Consumption, emissionsHandler.CountryOf)
+	}
 	emissionsHandler.RegisterRoutes(http.DefaultServeMux)
 
 	// Redirect root / to /swagger/
@@ -1204,6 +1209,30 @@ func (s *VerificationServer) handleCreateProduct(w http.ResponseWriter, r *http.
 			if _, hasElec := activityMap["electricity_consumed_kwh"]; !hasElec {
 				activityMap["electricity_consumed_kwh"] = kwh
 			}
+		}
+	}
+
+	// Scope 2 from meter readings: telemetry_context {from, to[, meter_id, allow_incomplete]}
+	// replaces any typed-in electricity figure and records how it was derived.
+	if from, to, ok := telemetryWindow(req.TelemetryContext); ok {
+		if s.meteredScope2 == nil {
+			http.Error(w, `{"error":"telemetry storage is not configured, so Scope 2 cannot be taken from meter readings"}`, http.StatusServiceUnavailable)
+			return
+		}
+		meterID, _ := req.TelemetryContext["meter_id"].(string)
+		allowIncomplete, _ := req.TelemetryContext["allow_incomplete"].(bool)
+		metered, err := s.meteredScope2(ctx, req.TenantID, req.FacilityID, meterID, from, to, allowIncomplete)
+		if err != nil {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			_ = json.NewEncoder(w).Encode(map[string]string{"error": "metered Scope 2: " + err.Error()})
+			return
+		}
+		for k, v := range metered {
+			activityMap[k] = v
+		}
+		if s2, ok := activityMap["scope_2_indirect"].(map[string]interface{}); ok {
+			s2["electricity_consumed_kwh"] = metered["electricity_consumed_kwh"]
 		}
 	}
 
@@ -3224,4 +3253,13 @@ func sanitiseK8sLabel(s string) string {
 func writeJSONError(w http.ResponseWriter, msg string, code int) {
 	b, _ := json.Marshal(map[string]string{"error": msg})
 	http.Error(w, string(b), code)
+}
+
+// telemetryWindow reads a RFC3339 from/to pair from a product's telemetry_context.
+func telemetryWindow(ctx map[string]interface{}) (time.Time, time.Time, bool) {
+	fromStr, _ := ctx["from"].(string)
+	toStr, _ := ctx["to"].(string)
+	from, err1 := time.Parse(time.RFC3339Nano, fromStr)
+	to, err2 := time.Parse(time.RFC3339Nano, toStr)
+	return from, to, err1 == nil && err2 == nil
 }

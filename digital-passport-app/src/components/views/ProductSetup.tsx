@@ -47,7 +47,7 @@ export const ProductSetup: React.FC = () => {
   ]);
 
   // Dynamic Organisation Facilities State
-  const [facilitiesList, setFacilitiesList] = useState<{ id: string; name: string; location?: string }[]>([]);
+  const [facilitiesList, setFacilitiesList] = useState<{ id: string; name: string; location?: string; hasMeter?: boolean }[]>([]);
   const [loadingFacilities, setLoadingFacilities] = useState(true);
 
   useEffect(() => {
@@ -60,6 +60,7 @@ export const ProductSetup: React.FC = () => {
             id: f.id || f.name,
             name: f.name || 'Unnamed Facility',
             location: f.address || f.country || 'Primary Facility Site',
+            hasMeter: Boolean(f.telemetry),
           }));
           setFacilitiesList(list);
           if (list[0]?.name) setFacility(list[0].name);
@@ -168,6 +169,7 @@ export const ProductSetup: React.FC = () => {
   // Activity telemetry input states
   const [fuelLiters, setFuelLiters] = useState<number>(150);
   const [elecKwh, setElecKwh] = useState<number>(1200);
+  const [useMeter, setUseMeter] = useState(false);
   const [periodStart, setPeriodStart] = useState('');
   const [periodEnd, setPeriodEnd] = useState('');
 
@@ -314,6 +316,12 @@ export const ProductSetup: React.FC = () => {
     // Persist active producer tenant for subsequent views
     localStorage.setItem('saurient_tenant_id', effectiveTenant);
 
+    const meterMode = useMeter && Boolean(selectedFac?.hasMeter);
+    if (meterMode && !(periodStart && periodEnd && new Date(periodEnd) > new Date(periodStart))) {
+      setErrorMsg('Choose a measurement period (start before end) to take electricity from meter readings.');
+      setSubmitting(false);
+      return;
+    }
     try {
       await createProduct({
         tenant_id: effectiveTenant,
@@ -336,8 +344,9 @@ export const ProductSetup: React.FC = () => {
           unit_of_measure: unitOfMeasure,
           export_market: exportMarket,
         },
+        ...(meterMode ? { telemetry_context: { from: new Date(periodStart).toISOString(), to: new Date(periodEnd).toISOString() } } : {}),
         activity_data: {
-          ...(periodStart && periodEnd && new Date(periodEnd) > new Date(periodStart)
+          ...(!meterMode && periodStart && periodEnd && new Date(periodEnd) > new Date(periodStart)
             ? { data_period: { start: new Date(periodStart).toISOString(), end: new Date(periodEnd).toISOString(), source: 'producer-entered' } }
             : {}),
           scope_1_direct: { fuel_consumed_liters: Number(fuelLiters) },
@@ -699,11 +708,18 @@ export const ProductSetup: React.FC = () => {
                   <label className="block text-slate-600 mb-1">Scope 2: Grid Electricity Consumed (kWh)</label>
                   <input
                     type="number"
+                    disabled={useMeter && Boolean(facilitiesList.find((f) => f.name === facility)?.hasMeter)}
                     value={elecKwh}
                     onChange={(e) => setElecKwh(Number(e.target.value))}
                     className="w-full rounded-lg border border-slate-200 px-3 py-1.5 text-xs bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
                   />
                 </div>
+                {facilitiesList.find((f) => f.name === facility)?.hasMeter && (
+                  <label className="md:col-span-2 flex items-start gap-2 text-slate-700">
+                    <input type="checkbox" checked={useMeter} onChange={(e) => setUseMeter(e.target.checked)} className="mt-0.5" />
+                    <span>Take electricity from this facility's meter readings for the period below (kWh and emission factor are measured, not typed in)</span>
+                  </label>
+                )}
                 <div>
                   <label className="block text-slate-600 mb-1" htmlFor="data-period-start">Activity data recorded from</label>
                   <input id="data-period-start" type="datetime-local" value={periodStart} onChange={(e) => setPeriodStart(e.target.value)}

@@ -1,6 +1,12 @@
 package nexus
 
-import "testing"
+import (
+	"context"
+	"math"
+	"testing"
+
+	"saurient-platform/internal/engine"
+)
 
 func TestDataPeriodFrom(t *testing.T) {
 	valid := map[string]interface{}{"data_period": map[string]interface{}{
@@ -17,5 +23,30 @@ func TestDataPeriodFrom(t *testing.T) {
 		if dataPeriodFrom(in) != nil {
 			t.Errorf("%s: expected no period", name)
 		}
+	}
+}
+
+func TestApplyMeteredScope2ReplacesRulebookConstant(t *testing.T) {
+	rb := engine.CalculationRulebook{
+		Scope1Formula: "0.0", Scope3Formula: "0.0", Scope2Formula: "electricity_consumed_kwh * 0.71",
+		Rules: []engine.RuleDefinition{{ID: "R02", Scope: engine.Scope2, Formula: "electricity_consumed_kwh * 0.45"}},
+	}
+	activity := map[string]interface{}{"electricity_consumed_kwh": 4.968, "grid_emission_factor": 0.675}
+	ApplyMeteredScope2(&rb, activity)
+	if rb.Scope2Formula != "electricity_consumed_kwh * grid_emission_factor" || rb.Rules[0].Formula != rb.Scope2Formula {
+		t.Fatalf("formulas not replaced: %+v", rb)
+	}
+	res, err := engine.NewCELEngine().Evaluate(context.Background(), rb, activity)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := 4.968 * 0.675; math.Abs(res.Scope2Kg-want) > 1e-9 {
+		t.Fatalf("scope 2 = %v, want %v", res.Scope2Kg, want)
+	}
+
+	manual := engine.CalculationRulebook{Scope2Formula: "electricity_consumed_kwh * 0.71"}
+	ApplyMeteredScope2(&manual, map[string]interface{}{"electricity_consumed_kwh": 10.0})
+	if manual.Scope2Formula != "electricity_consumed_kwh * 0.71" {
+		t.Fatal("rulebook changed without a measured factor")
 	}
 }
