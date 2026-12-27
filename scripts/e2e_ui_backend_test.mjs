@@ -145,8 +145,8 @@ async function runUIBackendE2ETest() {
       const dag = JSON.parse(lineageRes.data);
       console.log(`   ✅ Lineage Trace DAG received. Nodes: ${dag.nodes.length}, Edges: ${dag.edges.length}`);
       
-      const calcNode = dag.nodes.find(n => n.node_id === 'NODE_CALC_V1');
-      const passNode = dag.nodes.find(n => n.node_id === 'NODE_PASS_V1');
+      const calcNode = dag.nodes.find(n => n.node_type === 'CALC_VERSION');
+      const passNode = dag.nodes.find(n => n.node_type === 'PASSPORT');
       const efNode = dag.nodes.find(n => n.node_type === 'EMISSION_FACTOR');
       const evdNode = dag.nodes.find(n => n.node_type === 'EVIDENCE_DOCUMENT');
 

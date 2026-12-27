@@ -34,7 +34,7 @@ test('organisation registration through independent verification and agency lodg
   const lodgingResponse = page.waitForResponse(resp => resp.url().includes('/submit-agency') && resp.request().method() === 'POST');
   await page.getByRole('button', { name: 'Submit to EU CBAM Agency' }).click();
   expect((await lodgingResponse).status()).toBe(200);
-  await expect(page).toHaveURL(/\/passport\/registry$/);
+  await expect(page.getByText('Submitted to Agency').first()).toBeVisible();
   const response = await request.get('/api/v1/passports', { headers: { 'X-Tenant-ID': tenantId! } });
   expect(response.status()).toBe(200);
   const passports = await response.json();
