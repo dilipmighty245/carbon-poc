@@ -2,14 +2,27 @@ import React from 'react';
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import type { TelemetryMessage } from '../../api/client';
 
-const groups = [
+type Group = { title: string; fields: string[]; optional?: boolean };
+const groups: Group[] = [
   { title: 'Power', fields: ['TWt', 'RWt', 'YWt', 'BWt'] },
   { title: 'Voltage', fields: ['RV', 'YV', 'BV'] },
   { title: 'Current', fields: ['RA', 'YA', 'BA'] },
   { title: 'Power factor', fields: ['PF', 'RPF', 'YPF', 'BPF'] },
   { title: 'Frequency', fields: ['Freq'] },
   { title: 'Energy register', fields: ['kWh'] },
+  // SIAS gateways (e.g. 00101 LG6400N) use other field names; shown only when the meter sends them.
+  { title: 'Line voltage', fields: ['VLL', 'VLN'], optional: true },
+  { title: 'Average current', fields: ['TA'], optional: true },
+  { title: 'Active energy received (WhRec)', fields: ['WhRec'], optional: true },
+  { title: 'Apparent energy received (VAhRec)', fields: ['VAhRec'], optional: true },
 ];
+const fallbackColors = ['#047857', '#2563eb', '#ca8a04', '#e11d48'];
+// SIAS payloads carry numbers as zero-padded strings such as "000000417.29".
+const toNumber = (value: unknown): number | null => {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  if (typeof value === 'string' && /^-?\d+(\.\d+)?$/.test(value.trim())) return Number(value);
+  return null;
+};
 const phaseColors: Record<string, string> = { R: '#e11d48', Y: '#ca8a04', B: '#2563eb' };
 const clockLabel = (value: number) => new Date(value).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
@@ -21,8 +34,7 @@ export const TelemetryTrends: React.FC<{ readings: TelemetryMessage[]; meterId: 
     .map(reading => {
       const values: Record<string, number | null> = { received_at: Date.parse(reading.received_at) };
       for (const group of groups) for (const field of group.fields) {
-        const value = reading.fields?.[field];
-        values[field] = typeof value === 'number' && Number.isFinite(value) ? value : null;
+        values[field] = toNumber(reading.fields?.[field]);
       }
       return values;
     })
@@ -38,6 +50,7 @@ export const TelemetryTrends: React.FC<{ readings: TelemetryMessage[]; meterId: 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {groups.map(group => {
           const hasValues = points.some(point => group.fields.some(field => point[field] !== null));
+          if (group.optional && !hasValues) return null;
           const latest = points.at(-1)?.[group.fields[0]];
           return (
             <figure key={group.title} aria-label={`${group.title} trend for meter ${meterId || 'pending'}`} className="min-w-0 border border-slate-200 rounded-xl p-4 bg-white">
@@ -53,7 +66,7 @@ export const TelemetryTrends: React.FC<{ readings: TelemetryMessage[]; meterId: 
                     <YAxis width={56} domain={['auto', 'auto']} tick={{ fontSize: 10 }} stroke="#94a3b8" />
                     <Tooltip labelFormatter={value => new Date(Number(value)).toLocaleString()} contentStyle={{ borderRadius: 12, fontSize: 12 }} />
                     <Legend iconType="plainline" wrapperStyle={{ fontSize: 10 }} />
-                    {group.fields.map(field => <Line key={field} type="linear" dataKey={field} stroke={phaseColors[field[0]] || '#047857'} strokeWidth={2} dot={points.length < 30 ? { r: 2.5 } : false} activeDot={{ r: 4 }} connectNulls={false} isAnimationActive={false} />)}
+                    {group.fields.map((field, index) => <Line key={field} type="linear" dataKey={field} stroke={group.fields.length > 1 && !phaseColors[field[0]] ? fallbackColors[index % 4] : (phaseColors[field[0]] || '#047857')} strokeWidth={2} dot={points.length < 30 ? { r: 2.5 } : false} activeDot={{ r: 4 }} connectNulls={false} isAnimationActive={false} />)}
                   </LineChart>
                 </ResponsiveContainer> : <div className="h-full flex items-center justify-center text-slate-400 text-xs text-center">Waiting for numeric {group.title.toLowerCase()} samples from this meter</div>}
               </div>
