@@ -161,6 +161,8 @@ export const PassportDetailTab: React.FC<PassportDetailTabProps> = ({ passports,
 
   const dataPeriod = passport?.carbon_footprint?.data_period;
   const method = passport?.carbon_footprint?.scope_2_method;
+  const timeZoneName = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const fmtTime = (iso: string) => new Date(iso).toLocaleString([], { dateStyle: 'medium', timeStyle: 'medium' });
   const formatDuration = (hours: number) => {
     const minutes = Math.round(hours * 60);
     if (minutes < 60) return `${minutes} min`;
@@ -574,10 +576,19 @@ export const PassportDetailTab: React.FC<PassportDetailTabProps> = ({ passports,
             </h3>
 
             {dataPeriod ? (
-              <div data-testid="data-period-notice" className="bg-sky-50 border border-sky-200 rounded-xl p-3 text-xs text-sky-900">
-                <strong>Calculated CO₂ emissions</strong> based on activity data recorded from{' '}
-                <strong>{new Date(dataPeriod.start).toLocaleString()}</strong> to <strong>{new Date(dataPeriod.end).toLocaleString()}</strong>
-                {' '}({formatDuration(dataPeriod.duration_hours)}). The figures below cover this period only and are not annualised.
+              <div data-testid="data-period-notice" className="bg-sky-50 border border-sky-200 rounded-xl p-3 text-xs text-sky-900 space-y-1">
+                <div>
+                  <strong>Calculated CO₂ emissions</strong> are based on activity data recorded from{' '}
+                  <strong>{fmtTime(dataPeriod.start)}</strong> to <strong>{fmtTime(dataPeriod.end)}</strong>
+                  {' '}({formatDuration(dataPeriod.duration_hours)}). The figures below cover this period only and are not annualised.
+                </div>
+                {method && (
+                  <div data-testid="data-period-detail">
+                    Production window entered: {fmtTime(method.requested_period.start)} – {fmtTime(method.requested_period.end)}.
+                    Meter readings used: first {fmtTime(dataPeriod.start)}, last {fmtTime(dataPeriod.end)} ({method.intervals.total} intervals).
+                    Times are shown in {timeZoneName} (UTC: {dataPeriod.start} – {dataPeriod.end}).
+                  </div>
+                )}
               </div>
             ) : (
               <div data-testid="data-period-missing" className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-900">
