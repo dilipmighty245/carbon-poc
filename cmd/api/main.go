@@ -48,6 +48,8 @@ type VerificationServer struct {
 	customRules map[string]RulebookItemResponse
 	// meteredScope2 is nil when telemetry storage is not configured.
 	meteredScope2 meteredScope2Func
+	// facilityHasMeter reports whether a facility has a telemetry source; nil when unavailable.
+	facilityHasMeter func(ctx context.Context, tenant, facility string) bool
 }
 
 func (s *VerificationServer) getNexusClient() *nexus_client.Clientset {
@@ -694,6 +696,10 @@ func main() {
 	}
 	if emissionsHandler.Consumption != nil {
 		server.meteredScope2 = newMeteredScope2(telemetryStore, emissionsHandler.Consumption, emissionsHandler.CountryOf)
+		server.facilityHasMeter = func(ctx context.Context, tenant, facility string) bool {
+			_, err := telemetryStore.Source(ctx, tenant, facility)
+			return err == nil
+		}
 	}
 	emissionsHandler.RegisterRoutes(http.DefaultServeMux)
 
@@ -1214,6 +1220,13 @@ func (s *VerificationServer) handleCreateProduct(w http.ResponseWriter, r *http.
 
 	// Scope 2 from meter readings: telemetry_context {from, to[, meter_id, allow_incomplete]}
 	// replaces any typed-in electricity figure and records how it was derived.
+	_, _, hasWindow := telemetryWindow(req.TelemetryContext)
+	if !hasWindow && s.facilityHasMeter != nil && s.facilityHasMeter(ctx, req.TenantID, req.FacilityID) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusUnprocessableEntity)
+		_, _ = w.Write([]byte(`{"error":"this facility has a meter: provide the batch production window in telemetry_context {from, to}; electricity is taken from the meter readings, not entered"}`))
+		return
+	}
 	if from, to, ok := telemetryWindow(req.TelemetryContext); ok {
 		if s.meteredScope2 == nil {
 			http.Error(w, `{"error":"telemetry storage is not configured, so Scope 2 cannot be taken from meter readings"}`, http.StatusServiceUnavailable)

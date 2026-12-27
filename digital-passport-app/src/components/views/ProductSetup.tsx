@@ -168,8 +168,8 @@ export const ProductSetup: React.FC = () => {
 
   // Activity telemetry input states
   const [fuelLiters, setFuelLiters] = useState<number>(150);
+  const hasMeter = Boolean(facilitiesList.find((f) => f.name === facility)?.hasMeter);
   const [elecKwh, setElecKwh] = useState<number>(1200);
-  const [useMeter, setUseMeter] = useState(false);
   const [periodStart, setPeriodStart] = useState('');
   const [periodEnd, setPeriodEnd] = useState('');
 
@@ -316,9 +316,9 @@ export const ProductSetup: React.FC = () => {
     // Persist active producer tenant for subsequent views
     localStorage.setItem('saurient_tenant_id', effectiveTenant);
 
-    const meterMode = useMeter && Boolean(selectedFac?.hasMeter);
+    const meterMode = Boolean(selectedFac?.hasMeter);
     if (meterMode && !(periodStart && periodEnd && new Date(periodEnd) > new Date(periodStart))) {
-      setErrorMsg('Choose a measurement period (start before end) to take electricity from meter readings.');
+      setErrorMsg('Enter when this batch was produced (start before end): its electricity is taken from the meter readings in that time.');
       setSubmitting(false);
       return;
     }
@@ -704,29 +704,28 @@ export const ProductSetup: React.FC = () => {
                     className="w-full rounded-lg border border-slate-200 px-3 py-1.5 text-xs bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
                   />
                 </div>
-                <div>
-                  <label className="block text-slate-600 mb-1">Scope 2: Grid Electricity Consumed (kWh)</label>
-                  <input
-                    type="number"
-                    disabled={useMeter && Boolean(facilitiesList.find((f) => f.name === facility)?.hasMeter)}
-                    value={elecKwh}
-                    onChange={(e) => setElecKwh(Number(e.target.value))}
-                    className="w-full rounded-lg border border-slate-200 px-3 py-1.5 text-xs bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                  />
-                </div>
-                {facilitiesList.find((f) => f.name === facility)?.hasMeter && (
-                  <label className="md:col-span-2 flex items-start gap-2 text-slate-700">
-                    <input type="checkbox" checked={useMeter} onChange={(e) => setUseMeter(e.target.checked)} className="mt-0.5" />
-                    <span>Take electricity from this facility's meter readings for the period below (kWh and emission factor are measured, not typed in)</span>
-                  </label>
+                {hasMeter ? (
+                  <div className="md:col-span-2 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-sky-900" data-testid="scope2-from-meter">
+                    <strong>Scope 2 electricity is measured, not entered.</strong> It is calculated from this facility's meter readings between the production start and end below.
+                  </div>
+                ) : (
+                  <div>
+                    <label className="block text-slate-600 mb-1">Scope 2: Grid Electricity Consumed (kWh)</label>
+                    <input
+                      type="number"
+                      value={elecKwh}
+                      onChange={(e) => setElecKwh(Number(e.target.value))}
+                      className="w-full rounded-lg border border-slate-200 px-3 py-1.5 text-xs bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    />
+                  </div>
                 )}
                 <div>
-                  <label className="block text-slate-600 mb-1" htmlFor="data-period-start">Activity data recorded from</label>
+                  <label className="block text-slate-600 mb-1" htmlFor="data-period-start">{hasMeter ? 'Production started *' : 'Activity data recorded from'}</label>
                   <input id="data-period-start" type="datetime-local" value={periodStart} onChange={(e) => setPeriodStart(e.target.value)}
                     className="w-full rounded-lg border border-slate-200 px-3 py-1.5 text-xs bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
                 </div>
                 <div>
-                  <label className="block text-slate-600 mb-1" htmlFor="data-period-end">Activity data recorded until</label>
+                  <label className="block text-slate-600 mb-1" htmlFor="data-period-end">{hasMeter ? 'Production finished *' : 'Activity data recorded until'}</label>
                   <input id="data-period-end" type="datetime-local" value={periodEnd} onChange={(e) => setPeriodEnd(e.target.value)}
                     className="w-full rounded-lg border border-slate-200 px-3 py-1.5 text-xs bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
                 </div>
