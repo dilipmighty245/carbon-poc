@@ -70,7 +70,35 @@ type SourceBreakdown struct {
 	Packaging          ValuePercentage `json:"packaging"`
 }
 
+// DataPeriod is the window in which the activity data behind a footprint was
+// recorded. It is only reported when the producer supplied a valid start and end.
+type DataPeriod struct {
+	Start         string  `json:"start"`
+	End           string  `json:"end"`
+	DurationHours float64 `json:"duration_hours"`
+	Source        string  `json:"source,omitempty"`
+}
+
+// dataPeriodFrom reads activity_data.data_period; invalid or inverted windows are ignored.
+func dataPeriodFrom(activity map[string]interface{}) *DataPeriod {
+	raw, ok := activity["data_period"].(map[string]interface{})
+	if !ok {
+		return nil
+	}
+	startStr, _ := raw["start"].(string)
+	endStr, _ := raw["end"].(string)
+	start, err1 := time.Parse(time.RFC3339, startStr)
+	end, err2 := time.Parse(time.RFC3339, endStr)
+	if err1 != nil || err2 != nil || !end.After(start) {
+		return nil
+	}
+	source, _ := raw["source"].(string)
+	return &DataPeriod{Start: start.UTC().Format(time.RFC3339), End: end.UTC().Format(time.RFC3339),
+		DurationHours: math.Round(end.Sub(start).Hours()*100) / 100, Source: source}
+}
+
 type CarbonFootprintSummary struct {
+	DataPeriod                *DataPeriod      `json:"data_period,omitempty"`
 	TotalBatchFootprintKgCO2e float64          `json:"total_batch_footprint_kg_co2e"`
 	IntensityPerUnit          IntensityPerUnit `json:"intensity_per_unit"`
 	ScopeBreakdown            ScopeBreakdown   `json:"scope_breakdown"`
@@ -503,6 +531,7 @@ func BuildRichPassportResponse(p *CarbonPassportModel) RichDigitalCarbonPassport
 			HSCode: hsCode,
 		},
 		CarbonFootprint: CarbonFootprintSummary{
+			DataPeriod:                dataPeriodFrom(activityData),
 			TotalBatchFootprintKgCO2e: math.Round(total*100) / 100,
 			IntensityPerUnit: IntensityPerUnit{
 				Value: intensityVal,

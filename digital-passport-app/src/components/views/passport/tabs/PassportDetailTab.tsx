@@ -159,6 +159,13 @@ export const PassportDetailTab: React.FC<PassportDetailTabProps> = ({ passports,
     hs_code: (passport.product_summary as any)?.hs_code || '7208 39 00',
   };
 
+  const dataPeriod = passport?.carbon_footprint?.data_period;
+  const formatDuration = (hours: number) => {
+    const minutes = Math.round(hours * 60);
+    if (minutes < 60) return `${minutes} min`;
+    if (minutes < 48 * 60) return `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+    return `${Math.round(hours / 24)} days`;
+  };
   const footprint = {
     intensity_value: passport?.carbon_footprint?.intensity_per_unit?.value ?? 1.92,
     intensity_unit: passport?.carbon_footprint?.intensity_per_unit?.unit || 'kg CO2e/kg',
@@ -564,6 +571,18 @@ export const PassportDetailTab: React.FC<PassportDetailTabProps> = ({ passports,
               <Leaf className="w-4 h-4 text-emerald-600" />
               <span>Emissions & Carbon Footprint Breakdown</span>
             </h3>
+
+            {dataPeriod ? (
+              <div data-testid="data-period-notice" className="bg-sky-50 border border-sky-200 rounded-xl p-3 text-xs text-sky-900">
+                <strong>Calculated CO₂ emissions</strong> based on activity data recorded from{' '}
+                <strong>{new Date(dataPeriod.start).toLocaleString()}</strong> to <strong>{new Date(dataPeriod.end).toLocaleString()}</strong>
+                {' '}({formatDuration(dataPeriod.duration_hours)}). The figures below cover this period only and are not annualised.
+              </div>
+            ) : (
+              <div data-testid="data-period-missing" className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-900">
+                The period in which this activity data was recorded was not provided, so the time span covered by these figures is unknown.
+              </div>
+            )}
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="bg-emerald-50 border border-emerald-100 rounded-2xl p-4 flex items-center justify-between">

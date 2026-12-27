@@ -168,6 +168,8 @@ export const ProductSetup: React.FC = () => {
   // Activity telemetry input states
   const [fuelLiters, setFuelLiters] = useState<number>(150);
   const [elecKwh, setElecKwh] = useState<number>(1200);
+  const [periodStart, setPeriodStart] = useState('');
+  const [periodEnd, setPeriodEnd] = useState('');
 
   const [submitting, setSubmitting] = useState(false);
   const [successMsg, setSuccessMsg] = useState('');
@@ -335,6 +337,9 @@ export const ProductSetup: React.FC = () => {
           export_market: exportMarket,
         },
         activity_data: {
+          ...(periodStart && periodEnd && new Date(periodEnd) > new Date(periodStart)
+            ? { data_period: { start: new Date(periodStart).toISOString(), end: new Date(periodEnd).toISOString(), source: 'producer-entered' } }
+            : {}),
           scope_1_direct: { fuel_consumed_liters: Number(fuelLiters) },
           scope_2_indirect: { electricity_consumed_kwh: Number(elecKwh) },
           scope_3_upstream: {
@@ -698,6 +703,16 @@ export const ProductSetup: React.FC = () => {
                     onChange={(e) => setElecKwh(Number(e.target.value))}
                     className="w-full rounded-lg border border-slate-200 px-3 py-1.5 text-xs bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
                   />
+                </div>
+                <div>
+                  <label className="block text-slate-600 mb-1" htmlFor="data-period-start">Activity data recorded from</label>
+                  <input id="data-period-start" type="datetime-local" value={periodStart} onChange={(e) => setPeriodStart(e.target.value)}
+                    className="w-full rounded-lg border border-slate-200 px-3 py-1.5 text-xs bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+                </div>
+                <div>
+                  <label className="block text-slate-600 mb-1" htmlFor="data-period-end">Activity data recorded until</label>
+                  <input id="data-period-end" type="datetime-local" value={periodEnd} onChange={(e) => setPeriodEnd(e.target.value)}
+                    className="w-full rounded-lg border border-slate-200 px-3 py-1.5 text-xs bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
                 </div>
               </div>
             </div>

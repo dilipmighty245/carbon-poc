@@ -110,6 +110,7 @@ export interface RichDigitalPassport {
     };
   };
   carbon_footprint: {
+    data_period?: { start: string; end: string; duration_hours: number; source?: string };
     total_batch_footprint_kg_co2e: number;
     intensity_per_unit: {
       value: number;
