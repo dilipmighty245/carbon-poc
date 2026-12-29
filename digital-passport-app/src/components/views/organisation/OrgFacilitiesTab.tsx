@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import { getOrgFacilities, saveOrgFacility, deleteOrgFacility, type TelemetrySource } from '../../../api/client';
 import { LiveTelemetryModal } from '../../telemetry/LiveTelemetryModal';
 import { FacilityDetailDrawer } from './facility/FacilityDetailDrawer';
-import { DataStateBadge, isEmissionsUnknown } from './facility/DataStateBadge';
+import { FacilityReadingsSummary } from './facility/FacilityReadingsSummary';
 import { FacilityStatusBadge } from './facility/FacilityStatusBadge';
 import { deriveFacilityStatus } from './facility/facilityStatus';
 import { useFacilityStatuses } from './facility/useFacilityStatuses';
@@ -153,35 +154,19 @@ export const OrgFacilitiesTab: React.FC = () => {
     }
   };
 
-  // Dynamic Telemetry & Emissions Calculations (Zero baseline for clean slate)
   const activeSitesCount = facilitiesList.length;
-
-  const totalConfiguredGateways = facilitiesList.reduce(
-    (sum, f) => sum + (f.telemetry ? 1 : 0),
-    0
-  );
-
-  // Facilities without a telemetry source have unknown completeness; exclude them rather than count them as 0%.
-  const connectedFacilities = facilitiesList.filter((f) => f.telemetry);
-  const avgCompleteness =
-    connectedFacilities.length > 0
-      ? Math.round(
-          connectedFacilities.reduce((sum, f) => sum + (f.dataCompleteness || 0), 0) /
-            connectedFacilities.length
-        )
-      : 0;
-
-  const totalEmissionsVal = facilitiesList.reduce((acc, f) => {
-    if (!f.emissions) return acc;
-    const clean = f.emissions.replace(/,/g, '');
-    const match = clean.match(/([\d.]+)/);
-    if (!match) return acc;
-    let val = parseFloat(match[1]);
-    if (clean.toLowerCase().includes('kgco2') || clean.toLowerCase().includes('kg co2')) {
-      val = val / 1000;
-    }
-    return acc + (isNaN(val) ? 0 : val);
-  }, 0);
+  const connectedFacilities = facilitiesList.filter(f => f.telemetry);
+  const totalConfiguredGateways = connectedFacilities.length;
+  const checkedStatuses = connectedFacilities.map(statusOf).filter(status => status.key !== 'checking');
+  const receivingSources = checkedStatuses.filter(status => status.key === 'receiving').length;
+  const attentionSources = checkedStatuses.filter(status => status.key !== 'receiving').length;
+  const lastReceipt = (id: string) => {
+    const entry = statuses[id];
+    if (entry?.error) return 'Receipt unavailable';
+    if (!entry?.response) return 'Checking receipts…';
+    const latest = entry.response.readings?.[0];
+    return latest ? new Date(latest.received_at).toLocaleString() : 'No readings received';
+  };
 
   return (
     <div className="space-y-6">
@@ -198,9 +183,9 @@ export const OrgFacilitiesTab: React.FC = () => {
             <Factory className="w-5 h-5" />
           </div>
           <div>
-            <span className="text-[10px] font-mono font-bold text-slate-400 uppercase block">Active Sites</span>
+            <span className="text-[10px] font-mono font-bold text-slate-400 uppercase block">Registered Sites</span>
             <span className="text-xl font-black text-slate-900">
-              {activeSitesCount} {activeSitesCount === 1 ? 'Facility' : 'Facilities'}
+              {loadState === 'loaded' ? `${activeSitesCount} ${activeSitesCount === 1 ? 'Facility' : 'Facilities'}` : '—'}
             </span>
           </div>
         </div>
@@ -212,7 +197,7 @@ export const OrgFacilitiesTab: React.FC = () => {
           <div>
             <span className="text-[10px] font-mono font-bold text-slate-400 uppercase block">Configured Telemetry</span>
             <span className="text-xl font-black text-slate-900">
-              {totalConfiguredGateways} {totalConfiguredGateways === 1 ? 'WG-05 gateway' : 'WG-05 gateways'}
+              {loadState === 'loaded' ? `${totalConfiguredGateways} ${totalConfiguredGateways === 1 ? 'gateway' : 'gateways'}` : '—'}
             </span>
           </div>
         </div>
@@ -222,10 +207,11 @@ export const OrgFacilitiesTab: React.FC = () => {
             <Gauge className="w-5 h-5" />
           </div>
           <div>
-            <span className="text-[10px] font-mono font-bold text-slate-400 uppercase block">Avg Data Completeness</span>
+            <span className="text-[10px] font-mono font-bold text-slate-400 uppercase block">Sources Receiving</span>
             <span className="text-xl font-black text-emerald-700">
-              {totalConfiguredGateways > 0 ? `${avgCompleteness}%` : '—'}
+              {checkedStatuses.length ? receivingSources : '—'}
             </span>
+            <p className="text-[10px] text-slate-500">{checkedStatuses.length} / {totalConfiguredGateways} sources checked</p>
           </div>
         </div>
 
@@ -234,12 +220,11 @@ export const OrgFacilitiesTab: React.FC = () => {
             <Zap className="w-5 h-5" />
           </div>
           <div>
-            <span className="text-[10px] font-mono font-bold text-slate-400 uppercase block">Total Emissions Scope</span>
+            <span className="text-[10px] font-mono font-bold text-slate-400 uppercase block">Sources Needing Attention</span>
             <span className="text-xl font-black text-slate-900">
-              {activeSitesCount === 0 || totalEmissionsVal === 0
-                ? 'Not calculated'
-                : `${Math.round(totalEmissionsVal).toLocaleString()} tCO₂e`}
+              {checkedStatuses.length ? attentionSources : '—'}
             </span>
+            <p className="text-[10px] text-slate-500">Waiting, stale, disconnected or unavailable</p>
           </div>
         </div>
       </div>
@@ -261,6 +246,7 @@ export const OrgFacilitiesTab: React.FC = () => {
           <div className="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200">
             <button
               onClick={() => setViewMode('grid')}
+              aria-label="Grid view"
               className={`p-1.5 rounded-lg text-xs font-bold transition-colors ${
                 viewMode === 'grid' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-900'
               }`}
@@ -269,6 +255,7 @@ export const OrgFacilitiesTab: React.FC = () => {
             </button>
             <button
               onClick={() => setViewMode('table')}
+              aria-label="Table view"
               className={`p-1.5 rounded-lg text-xs font-bold transition-colors ${
                 viewMode === 'table' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-900'
               }`}
@@ -357,43 +344,29 @@ export const OrgFacilitiesTab: React.FC = () => {
                 <span className="truncate">{f.address}</span>
               </div>
 
-              {/* Data Completeness Bar */}
-              <div className="space-y-1">
-                <div className="flex justify-between text-[11px] font-mono font-bold">
-                  <span className="text-slate-500">Data Completeness</span>
-                  {f.telemetry ? <span className="text-emerald-700">{f.dataCompleteness}%</span> : <DataStateBadge state="unavailable" />}
-                </div>
-                <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
-                  <div
-                    className="h-full bg-emerald-600 rounded-full transition-all"
-                    style={{ width: f.telemetry ? `${f.dataCompleteness}%` : '0%' }}
-                  />
-                </div>
+              <div className="border-t border-slate-100 pt-3 space-y-3">
+                <p className="text-xs text-slate-500">Last receipt: {f.telemetry ? lastReceipt(f.id) : 'No source'}{f.telemetry && ' · server receipt time'}</p>
+                <FacilityReadingsSummary facilityId={f.id} hasSource={!!f.telemetry} />
+                <p className="text-xs text-slate-500">{f.processesCount ?? 0} mapped processes · {f.telemetry ? 1 : 0} configured gateway</p>
               </div>
-
-              <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-medium text-slate-600">
-                <div className="flex items-center gap-4">
-                  <span><strong className="text-slate-900">{f.processesCount || 1}</strong> Processes</span>
-                  <span className="flex items-center gap-1.5">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                    <span><strong className="text-slate-900">{f.telemetry ? 1 : 0}</strong> WG-05 gateway</span>
-                  </span>
-                </div>
-                <span className="font-mono font-bold text-slate-900">{isEmissionsUnknown(f.emissions) ? 'Not calculated' : f.emissions}</span>
-              </div>
+              <Link to={`/organisation/facilities/${encodeURIComponent(f.id)}/utility-intelligence`}
+                onClick={e => e.stopPropagation()}
+                className="inline-flex items-center gap-2 text-xs font-bold text-emerald-800 hover:underline">
+                Open Utility Intelligence<ChevronRight className="w-4 h-4" />
+              </Link>
             </div>
           ))}
         </div>
       ) : (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead>
               <tr className="border-b border-slate-200 text-[10px] font-mono uppercase text-slate-400 bg-slate-50">
                 <th className="py-3 px-4">Facility ID & Name</th>
                 <th className="py-3 px-4">Type</th>
                 <th className="py-3 px-4">Location</th>
-                <th className="py-3 px-4">Completeness</th>
-                <th className="py-3 px-4">Emissions</th>
+                <th className="py-3 px-4">Last receipt</th>
+                <th className="py-3 px-4">Metered utilities</th>
                 <th className="py-3 px-4">Status</th>
                 <th className="py-3 px-4 text-right">Action</th>
               </tr>
@@ -407,20 +380,17 @@ export const OrgFacilitiesTab: React.FC = () => {
                   </td>
                   <td className="py-3.5 px-4 text-slate-600 font-medium">{f.type}</td>
                   <td className="py-3.5 px-4 text-slate-600 font-medium">{f.country}</td>
-                  <td className="py-3.5 px-4">
-                    <div className="flex items-center gap-2">
-                      <div className="w-20 h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                        <div className="h-full bg-emerald-600 rounded-full" style={{ width: f.telemetry ? `${f.dataCompleteness}%` : '0%' }} />
-                      </div>
-                      {f.telemetry ? <span className="font-mono text-[10px] font-bold text-slate-700">{f.dataCompleteness}%</span> : <DataStateBadge state="unavailable" />}
-                    </div>
-                  </td>
-                  <td className="py-3.5 px-4 font-mono font-bold text-slate-900">{isEmissionsUnknown(f.emissions) ? 'Not calculated' : f.emissions}</td>
+                  <td className="py-3.5 px-4 text-slate-500">{f.telemetry ? lastReceipt(f.id) : 'No source'}</td>
+                  <td className="py-3.5 px-4 min-w-72"><FacilityReadingsSummary facilityId={f.id} hasSource={!!f.telemetry} /></td>
                   <td className="py-3.5 px-4">
                     <FacilityStatusBadge status={statusOf(f)} compact />
                   </td>
                   <td className="py-3.5 px-4 text-right">
                     <div className="flex items-center justify-end gap-1.5">
+                      <Link to={`/organisation/facilities/${encodeURIComponent(f.id)}/utility-intelligence`}
+                        className="px-3 py-1 text-emerald-800 font-bold rounded-lg text-[11px] hover:bg-emerald-50">
+                        Utility Intelligence
+                      </Link>
                       <button
                         onClick={() => {
                           setActiveTelemetryMeter({

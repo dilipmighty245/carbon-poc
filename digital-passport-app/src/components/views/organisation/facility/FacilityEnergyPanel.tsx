@@ -1,9 +1,9 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { RefreshCw, Save } from 'lucide-react';
 import {
-  getFacilityConsumption, saveMeterCalculation,
-  type FacilityConsumption, type MeterConsumption,
+  saveMeterCalculation, type MeterConsumption,
 } from '../../../../api/client';
+import { useFacilityConsumption } from './useFacilityConsumption';
 
 const WINDOWS = [{ label: '1 h', hours: 1 }, { label: '24 h', hours: 24 }, { label: '7 d', hours: 168 }];
 
@@ -19,39 +19,45 @@ const when = (iso?: string) => (iso ? new Date(iso).toLocaleString() : '—');
  */
 export const FacilityEnergyPanel: React.FC<{ facilityId: string; hasSource: boolean }> = ({ facilityId, hasSource }) => {
   const [hours, setHours] = useState(24);
-  const [data, setData] = useState<FacilityConsumption | null>(null);
-  const [error, setError] = useState('');
-  const [loading, setLoading] = useState(false);
+  const localInput = (date: Date) => new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+  const [start, setStart] = useState(() => localInput(new Date(Date.now() - 86_400_000)));
+  const [end, setEnd] = useState(() => localInput(new Date()));
+  const [custom, setCustom] = useState<{ from: string; to: string } | null>(null);
+  const [periodError, setPeriodError] = useState('');
+  const [editing, setEditing] = useState(false);
+  const applyPeriod = (event: React.FormEvent) => {
+    event.preventDefault();
+    const from = new Date(start), to = new Date(end);
+    if (!start || !end || !Number.isFinite(from.getTime()) || !Number.isFinite(to.getTime())) {
+      setPeriodError('Choose both start and end times.'); return;
+    }
+    if (from >= to) { setPeriodError('Start time must be before end time.'); return; }
+    if (to.getTime() - from.getTime() > 31 * 86_400_000) { setPeriodError('Choose a period of 31 days or less.'); return; }
+    if (to.getTime() > Date.now()) { setPeriodError('End time cannot be in the future.'); return; }
+    setPeriodError(''); setCustom({ from: from.toISOString(), to: to.toISOString() }); setEditing(false);
+  };
+  const { data, error, loading, refresh } = useFacilityConsumption(facilityId, custom ?? hours, hasSource && !editing);
   const [saved, setSaved] = useState<Record<string, string>>({});
+  const [saving, setSaving] = useState<Record<string, boolean>>({});
   const [saveError, setSaveError] = useState('');
-
-  const load = useCallback((signal?: AbortSignal) => {
-    setLoading(true);
-    setError('');
-    getFacilityConsumption(facilityId, hours, signal)
-      .then(setData)
-      .catch((e: Error) => { if (e.name !== 'AbortError') { setData(null); setError(e.message); } })
-      .finally(() => setLoading(false));
-  }, [facilityId, hours]);
-
-  useEffect(() => {
-    if (!hasSource) return;
-    const controller = new AbortController();
-    load(controller.signal);
-    return () => controller.abort();
-  }, [hasSource, load]);
+  const recordKey = (meterId: string) => `${data?.from}:${data?.to}:${meterId}`;
 
   if (!hasSource) {
     return <p className="text-slate-500 leading-relaxed">No gateway is configured for this facility, so there is no metered consumption or emissions to show.</p>;
   }
 
   const save = async (meterId: string) => {
+    if (!data) return;
+    const key = recordKey(meterId);
     setSaveError('');
+    setSaving(s => ({ ...s, [key]: true }));
     try {
-      const result = await saveMeterCalculation(facilityId, meterId, hours);
-      setSaved((s) => ({ ...s, [meterId]: result.calculation_id || 'saved' }));
+      const result = await saveMeterCalculation(facilityId, meterId, { from: data.from, to: data.to });
+      setSaved((s) => ({ ...s, [key]: result.calculation_id || 'saved' }));
     } catch (e) {
       setSaveError((e as Error).message);
+    } finally {
+      setSaving(s => ({ ...s, [key]: false }));
     }
   };
 
@@ -60,23 +66,35 @@ export const FacilityEnergyPanel: React.FC<{ facilityId: string; hasSource: bool
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h4 className="font-bold text-slate-900 text-sm">Energy &amp; Scope 2 emissions</h4>
         <div className="flex items-center gap-2">
           <div role="group" aria-label="Period" className="flex rounded-lg border border-slate-200 overflow-hidden">
             {WINDOWS.map((w) => (
-              <button key={w.hours} onClick={() => setHours(w.hours)} aria-pressed={hours === w.hours}
-                className={`px-2.5 py-1 font-bold ${hours === w.hours ? 'bg-emerald-700 text-white' : 'bg-white text-slate-600 hover:bg-slate-50'}`}>
+              <button key={w.hours} onClick={() => { setHours(w.hours); setCustom(null); setEditing(false); setPeriodError(''); }} aria-pressed={!custom && !editing && hours === w.hours}
+                className={`px-2.5 py-1 font-bold ${!custom && !editing && hours === w.hours ? 'bg-emerald-700 text-white' : 'bg-white text-slate-600 hover:bg-slate-50'}`}>
                 {w.label}
               </button>
             ))}
           </div>
-          <button onClick={() => load()} aria-label="Refresh" className="p-1.5 text-slate-500 hover:text-slate-900 rounded-lg border border-slate-200">
+          <button onClick={refresh} disabled={loading || editing} aria-label="Refresh" className="p-1.5 text-slate-500 hover:text-slate-900 rounded-lg border border-slate-200">
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
           </button>
         </div>
       </div>
 
+      <form onSubmit={applyPeriod} noValidate className="flex flex-wrap items-end gap-3 rounded-lg border border-slate-200 p-3">
+        <label className="flex flex-col gap-1 text-slate-700">Start time
+          <input type="datetime-local" value={start} onChange={event => { setStart(event.target.value); setEditing(true); setPeriodError(''); }} className="border rounded px-2 py-1 min-w-0" />
+        </label>
+        <label className="flex flex-col gap-1 text-slate-700">End time
+          <input type="datetime-local" value={end} onChange={event => { setEnd(event.target.value); setEditing(true); setPeriodError(''); }} className="border rounded px-2 py-1 min-w-0" />
+        </label>
+        <button type="submit" className="rounded bg-emerald-700 text-white px-3 py-2 font-bold">Calculate selected period</button>
+        <p className="w-full text-xs text-slate-500">Times are in your local timezone ({Intl.DateTimeFormat().resolvedOptions().timeZone}). Maximum 31 days; calculations use server receipt times.</p>
+      </form>
+      {editing && <p className="text-slate-500">Apply the selected period to calculate and save results.</p>}
+      {periodError && <p role="alert" className="text-rose-700">{periodError}</p>}
       {error && <p role="alert" className="text-rose-700">{error}</p>}
       {!error && loading && !data && <p className="text-slate-500">Calculating from stored readings…</p>}
       {data && (
@@ -90,7 +108,7 @@ export const FacilityEnergyPanel: React.FC<{ facilityId: string; hasSource: bool
       )}
       {saveError && <p role="alert" className="text-rose-700">{saveError}</p>}
 
-      {active.map((m) => <MeterCard key={m.meter_id} m={m} savedId={saved[m.meter_id]} onSave={() => save(m.meter_id)} />)}
+      {active.map((m) => <MeterCard key={m.meter_id} m={m} savedId={saved[recordKey(m.meter_id)]} saving={!!saving[recordKey(m.meter_id)]} onSave={() => save(m.meter_id)} />)}
 
       {ignored.length > 0 && (
         <p className="text-slate-400 leading-relaxed">
@@ -109,9 +127,10 @@ const Stat: React.FC<{ label: string; children: React.ReactNode }> = ({ label, c
   </div>
 );
 
-const MeterCard: React.FC<{ m: MeterConsumption; savedId?: string; onSave: () => void }> = ({ m, savedId, onSave }) => {
+const MeterCard: React.FC<{ m: MeterConsumption; savedId?: string; saving: boolean; onSave: () => void }> = ({ m, savedId, saving, onSave }) => {
   const e = m.emissions;
   const excluded = m.excluded_intervals || [];
+  const hasIntervals = !m.interval_counts || (m.interval_counts.ok ?? 0) > 0;
   return (
     <div className="p-4 bg-slate-50 rounded-xl border border-slate-200/80 space-y-3">
       <div className="flex items-start justify-between gap-2">
@@ -129,6 +148,8 @@ const MeterCard: React.FC<{ m: MeterConsumption; savedId?: string; onSave: () =>
 
       {m.error ? (
         <p className="text-slate-600">{m.error}</p>
+      ) : !hasIntervals ? (
+        <p className="text-slate-600">No usable consumption intervals in this period. Consumption and emissions are unavailable.</p>
       ) : (
         <div className="grid grid-cols-2 gap-3">
           <Stat label={m.kind === 'electricity' ? 'Energy imported' : 'Volume'}>{fmt(m.valid_quantity, 3)} {m.unit}</Stat>
@@ -150,6 +171,10 @@ const MeterCard: React.FC<{ m: MeterConsumption; savedId?: string; onSave: () =>
         </div>
       )}
 
+      {!e && (m.assumptions?.length ?? 0) > 0 && <div className="text-amber-900 bg-amber-50 rounded-lg p-3">
+        <p className="font-bold">Mapping assumptions — confirmation needed</p>
+        <ul className="list-disc pl-4 mt-1 space-y-1">{m.assumptions!.map(note => <li key={note}>{note}</li>)}</ul>
+      </div>}
       {excluded.length > 0 && (
         <details className="text-slate-600">
           <summary className="cursor-pointer font-bold">{excluded.length} interval(s) excluded</summary>
@@ -165,10 +190,10 @@ const MeterCard: React.FC<{ m: MeterConsumption; savedId?: string; onSave: () =>
         </details>
       )}
 
-      {e && (
-        <button onClick={onSave} disabled={!!savedId}
+      {e && hasIntervals && !m.error && (
+        <button onClick={onSave} disabled={!!savedId || saving}
           className="px-3 py-1.5 bg-white hover:bg-emerald-50 text-emerald-800 font-bold rounded-lg border border-emerald-200 flex items-center gap-1.5 disabled:opacity-60">
-          <Save className="w-3.5 h-3.5" /><span>{savedId ? 'Calculation saved' : 'Save calculation record'}</span>
+          <Save className="w-3.5 h-3.5" /><span>{savedId ? 'Calculation saved' : saving ? 'Saving calculation…' : 'Save calculation record'}</span>
         </button>
       )}
     </div>

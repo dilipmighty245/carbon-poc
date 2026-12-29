@@ -15,6 +15,8 @@ const groups: Group[] = [
   { title: 'Average current', fields: ['TA'], optional: true },
   { title: 'Active energy received (WhRec)', fields: ['WhRec'], optional: true },
   { title: 'Apparent energy received (VAhRec)', fields: ['VAhRec'], optional: true },
+  { title: 'Flow totalizer (FT)', fields: ['FT'], optional: true },
+  { title: 'Flow rate (FR)', fields: ['FR'], optional: true },
 ];
 const fallbackColors = ['#047857', '#2563eb', '#ca8a04', '#e11d48'];
 // SIAS payloads carry numbers as zero-padded strings such as "000000417.29".
@@ -29,11 +31,16 @@ const clockLabel = (value: number) => new Date(value).toLocaleTimeString([], { h
 export const TelemetryTrends: React.FC<{ readings: TelemetryMessage[]; meterId: string; windowMinutes: number }> = ({ readings, meterId, windowMinutes }) => {
   const rangeEnd = Date.now();
   const rangeStart = rangeEnd - windowMinutes * 60_000;
+  const knownFields = new Set(groups.flatMap(group => group.fields));
+  const identityFields = new Set(['LOC', 'SNO', 'DEVID', 'COMM', 'INST']);
+  const extraFields = [...new Set(readings.filter(row => row.meter_id === meterId && !row.parse_error)
+    .flatMap(row => Object.entries(row.fields ?? {}).filter(([field, value]) => !knownFields.has(field) && !identityFields.has(field) && toNumber(value) !== null).map(([field]) => field)))].sort();
+  const meterGroups = [...groups, ...extraFields.map(field => ({ title: `Raw ${field}`, fields: [field] }))];
   const points = readings
     .filter(reading => reading.meter_id === meterId && !reading.parse_error && Date.parse(reading.received_at) >= rangeStart && Date.parse(reading.received_at) <= rangeEnd)
     .map(reading => {
       const values: Record<string, number | null> = { received_at: Date.parse(reading.received_at) };
-      for (const group of groups) for (const field of group.fields) {
+      for (const group of meterGroups) for (const field of group.fields) {
         values[field] = toNumber(reading.fields?.[field]);
       }
       return values;
@@ -48,9 +55,9 @@ export const TelemetryTrends: React.FC<{ readings: TelemetryMessage[]; meterId: 
       </div>
       {points.length > 0 && <p className="text-xs text-slate-500">Available receipts: {new Date(Number(points[0].received_at)).toLocaleString()} – {new Date(Number(points.at(-1)!.received_at)).toLocaleString()}. Empty parts of the selected window have no received data.</p>}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {groups.map(group => {
+        {meterGroups.map(group => {
           const hasValues = points.some(point => group.fields.some(field => point[field] !== null));
-          if (group.optional && !hasValues) return null;
+          if (!hasValues) return null;
           const latest = points.at(-1)?.[group.fields[0]];
           return (
             <figure key={group.title} aria-label={`${group.title} trend for meter ${meterId || 'pending'}`} className="min-w-0 border border-slate-200 rounded-xl p-4 bg-white">
@@ -74,6 +81,7 @@ export const TelemetryTrends: React.FC<{ readings: TelemetryMessage[]; meterId: 
           );
         })}
       </div>
+      {!points.some(point => meterGroups.some(group => group.fields.some(field => point[field] != null))) && <p className="text-slate-500">No numeric measurements in this meter’s selected window. Check raw fields and recent deliveries below.</p>}
       <p className="text-xs text-slate-500">Each chart uses one meter. Points mark delivery receipt times, including retained and duplicate deliveries. The energy register is plotted unchanged; consumption is not calculated.</p>
     </section>
   );

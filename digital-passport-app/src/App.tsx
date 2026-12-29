@@ -13,6 +13,7 @@ import { EvidenceVerification } from './components/views/EvidenceVerification';
 import { EmissionsCalculation } from './components/views/EmissionsCalculation';
 import { DigitalPassportOutput } from './components/views/DigitalPassportOutput';
 import { OrganisationView } from './components/views/OrganisationView';
+import { UtilityIntelligenceView } from './components/views/utility-intelligence/UtilityIntelligenceView';
 import { IntegrationHubView } from './components/views/IntegrationHubView';
 import { GHGInventoryView } from './components/views/GHGInventoryView';
 import { PCFView } from './components/views/PCFView';
@@ -60,6 +61,7 @@ export function App() {
 
           {/* Modules & Reports */}
           <Route path="/organisation" element={<Shell><OrganisationView /></Shell>} />
+          <Route path="/organisation/facilities/:facilityId/utility-intelligence/:section?" element={<Shell><UtilityIntelligenceView /></Shell>} />
           <Route path="/data" element={<Shell><IntegrationHubView /></Shell>} />
           
           {/* Carbon Accounting tab -> Product Carbon Footprint */}

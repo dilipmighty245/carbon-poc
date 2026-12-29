@@ -45,6 +45,40 @@ func TestEmissionsRequireSignedTenant(t *testing.T) {
 	}
 }
 
+func TestWaterConsumptionResponsePreservesMappingAssumptions(t *testing.T) {
+	profile, ok := consumption.DefaultProfiles().Lookup("00100", "0021")
+	if !ok {
+		t.Fatal("expected the SIAS flow profile")
+	}
+	start := time.Date(2026, 12, 29, 0, 0, 0, 0, time.UTC)
+	result := meterFrom("0021", profile, &consumption.Stored{
+		CoveredFrom: start, CoveredTo: start.Add(2 * time.Minute),
+		Intervals: []consumption.Interval{
+			{Start: start, End: start.Add(time.Minute), Quantity: 2, Unit: "m3", Status: consumption.StatusOK},
+			{Start: start.Add(time.Minute), End: start.Add(2 * time.Minute), Quantity: 100, Unit: "m3", Status: consumption.StatusImplausible, Reason: "rate exceeds limit"},
+		},
+	})
+	encoded, err := json.Marshal(result)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var decoded meterResult
+	if err := json.Unmarshal(encoded, &decoded); err != nil {
+		t.Fatal(err)
+	}
+	if len(decoded.Assumptions) != len(profile.Assumptions) || len(decoded.Assumptions) == 0 {
+		t.Fatalf("water has no emissions warnings: mapping assumptions must be exposed independently: %s", encoded)
+	}
+	for i, assumption := range profile.Assumptions {
+		if decoded.Assumptions[i] != assumption {
+			t.Fatalf("mapping assumption changed: %s", encoded)
+		}
+	}
+	if decoded.Emissions != nil || decoded.ValidQuantity != 2 || len(decoded.Excluded) != 1 || decoded.ProfileVersion != profile.Version {
+		t.Fatalf("water consumption must retain its quality boundary without inventing emissions: %s", encoded)
+	}
+}
+
 func TestEmissionsEndToEndInTimescale(t *testing.T) {
 	dsn := os.Getenv("TELEMETRY_TEST_DATABASE_URL")
 	if dsn == "" {

@@ -62,7 +62,7 @@ export const OrganisationView: React.FC = () => {
           <span className="text-slate-900 font-bold">Internal Registry & Settings</span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        {activeTab !== 'Facilities' && <div className="flex flex-wrap items-center gap-2">
           <div className="bg-white border border-slate-200 rounded-lg px-3 py-1 text-xs font-medium text-slate-700 shadow-xs flex items-center gap-1.5">
             <span>Tema Processing Plant</span>
             <span className="text-slate-400 text-[10px]">▾</span>
@@ -74,7 +74,7 @@ export const OrganisationView: React.FC = () => {
           <span className="bg-sky-100 text-sky-800 text-[10px] font-mono font-bold px-2.5 py-1 rounded-md tracking-wider">
             EMERGENT COMPLIANCE SAMPLE
           </span>
-        </div>
+        </div>}
       </div>
 
       {/* Main Title Banner & Actions */}

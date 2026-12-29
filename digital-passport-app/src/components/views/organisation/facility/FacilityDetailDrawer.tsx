@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Factory, X, Trash2, Activity } from 'lucide-react';
 import type { Facility } from '../OrgFacilitiesTab';
 import { DataStateBadge } from './DataStateBadge';
@@ -22,7 +23,7 @@ export const FacilityDetailDrawer: React.FC<Props> = ({ facility, status, onClos
   const [tab, setTab] = useState<Tab>('Overview');
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex justify-end">
+    <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex justify-end" role="dialog" aria-modal="true" aria-label="Facility details">
       <div className="bg-white w-full max-w-xl h-full shadow-2xl border-l border-slate-200 flex flex-col justify-between overflow-hidden animate-in slide-in-from-right">
         <div className="p-6 border-b border-slate-200 flex items-center justify-between bg-slate-50">
           <div className="flex items-center gap-3">
@@ -52,6 +53,10 @@ export const FacilityDetailDrawer: React.FC<Props> = ({ facility, status, onClos
         </div>
 
         <div role="tabpanel" className="p-6 space-y-6 overflow-y-auto flex-1 text-xs">
+          <Link to={`/organisation/facilities/${encodeURIComponent(facility.id)}/utility-intelligence`}
+            className="flex items-center justify-center gap-2 px-4 py-3 bg-emerald-700 hover:bg-emerald-800 text-white font-bold rounded-xl">
+            <Activity className="w-4 h-4" />Open Utility Intelligence
+          </Link>
           {tab === 'Overview' && <OverviewPanel f={facility} />}
           {tab === 'Hierarchy' && <HierarchyPanel f={facility} onOpenTelemetry={onOpenTelemetry} />}
           {tab === 'Energy' && <FacilityEnergyPanel facilityId={facility.id} hasSource={!!facility.telemetry} />}

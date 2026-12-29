@@ -58,7 +58,7 @@ export function deriveFacilityStatus({ hasSource, response, error, now = Date.no
   if (reading) {
     const age = now - Date.parse(reading.received_at);
     const when = `Last reading ${ago(age)} (server receipt time).`;
-    if (reading.parse_error) return { key: 'invalid', label: 'Invalid payload', tone: 'bad', detail: `${when} The latest message could not be parsed.` };
+    if (reading.parse_error) return { key: 'invalid', label: 'Latest message invalid', tone: 'warn', detail: `${when} Latest message: ${reading.parse_error}. Other meter readings may still be available below.` };
     if (response.status === 'stale' || age > (response.stale_after_seconds || 120) * 1000) {
       return { key: 'stale', label: 'Stale', tone: 'warn', detail: `${when} No data within the stale threshold.` };
     }

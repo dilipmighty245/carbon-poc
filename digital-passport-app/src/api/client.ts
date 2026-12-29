@@ -947,6 +947,7 @@ export interface MeterEmissions {
 
 export interface MeterConsumption {
   meter_id: string; kind?: string; description?: string; profile_version?: string;
+  assumptions?: string[];
   ignored?: boolean; ignore_reason?: string; error?: string; unit?: string; valid_quantity: number;
   interval_counts?: Record<string, number>;
   excluded_intervals?: { start: string; end: string; status: string; reason: string }[];
@@ -975,19 +976,23 @@ async function consumptionFetch<T>(path: string, init?: RequestInit): Promise<T>
 }
 
 /** Metered consumption and Scope 2 emissions derived from stored readings. Writes nothing. */
-export function getFacilityConsumption(facilityId: string, hours: number, signal?: AbortSignal): Promise<FacilityConsumption> {
+export function getFacilityConsumption(facilityId: string, period: number | { from: string; to: string }, signal?: AbortSignal): Promise<FacilityConsumption> {
   const to = new Date();
-  const from = new Date(to.getTime() - hours * 3_600_000);
-  const query = new URLSearchParams({ facility_id: facilityId, from: from.toISOString(), to: to.toISOString() });
+  const window = typeof period === 'number'
+    ? { from: new Date(to.getTime() - period * 3_600_000).toISOString(), to: to.toISOString() }
+    : period;
+  const query = new URLSearchParams({ facility_id: facilityId, ...window });
   return consumptionFetch(`/telemetry/consumption?${query}`, { signal });
 }
 
 /** Stores a calculation record for one meter and period (facility manager or above). */
-export function saveMeterCalculation(facilityId: string, meterId: string, hours: number): Promise<MeterConsumption> {
-  const to = new Date();
-  const from = new Date(to.getTime() - hours * 3_600_000);
+export function saveMeterCalculation(facilityId: string, meterId: string, period: number | { from: string; to: string }): Promise<MeterConsumption> {
+  const now = new Date();
+  const window = typeof period === 'number'
+    ? { from: new Date(now.getTime() - period * 3_600_000).toISOString(), to: now.toISOString() }
+    : period;
   return consumptionFetch('/telemetry/emissions/calculate', {
     method: 'POST',
-    body: JSON.stringify({ facility_id: facilityId, meter_id: meterId, from: from.toISOString(), to: to.toISOString() }),
+    body: JSON.stringify({ facility_id: facilityId, meter_id: meterId, ...window }),
   });
 }

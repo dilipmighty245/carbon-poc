@@ -21,10 +21,10 @@ test('unknown values are not shown as zero', async ({ page }) => {
   await page.goto('/organisation?tab=facilities');
   await expect(page.getByRole('heading', { name: 'Connected plant', exact: true })).toBeVisible();
   await expect(page.getByText('0 tCO₂e')).toHaveCount(0);
-  await expect(page.getByText('Not calculated').first()).toBeVisible();
-  // Only the facility with a source reports a completeness percentage.
-  await expect(page.getByText('40%')).toHaveCount(2); // summary average + card
-  await expect(page.getByText('Not available')).toHaveCount(1);
+  // Saved profile percentages are not a measurement of telemetry coverage.
+  await expect(page.getByText('40%')).toHaveCount(0);
+  await expect(page.getByText('No telemetry source configured.')).toBeVisible();
+  await expect(page.getByText('0 mapped processes · 1 configured gateway')).toBeVisible();
 });
 
 test('drawer shows source configuration without exposing the password', async ({ page }) => {

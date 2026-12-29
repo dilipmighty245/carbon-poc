@@ -67,3 +67,12 @@ test('only facilities with a source are polled, and the drawer explains the stat
   await page.getByRole('tab', { name: 'Source' }).click();
   await expect(page.getByText(/Last reading 15 min ago \(server receipt time\)/)).toBeVisible();
 });
+
+test('invalid latest message is scoped to the delivery, not the whole facility', async ({ page }) => {
+  await page.route('**/api/v1/telemetry/latest?**', route => route.fulfill({ json: {
+    status: 'invalid', subscription: { state: 'receiving' }, readings: [reading(5, { parse_error: 'missing SNO' })],
+  } }));
+  await page.goto('/organisation?tab=facilities');
+  await expect(statusOf(page, 'Live plant')).toHaveText('Latest message invalid');
+  await expect(statusOf(page, 'Live plant')).toHaveAttribute('title', /missing SNO.*Other meter readings may still be available/);
+});

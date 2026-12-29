@@ -37,6 +37,7 @@ type meterResult struct {
 	Kind           consumption.Kind           `json:"kind"`
 	Description    string                     `json:"description,omitempty"`
 	ProfileVersion string                     `json:"profile_version,omitempty"`
+	Assumptions    []string                   `json:"assumptions,omitempty"`
 	Ignored        bool                       `json:"ignored,omitempty"`
 	IgnoreReason   string                     `json:"ignore_reason,omitempty"`
 	Error          string                     `json:"error,omitempty"`
@@ -70,6 +71,7 @@ type emissionsResult struct {
 
 func meterFrom(meterID string, p consumption.MeterProfile, st *consumption.Stored) meterResult {
 	m := meterResult{MeterID: meterID, Kind: p.Kind, Description: p.Description, ProfileVersion: p.Version,
+		Assumptions:    p.Assumptions,
 		IntervalCounts: map[consumption.Status]int{}}
 	for _, iv := range st.Intervals {
 		m.IntervalCounts[iv.Status]++
@@ -197,13 +199,15 @@ func (h *EmissionsHandler) handleConsumption(w http.ResponseWriter, r *http.Requ
 			continue
 		}
 		if profile.Ignored {
-			meters = append(meters, meterResult{MeterID: id, Kind: profile.Kind, Ignored: true, IgnoreReason: profile.IgnoreReason})
+			meters = append(meters, meterResult{MeterID: id, Kind: profile.Kind, ProfileVersion: profile.Version,
+				Assumptions: profile.Assumptions, Ignored: true, IgnoreReason: profile.IgnoreReason})
 			continue
 		}
 		req := consumption.Request{TenantID: tenant, FacilityID: facility, GatewaySerial: source.GatewaySerial, DeviceID: id,
 			Country: country, From: from, To: to}
 		if profile.Kind == consumption.KindElectricity && !haveCountry {
 			meters = append(meters, meterResult{MeterID: id, Kind: profile.Kind, Description: profile.Description,
+				ProfileVersion: profile.Version, Assumptions: profile.Assumptions,
 				Error: "facility country has no emission factor: set the facility country or pass country"})
 			continue
 		}
@@ -216,7 +220,7 @@ func (h *EmissionsHandler) handleConsumption(w http.ResponseWriter, r *http.Requ
 				msg = "no emission factor is available for this country and period"
 			}
 			meters = append(meters, meterResult{MeterID: id, Kind: profile.Kind, Description: profile.Description,
-				ProfileVersion: profile.Version, Error: msg})
+				ProfileVersion: profile.Version, Assumptions: profile.Assumptions, Error: msg})
 			continue
 		}
 		meters = append(meters, meterFrom(id, profile, st))

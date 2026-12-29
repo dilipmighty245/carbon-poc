@@ -50,7 +50,7 @@ test('WG-05 onboarding works over HTTP and charts keep meter data separate', asy
   await expect(dialog.getByRole('cell', { name: 'TWt', exact: true })).toBeVisible();
   await expect(dialog.getByRole('cell', { name: '979.02', exact: true })).toBeVisible();
   await expect(dialog.getByText('Unknown vendor field · preserved unchanged')).toBeVisible();
-  await expect(dialog.getByText(/Energy and emissions calculations are disabled/)).toBeVisible();
+  await expect(dialog.getByText(/Profiled consumption and Scope 2 results are available in Energy & Emissions/)).toBeVisible();
   await expect(dialog.getByRole('button', { name: /benchmark|generate|apply inputs/i })).toHaveCount(0);
   await expect(dialog.getByRole('figure')).toHaveCount(6);
   const power = dialog.getByRole('figure', { name: 'Power trend for meter 0003' });
