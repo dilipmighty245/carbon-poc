@@ -1,0 +1,62 @@
+{
+  "checked_at": "2026-12-29T13:25:06.038Z",
+  "mocked_responses": false,
+  "configuration_changed": false,
+  "facilities": [
+    {
+      "gateway": "09001",
+      "facility_id": "fac-7c38867a52d08b72839374f0b7c0e6dc",
+      "saved_industry_and_utilities": true,
+      "asset_persisted": true,
+      "asset_available_to_mapping": true,
+      "active_mapping_persisted_after_reload": true,
+      "telemetry_receiving": true,
+      "last_received": "2026-12-29T13:25:02.793089173Z",
+      "preview_and_accounting_match": true,
+      "independent_arithmetic_matches": true,
+      "from": "2026-12-29T13:08:00Z",
+      "to": "2026-12-29T13:18:00Z",
+      "readings": 4,
+      "accepted_intervals": 3,
+      "kwh": 4.779999999999973,
+      "kg_co2": 3.226499999999982,
+      "warnings": [
+        "Simulated source: demonstration calculation, not measured site emissions",
+        "factor IN-CEA-V22-FY2025-26 was applied to a period it does not cover",
+        "factor covers CO2 only: CH4 and N2O are not included, so this is not a CO2e total",
+        "assumption: Vendor declares gateway 09001 simulated.",
+        "assumption: kWh interpreted as cumulative energy; multiplier 1.",
+        "assumption: 2000 kW is a provisional demo quality limit; physical equipment rating not confirmed.",
+        "assumption: kWh interpreted as cumulative kWh; equipment multiplier 1; unit conversion 1",
+        "readings cover 2026-12-29T13:17:02Z to 2026-12-29T13:17:47Z, not the whole requested period"
+      ]
+    },
+    {
+      "gateway": "00101",
+      "facility_id": "facility-live-review",
+      "saved_industry_and_utilities": true,
+      "asset_persisted": true,
+      "asset_available_to_mapping": true,
+      "active_mapping_persisted_after_reload": true,
+      "telemetry_receiving": true,
+      "last_received": "2026-12-29T13:24:26.28354267Z",
+      "preview_and_accounting_match": true,
+      "independent_arithmetic_matches": true,
+      "from": "2026-12-29T13:00:00Z",
+      "to": "2026-12-29T13:10:00Z",
+      "readings": 10,
+      "accepted_intervals": 9,
+      "kwh": 14.904000000000002,
+      "kg_co2": 10.060200000000002,
+      "warnings": [
+        "factor IN-CEA-V22-FY2025-26 was applied to a period it does not cover",
+        "factor covers CO2 only: CH4 and N2O are not included, so this is not a CO2e total",
+        "assumption: Vendor confirms cumulative Wh with no additional CT/PT multiplier.",
+        "assumption: Installation location and provisional 2000 kW quality limit need confirmation.",
+        "assumption: WhRec interpreted as cumulative Wh; equipment multiplier 1; unit conversion 0.001"
+      ]
+    }
+  ],
+  "javascript_errors": [],
+  "failed_api_responses": []
+}

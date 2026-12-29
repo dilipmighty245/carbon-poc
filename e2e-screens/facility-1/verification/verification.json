@@ -1,0 +1,48 @@
+{
+  "verified_at": "2026-12-29T13:18:03.933Z",
+  "facility_id": "fac-7c38867a52d08b72839374f0b7c0e6dc",
+  "gateway": "09001",
+  "meter_id": "0001",
+  "from": "2026-12-29T13:08:00Z",
+  "to": "2026-12-29T13:18:00Z",
+  "source_mode": "simulated",
+  "raw_readings": 4,
+  "accepted_intervals": 3,
+  "first": {
+    "received_at": "2026-12-29T13:17:02.776604Z",
+    "register": 1298.57
+  },
+  "last": {
+    "received_at": "2026-12-29T13:17:47.71217Z",
+    "register": 1303.35
+  },
+  "register": "kWh",
+  "unit_conversion": 1,
+  "independent_kwh": 4.779999999999973,
+  "api_kwh": 4.779999999999973,
+  "independent_kg_co2": 3.226499999999982,
+  "api_kg_co2": 3.226499999999982,
+  "factors": [
+    {
+      "FactorID": "IN-CEA-V22-FY2025-26",
+      "KgPerKWh": 0.675,
+      "GasCoverage": "CO2",
+      "Status": "published",
+      "Extrapolated": true,
+      "KWh": 4.779999999999973,
+      "KgCO2": 3.226499999999982
+    }
+  ],
+  "warnings": [
+    "Simulated source: demonstration calculation, not measured site emissions",
+    "factor IN-CEA-V22-FY2025-26 was applied to a period it does not cover",
+    "factor covers CO2 only: CH4 and N2O are not included, so this is not a CO2e total",
+    "assumption: Vendor declares gateway 09001 simulated.",
+    "assumption: kWh interpreted as cumulative energy; multiplier 1.",
+    "assumption: 2000 kW is a provisional demo quality limit; physical equipment rating not confirmed.",
+    "assumption: kWh interpreted as cumulative kWh; equipment multiplier 1; unit conversion 1",
+    "readings cover 2026-12-29T13:17:02Z to 2026-12-29T13:17:47Z, not the whole requested period"
+  ],
+  "arithmetic_passed": true,
+  "mocked_responses": false
+}
