@@ -33,23 +33,27 @@ func (h *EmissionsHandler) RegisterRoutes(mux *http.ServeMux) {
 }
 
 type meterResult struct {
-	Simulated      bool                       `json:"simulated,omitempty"`
-	MeterID        string                     `json:"meter_id"`
-	Kind           consumption.Kind           `json:"kind"`
-	Description    string                     `json:"description,omitempty"`
-	ProfileVersion string                     `json:"profile_version,omitempty"`
-	Assumptions    []string                   `json:"assumptions,omitempty"`
-	Ignored        bool                       `json:"ignored,omitempty"`
-	IgnoreReason   string                     `json:"ignore_reason,omitempty"`
-	Error          string                     `json:"error,omitempty"`
-	Unit           string                     `json:"unit,omitempty"`
-	ValidQuantity  float64                    `json:"valid_quantity"`
-	IntervalCounts map[consumption.Status]int `json:"interval_counts,omitempty"`
-	Excluded       []excludedInterval         `json:"excluded_intervals,omitempty"`
-	CoveredFrom    *time.Time                 `json:"covered_from,omitempty"`
-	CoveredTo      *time.Time                 `json:"covered_to,omitempty"`
-	Emissions      *emissionsResult           `json:"emissions,omitempty"`
-	CalculationID  string                     `json:"calculation_id,omitempty"`
+	SourceMode       string                      `json:"source_mode,omitempty"`
+	MeterRole        string                      `json:"meter_role,omitempty"`
+	AssetID          string                      `json:"asset_id,omitempty"`
+	MappingSnapshots []consumption.ProfilePeriod `json:"mapping_snapshots,omitempty"`
+	Simulated        bool                        `json:"simulated,omitempty"`
+	MeterID          string                      `json:"meter_id"`
+	Kind             consumption.Kind            `json:"kind"`
+	Description      string                      `json:"description,omitempty"`
+	ProfileVersion   string                      `json:"profile_version,omitempty"`
+	Assumptions      []string                    `json:"assumptions,omitempty"`
+	Ignored          bool                        `json:"ignored,omitempty"`
+	IgnoreReason     string                      `json:"ignore_reason,omitempty"`
+	Error            string                      `json:"error,omitempty"`
+	Unit             string                      `json:"unit,omitempty"`
+	ValidQuantity    float64                     `json:"valid_quantity"`
+	IntervalCounts   map[consumption.Status]int  `json:"interval_counts,omitempty"`
+	Excluded         []excludedInterval          `json:"excluded_intervals,omitempty"`
+	CoveredFrom      *time.Time                  `json:"covered_from,omitempty"`
+	CoveredTo        *time.Time                  `json:"covered_to,omitempty"`
+	Emissions        *emissionsResult            `json:"emissions,omitempty"`
+	CalculationID    string                      `json:"calculation_id,omitempty"`
 }
 
 type excludedInterval struct {
@@ -70,8 +74,18 @@ type emissionsResult struct {
 	Warnings    []string                       `json:"warnings"`
 }
 
+func calculationProfile(periods []consumption.ProfilePeriod) consumption.MeterProfile {
+	p := periods[len(periods)-1].Profile
+	for _, period := range periods {
+		if !period.Profile.Ignored {
+			p = period.Profile
+		}
+	}
+	return p
+}
+
 func meterFrom(meterID string, p consumption.MeterProfile, st *consumption.Stored) meterResult {
-	m := meterResult{Simulated: p.Simulated, MeterID: meterID, Kind: p.Kind, Description: p.Description, ProfileVersion: p.Version,
+	m := meterResult{SourceMode: p.SourceMode, MeterRole: p.MeterRole, AssetID: p.AssetID, MappingSnapshots: st.Profiles, Simulated: p.Simulated, MeterID: meterID, Kind: p.Kind, Description: p.Description, ProfileVersion: p.Version,
 		Assumptions:    p.Assumptions,
 		IntervalCounts: map[consumption.Status]int{}}
 	for _, iv := range st.Intervals {
@@ -89,6 +103,7 @@ func meterFrom(meterID string, p consumption.MeterProfile, st *consumption.Store
 	from, to := st.CoveredFrom, st.CoveredTo
 	m.CoveredFrom, m.CoveredTo = &from, &to
 	if c := st.Calculation; c != nil {
+		m.Simulated = c.Simulated
 		warnings := c.Warnings
 		if warnings == nil {
 			warnings = []string{}
@@ -192,27 +207,41 @@ func (h *EmissionsHandler) handleConsumption(w http.ResponseWriter, r *http.Requ
 		writeJSONError(w, "telemetry storage unavailable", http.StatusServiceUnavailable)
 		return
 	}
+	resolve, err := h.Consumption.ResolverForFacility(ctx, tenant, facility)
+	if err != nil {
+		writeJSONError(w, "meter configuration unavailable", http.StatusServiceUnavailable)
+		return
+	}
 	meters := make([]meterResult, 0, len(ids))
 	for _, id := range ids {
-		profile, known := h.Consumption.Profiles.Lookup(source.GatewaySerial, id)
-		if !known {
-			meters = append(meters, meterResult{MeterID: id, Error: "no meter profile: readings are stored but not interpreted"})
+		req := consumption.Request{TenantID: tenant, FacilityID: facility, SourceID: source.ID, GatewaySerial: source.GatewaySerial, DeviceID: id, Country: country, From: from, To: to}
+		periods, resolveErr := resolve(ctx, req)
+		if resolveErr != nil {
+			writeJSONError(w, "meter configuration unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		if len(periods) == 0 {
+			meters = append(meters, meterResult{MeterID: id, Error: "mapping required: configure this meter for the selected period"})
 			continue
 		}
-		if profile.Ignored {
-			meters = append(meters, meterResult{Simulated: profile.Simulated, MeterID: id, Kind: profile.Kind, ProfileVersion: profile.Version,
-				Assumptions: profile.Assumptions, Ignored: true, IgnoreReason: profile.IgnoreReason})
+		profile := calculationProfile(periods)
+		allIgnored := true
+		for _, period := range periods {
+			if !period.Profile.Ignored {
+				allIgnored = false
+			}
+		}
+		if allIgnored {
+			meters = append(meters, meterResult{MeterID: id, Kind: profile.Kind, ProfileVersion: profile.Version, Ignored: true, IgnoreReason: profile.IgnoreReason, MappingSnapshots: periods})
 			continue
 		}
-		req := consumption.Request{TenantID: tenant, FacilityID: facility, GatewaySerial: source.GatewaySerial, DeviceID: id,
-			Country: country, From: from, To: to}
 		if profile.Kind == consumption.KindElectricity && !haveCountry {
 			meters = append(meters, meterResult{Simulated: profile.Simulated, MeterID: id, Kind: profile.Kind, Description: profile.Description,
 				ProfileVersion: profile.Version, Assumptions: profile.Assumptions,
 				Error: "facility country has no emission factor: set the facility country or pass country"})
 			continue
 		}
-		st, _, err := h.Consumption.Compute(ctx, req)
+		st, _, err := h.Consumption.ComputeWithProfiles(ctx, req, periods)
 		if err != nil {
 			msg := err.Error()
 			if errors.Is(err, consumption.ErrNoReadings) {
@@ -267,21 +296,37 @@ func (h *EmissionsHandler) handleCalculate(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	country, haveCountry := h.facilityCountry(ctx, tenant, body.FacilityID, body.Country)
-	profile, known := h.Consumption.Profiles.Lookup(source.GatewaySerial, body.MeterID)
+	req := consumption.Request{TenantID: tenant, FacilityID: body.FacilityID, SourceID: source.ID, GatewaySerial: source.GatewaySerial, DeviceID: body.MeterID, Country: country, From: from, To: to}
+	periods, resolveErr := h.Consumption.ProfilesFor(ctx, req)
+	if resolveErr != nil {
+		writeJSONError(w, "meter configuration unavailable", 503)
+		return
+	}
+	if len(periods) == 0 {
+		writeJSONError(w, "mapping required for this meter and period", 422)
+		return
+	}
+	profile := calculationProfile(periods)
+	allIgnored := true
+	for _, period := range periods {
+		if !period.Profile.Ignored {
+			allIgnored = false
+		}
+	}
+	if allIgnored {
+		writeJSONError(w, "this mapping is monitoring-only or excluded", 422)
+		return
+	}
 	switch {
-	case !known:
-		writeJSONError(w, "no meter profile for this device", http.StatusUnprocessableEntity)
-		return
-	case profile.Ignored:
-		writeJSONError(w, "this device is excluded: "+profile.IgnoreReason, http.StatusUnprocessableEntity)
-		return
 	case profile.Kind == consumption.KindElectricity && !haveCountry:
 		writeJSONError(w, "facility country has no emission factor: set the facility country or pass country", http.StatusUnprocessableEntity)
 		return
 	}
-	st, err := h.Consumption.Calculate(ctx, consumption.Request{TenantID: tenant, FacilityID: body.FacilityID,
-		GatewaySerial: source.GatewaySerial, DeviceID: body.MeterID, Country: country, From: from, To: to})
+	st, err := h.Consumption.CalculateWithProfiles(ctx, req, periods)
 	switch {
+	case errors.Is(err, consumption.ErrMappingKind):
+		writeJSONError(w, err.Error(), http.StatusUnprocessableEntity)
+		return
 	case errors.Is(err, consumption.ErrNoReadings):
 		writeJSONError(w, "fewer than two usable readings in this period", http.StatusUnprocessableEntity)
 		return

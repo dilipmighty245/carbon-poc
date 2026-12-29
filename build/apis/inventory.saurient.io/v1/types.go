@@ -159,6 +159,10 @@ type TenantSpec struct {
 	Country                    string           `json:"country,omitempty" mapstructure:"country,omitempty" yaml:"country,omitempty"`
 	Industry                   string           `json:"industry,omitempty" mapstructure:"industry,omitempty" yaml:"industry,omitempty"`
 	ProfileRaw                 string           `json:"profileRaw,omitempty" mapstructure:"profileRaw,omitempty" yaml:"profileRaw,omitempty"`
+	UtilitySetupsGvk           map[string]Child `json:"utilitySetupsGvk,omitempty" yaml:"utilitySetupsGvk,omitempty" nexus:"children"`
+	FacilityAssetsGvk          map[string]Child `json:"facilityAssetsGvk,omitempty" yaml:"facilityAssetsGvk,omitempty" nexus:"children"`
+	MeterBindingsGvk           map[string]Child `json:"meterBindingsGvk,omitempty" yaml:"meterBindingsGvk,omitempty" nexus:"children"`
+	MappingRevisionsGvk        map[string]Child `json:"mappingRevisionsGvk,omitempty" yaml:"mappingRevisionsGvk,omitempty" nexus:"children"`
 	FacilitiesGvk              map[string]Child `json:"facilitiesGvk,omitempty" yaml:"facilitiesGvk,omitempty" nexus:"children"`
 	ProcessesGvk               map[string]Child `json:"processesGvk,omitempty" yaml:"processesGvk,omitempty" nexus:"children"`
 	ReportingPeriodsGvk        map[string]Child `json:"reportingPeriodsGvk,omitempty" yaml:"reportingPeriodsGvk,omitempty" nexus:"children"`
@@ -505,6 +509,202 @@ type DeclarationList struct {
 	metav1.TypeMeta `json:",inline" yaml:",inline"`
 	metav1.ListMeta `json:"metadata" yaml:"metadata"`
 	Items           []Declaration `json:"items" yaml:"items"`
+}
+
+// +genclient
+// +genclient:noStatus
+// +genclient:nonNamespaced
+// +k8s:deepcopy-gen:interfaces=k8s.io/apimachinery/pkg/runtime.Object
+// +k8s:openapi-gen=true
+type UtilitySetup struct {
+	metav1.TypeMeta   `json:",inline" yaml:",inline"`
+	metav1.ObjectMeta `json:"metadata" yaml:"metadata"`
+	Spec              UtilitySetupSpec        `json:"spec,omitempty" yaml:"spec,omitempty"`
+	Status            UtilitySetupNexusStatus `json:"status,omitempty" yaml:"status,omitempty"`
+}
+
+// +k8s:openapi-gen=true
+type UtilitySetupNexusStatus struct {
+	Nexus NexusStatus `json:"nexus,omitempty" yaml:"nexus,omitempty"`
+}
+
+func (c *UtilitySetup) CRDName() string {
+	return "utilitysetups.inventory.saurient.io"
+}
+
+func (c *UtilitySetup) DisplayName() string {
+	if c.GetLabels() != nil {
+		return c.GetLabels()[common.DisplayNameLabel]
+	}
+	return ""
+}
+
+// +k8s:openapi-gen=true
+type UtilitySetupSpec struct {
+	RecordID   string   `json:"recordID,omitempty" mapstructure:"recordID,omitempty" yaml:"recordID,omitempty"`
+	TenantID   string   `json:"tenant_id,omitempty" mapstructure:"tenant_id,omitempty" yaml:"tenant_id,omitempty"`
+	FacilityID string   `json:"facility_id,omitempty" mapstructure:"facility_id,omitempty" yaml:"facility_id,omitempty"`
+	Revision   int      `json:"revision,omitempty" mapstructure:"revision,omitempty" yaml:"revision,omitempty"`
+	UpdatedBy  string   `json:"updated_by,omitempty" mapstructure:"updated_by,omitempty" yaml:"updated_by,omitempty"`
+	UpdatedAt  string   `json:"updated_at,omitempty" mapstructure:"updated_at,omitempty" yaml:"updated_at,omitempty"`
+	Industry   string   `json:"industry,omitempty" mapstructure:"industry,omitempty" yaml:"industry,omitempty"`
+	Utilities  []string `json:"utilities,omitempty" mapstructure:"utilities,omitempty" yaml:"utilities,omitempty"`
+}
+
+// +k8s:deepcopy-gen:interfaces=k8s.io/apimachinery/pkg/runtime.Object
+type UtilitySetupList struct {
+	metav1.TypeMeta `json:",inline" yaml:",inline"`
+	metav1.ListMeta `json:"metadata" yaml:"metadata"`
+	Items           []UtilitySetup `json:"items" yaml:"items"`
+}
+
+// +genclient
+// +genclient:noStatus
+// +genclient:nonNamespaced
+// +k8s:deepcopy-gen:interfaces=k8s.io/apimachinery/pkg/runtime.Object
+// +k8s:openapi-gen=true
+type FacilityAsset struct {
+	metav1.TypeMeta   `json:",inline" yaml:",inline"`
+	metav1.ObjectMeta `json:"metadata" yaml:"metadata"`
+	Spec              FacilityAssetSpec        `json:"spec,omitempty" yaml:"spec,omitempty"`
+	Status            FacilityAssetNexusStatus `json:"status,omitempty" yaml:"status,omitempty"`
+}
+
+// +k8s:openapi-gen=true
+type FacilityAssetNexusStatus struct {
+	Nexus NexusStatus `json:"nexus,omitempty" yaml:"nexus,omitempty"`
+}
+
+func (c *FacilityAsset) CRDName() string {
+	return "facilityassets.inventory.saurient.io"
+}
+
+func (c *FacilityAsset) DisplayName() string {
+	if c.GetLabels() != nil {
+		return c.GetLabels()[common.DisplayNameLabel]
+	}
+	return ""
+}
+
+// +k8s:openapi-gen=true
+type FacilityAssetSpec struct {
+	RecordID      string `json:"recordID,omitempty" mapstructure:"recordID,omitempty" yaml:"recordID,omitempty"`
+	TenantID      string `json:"tenant_id,omitempty" mapstructure:"tenant_id,omitempty" yaml:"tenant_id,omitempty"`
+	FacilityID    string `json:"facility_id,omitempty" mapstructure:"facility_id,omitempty" yaml:"facility_id,omitempty"`
+	Revision      int    `json:"revision,omitempty" mapstructure:"revision,omitempty" yaml:"revision,omitempty"`
+	UpdatedBy     string `json:"updated_by,omitempty" mapstructure:"updated_by,omitempty" yaml:"updated_by,omitempty"`
+	UpdatedAt     string `json:"updated_at,omitempty" mapstructure:"updated_at,omitempty" yaml:"updated_at,omitempty"`
+	Name          string `json:"name,omitempty" mapstructure:"name,omitempty" yaml:"name,omitempty"`
+	Utility       string `json:"utility,omitempty" mapstructure:"utility,omitempty" yaml:"utility,omitempty"`
+	Location      string `json:"location,omitempty" mapstructure:"location,omitempty" yaml:"location,omitempty"`
+	EquipmentType string `json:"equipment_type,omitempty" mapstructure:"equipment_type,omitempty" yaml:"equipment_type,omitempty"`
+	Manufacturer  string `json:"manufacturer,omitempty" mapstructure:"manufacturer,omitempty" yaml:"manufacturer,omitempty"`
+	Model         string `json:"model,omitempty" mapstructure:"model,omitempty" yaml:"model,omitempty"`
+	Archived      bool   `json:"archived,omitempty" mapstructure:"archived,omitempty" yaml:"archived,omitempty"`
+}
+
+// +k8s:deepcopy-gen:interfaces=k8s.io/apimachinery/pkg/runtime.Object
+type FacilityAssetList struct {
+	metav1.TypeMeta `json:",inline" yaml:",inline"`
+	metav1.ListMeta `json:"metadata" yaml:"metadata"`
+	Items           []FacilityAsset `json:"items" yaml:"items"`
+}
+
+// +genclient
+// +genclient:noStatus
+// +genclient:nonNamespaced
+// +k8s:deepcopy-gen:interfaces=k8s.io/apimachinery/pkg/runtime.Object
+// +k8s:openapi-gen=true
+type MeterBinding struct {
+	metav1.TypeMeta   `json:",inline" yaml:",inline"`
+	metav1.ObjectMeta `json:"metadata" yaml:"metadata"`
+	Spec              MeterBindingSpec        `json:"spec,omitempty" yaml:"spec,omitempty"`
+	Status            MeterBindingNexusStatus `json:"status,omitempty" yaml:"status,omitempty"`
+}
+
+// +k8s:openapi-gen=true
+type MeterBindingNexusStatus struct {
+	Nexus NexusStatus `json:"nexus,omitempty" yaml:"nexus,omitempty"`
+}
+
+func (c *MeterBinding) CRDName() string {
+	return "meterbindings.inventory.saurient.io"
+}
+
+func (c *MeterBinding) DisplayName() string {
+	if c.GetLabels() != nil {
+		return c.GetLabels()[common.DisplayNameLabel]
+	}
+	return ""
+}
+
+// +k8s:openapi-gen=true
+type MeterBindingSpec struct {
+	RecordID      string `json:"recordID,omitempty" mapstructure:"recordID,omitempty" yaml:"recordID,omitempty"`
+	TenantID      string `json:"tenant_id,omitempty" mapstructure:"tenant_id,omitempty" yaml:"tenant_id,omitempty"`
+	FacilityID    string `json:"facility_id,omitempty" mapstructure:"facility_id,omitempty" yaml:"facility_id,omitempty"`
+	Revision      int    `json:"revision,omitempty" mapstructure:"revision,omitempty" yaml:"revision,omitempty"`
+	UpdatedBy     string `json:"updated_by,omitempty" mapstructure:"updated_by,omitempty" yaml:"updated_by,omitempty"`
+	UpdatedAt     string `json:"updated_at,omitempty" mapstructure:"updated_at,omitempty" yaml:"updated_at,omitempty"`
+	SourceID      string `json:"source_id,omitempty" mapstructure:"source_id,omitempty" yaml:"source_id,omitempty"`
+	GatewaySerial string `json:"gateway_serial,omitempty" mapstructure:"gateway_serial,omitempty" yaml:"gateway_serial,omitempty"`
+	MeterID       string `json:"meter_id,omitempty" mapstructure:"meter_id,omitempty" yaml:"meter_id,omitempty"`
+	Timeline      string `json:"timeline,omitempty" mapstructure:"timeline,omitempty" yaml:"timeline,omitempty"`
+}
+
+// +k8s:deepcopy-gen:interfaces=k8s.io/apimachinery/pkg/runtime.Object
+type MeterBindingList struct {
+	metav1.TypeMeta `json:",inline" yaml:",inline"`
+	metav1.ListMeta `json:"metadata" yaml:"metadata"`
+	Items           []MeterBinding `json:"items" yaml:"items"`
+}
+
+// +genclient
+// +genclient:noStatus
+// +genclient:nonNamespaced
+// +k8s:deepcopy-gen:interfaces=k8s.io/apimachinery/pkg/runtime.Object
+// +k8s:openapi-gen=true
+type MappingRevision struct {
+	metav1.TypeMeta   `json:",inline" yaml:",inline"`
+	metav1.ObjectMeta `json:"metadata" yaml:"metadata"`
+	Spec              MappingRevisionSpec        `json:"spec,omitempty" yaml:"spec,omitempty"`
+	Status            MappingRevisionNexusStatus `json:"status,omitempty" yaml:"status,omitempty"`
+}
+
+// +k8s:openapi-gen=true
+type MappingRevisionNexusStatus struct {
+	Nexus NexusStatus `json:"nexus,omitempty" yaml:"nexus,omitempty"`
+}
+
+func (c *MappingRevision) CRDName() string {
+	return "mappingrevisions.inventory.saurient.io"
+}
+
+func (c *MappingRevision) DisplayName() string {
+	if c.GetLabels() != nil {
+		return c.GetLabels()[common.DisplayNameLabel]
+	}
+	return ""
+}
+
+// +k8s:openapi-gen=true
+type MappingRevisionSpec struct {
+	RecordID   string `json:"recordID,omitempty" mapstructure:"recordID,omitempty" yaml:"recordID,omitempty"`
+	TenantID   string `json:"tenant_id,omitempty" mapstructure:"tenant_id,omitempty" yaml:"tenant_id,omitempty"`
+	FacilityID string `json:"facility_id,omitempty" mapstructure:"facility_id,omitempty" yaml:"facility_id,omitempty"`
+	Revision   int    `json:"revision,omitempty" mapstructure:"revision,omitempty" yaml:"revision,omitempty"`
+	UpdatedBy  string `json:"updated_by,omitempty" mapstructure:"updated_by,omitempty" yaml:"updated_by,omitempty"`
+	UpdatedAt  string `json:"updated_at,omitempty" mapstructure:"updated_at,omitempty" yaml:"updated_at,omitempty"`
+	BindingID  string `json:"binding_id,omitempty" mapstructure:"binding_id,omitempty" yaml:"binding_id,omitempty"`
+	AssetID    string `json:"asset_id,omitempty" mapstructure:"asset_id,omitempty" yaml:"asset_id,omitempty"`
+	Definition string `json:"definition,omitempty" mapstructure:"definition,omitempty" yaml:"definition,omitempty"`
+}
+
+// +k8s:deepcopy-gen:interfaces=k8s.io/apimachinery/pkg/runtime.Object
+type MappingRevisionList struct {
+	metav1.TypeMeta `json:",inline" yaml:",inline"`
+	metav1.ListMeta `json:"metadata" yaml:"metadata"`
+	Items           []MappingRevision `json:"items" yaml:"items"`
 }
 
 // +genclient

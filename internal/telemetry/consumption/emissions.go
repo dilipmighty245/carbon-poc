@@ -18,17 +18,18 @@ type FactorUse struct {
 
 // Calculation is a location-based Scope 2 result for one meter.
 type Calculation struct {
-	Simulated      bool
-	Country        string
-	ProfileVersion string
-	GatewaySerial  string
-	DeviceID       string
-	CountedKWh     float64
-	KgCO2          float64 // CO2 only when GasCoverage is "CO2"; not a CO2e total
-	GasCoverage    string
-	FactorsUsed    []FactorUse
-	ExcludedKWh    map[Status]float64
-	ExcludedCount  map[Status]int
+	MappingSnapshots []ProfilePeriod
+	Simulated        bool
+	Country          string
+	ProfileVersion   string
+	GatewaySerial    string
+	DeviceID         string
+	CountedKWh       float64
+	KgCO2            float64 // CO2 only when GasCoverage is "CO2"; not a CO2e total
+	GasCoverage      string
+	FactorsUsed      []FactorUse
+	ExcludedKWh      map[Status]float64
+	ExcludedCount    map[Status]int
 	// Complete is false when any interval was excluded or nothing was counted:
 	// the figure then covers only part of the period.
 	Complete bool

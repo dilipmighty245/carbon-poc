@@ -35,6 +35,7 @@ import (
 	"saurient-platform/internal/telemetry"
 	"saurient-platform/internal/telemetry/consumption"
 	"saurient-platform/internal/tenant"
+	"saurient-platform/internal/utility"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
@@ -660,7 +661,9 @@ func main() {
 	// Metered consumption and Scope 2 emissions are derived from the stored deliveries.
 	emissionsHandler := &api.EmissionsHandler{Telemetry: telemetryStore}
 	if telemetryStore != nil {
-		consumptionStore := consumption.NewStore(telemetryStore.DB, consumption.DefaultProfiles(), consumption.DefaultFactors())
+		consumptionStore := consumption.NewStore(telemetryStore.DB, nil, consumption.DefaultFactors())
+		consumptionStore.ResolveProfiles = utility.Resolver(&nexus.UtilityRepository{Client: nClient})
+		consumptionStore.PrepareProfiles = utility.PreparedResolver(&nexus.UtilityRepository{Client: nClient})
 		seedCtx, cancelSeed := context.WithTimeout(ctx, 30*time.Second)
 		err := consumptionStore.SeedFactors(seedCtx)
 		cancelSeed()
@@ -701,6 +704,7 @@ func main() {
 			return err == nil
 		}
 	}
+	orgHandler.Utilities = &api.FacilityUtilityHandler{Repo: &nexus.UtilityRepository{Client: nClient}, Telemetry: telemetryStore, Consumption: emissionsHandler.Consumption, Organisation: orgHandler}
 	emissionsHandler.RegisterRoutes(http.DefaultServeMux)
 
 	// Redirect root / to /swagger/

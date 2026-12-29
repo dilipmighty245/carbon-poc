@@ -59,6 +59,26 @@ func (r *inventory_SupplierResolver) Declarations(ctx context.Context, obj *mode
 	return getInventorySupplierDeclarationsResolver(obj, id)
 }
 
+// UtilitySetups is the resolver for the UtilitySetups field.
+func (r *inventory_TenantResolver) UtilitySetups(ctx context.Context, obj *model.InventoryTenant, id *string) ([]*model.InventoryUtilitySetup, error) {
+	return getInventoryTenantUtilitySetupsResolver(obj, id)
+}
+
+// FacilityAssets is the resolver for the FacilityAssets field.
+func (r *inventory_TenantResolver) FacilityAssets(ctx context.Context, obj *model.InventoryTenant, id *string) ([]*model.InventoryFacilityAsset, error) {
+	return getInventoryTenantFacilityAssetsResolver(obj, id)
+}
+
+// MeterBindings is the resolver for the MeterBindings field.
+func (r *inventory_TenantResolver) MeterBindings(ctx context.Context, obj *model.InventoryTenant, id *string) ([]*model.InventoryMeterBinding, error) {
+	return getInventoryTenantMeterBindingsResolver(obj, id)
+}
+
+// MappingRevisions is the resolver for the MappingRevisions field.
+func (r *inventory_TenantResolver) MappingRevisions(ctx context.Context, obj *model.InventoryTenant, id *string) ([]*model.InventoryMappingRevision, error) {
+	return getInventoryTenantMappingRevisionsResolver(obj, id)
+}
+
 // Facilities is the resolver for the Facilities field.
 func (r *inventory_TenantResolver) Facilities(ctx context.Context, obj *model.InventoryTenant, id *string) ([]*model.InventoryFacility, error) {
 	return getInventoryTenantFacilitiesResolver(obj, id)

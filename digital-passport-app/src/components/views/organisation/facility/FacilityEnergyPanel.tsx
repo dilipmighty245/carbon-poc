@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { RefreshCw, Save } from 'lucide-react';
 import {
   saveMeterCalculation, type MeterConsumption,
@@ -108,7 +109,7 @@ export const FacilityEnergyPanel: React.FC<{ facilityId: string; hasSource: bool
       )}
       {saveError && <p role="alert" className="text-rose-700">{saveError}</p>}
 
-      {active.map((m) => <MeterCard key={m.meter_id} m={m} savedId={saved[recordKey(m.meter_id)]} saving={!!saving[recordKey(m.meter_id)]} onSave={() => save(m.meter_id)} />)}
+      {active.map((m) => <MeterCard key={m.meter_id} m={m} facilityId={facilityId} savedId={saved[recordKey(m.meter_id)]} saving={!!saving[recordKey(m.meter_id)]} onSave={() => save(m.meter_id)} />)}
 
       {ignored.length > 0 && (
         <p className="text-slate-400 leading-relaxed">
@@ -127,7 +128,7 @@ const Stat: React.FC<{ label: string; children: React.ReactNode }> = ({ label, c
   </div>
 );
 
-const MeterCard: React.FC<{ m: MeterConsumption; savedId?: string; saving: boolean; onSave: () => void }> = ({ m, savedId, saving, onSave }) => {
+const MeterCard: React.FC<{ m: MeterConsumption; facilityId: string; savedId?: string; saving: boolean; onSave: () => void }> = ({ m, facilityId, savedId, saving, onSave }) => {
   const e = m.emissions;
   const excluded = m.excluded_intervals || [];
   const hasIntervals = !m.interval_counts || (m.interval_counts.ok ?? 0) > 0;
@@ -146,6 +147,9 @@ const MeterCard: React.FC<{ m: MeterConsumption; savedId?: string; saving: boole
         )}
       </div>
 
+      {m.source_mode && <p className="text-xs text-slate-500">Source: {m.source_mode} · Role: {m.meter_role}</p>}
+      {m.error?.includes('mapping required') && <Link className="text-emerald-800 underline" to={`/organisation/facilities/${encodeURIComponent(facilityId)}/utility-intelligence/mappings`}>Configure meter mapping</Link>}
+      {!!m.mapping_snapshots?.length && <details className="text-xs text-slate-600"><summary className="cursor-pointer">Mapping provenance</summary>{m.mapping_snapshots.map((p, i) => <div key={i} className="mt-2 break-all"><p>{p.Profile.Version}</p><p>{when(p.From)} → {when(p.To)}</p>{p.Profile.Registers?.map(r => <p key={r.Field}>{r.Field} · {r.SourceUnit} · equipment multiplier {r.EquipmentMultiplier ?? 'legacy'} · unit conversion {r.UnitConversion ?? 'legacy'}</p>)}</div>)}</details>}
       {m.simulated && <p className="font-semibold text-amber-800">Simulated source · demonstration calculation</p>}
       {m.error ? (
         <p className="text-slate-600">{m.error}</p>

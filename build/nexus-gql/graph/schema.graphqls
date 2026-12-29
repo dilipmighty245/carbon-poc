@@ -90,6 +90,10 @@ type inventory_Tenant {
     Id: ID
 	ParentLabels: Map
 
+    UtilitySetups(Id: ID): [inventory_UtilitySetup!]
+    FacilityAssets(Id: ID): [inventory_FacilityAsset!]
+    MeterBindings(Id: ID): [inventory_MeterBinding!]
+    MappingRevisions(Id: ID): [inventory_MappingRevision!]
     Facilities(Id: ID): [inventory_Facility!]
     Processes(Id: ID): [inventory_Process!]
     ReportingPeriods(Id: ID): [inventory_ReportingPeriod!]
@@ -186,6 +190,70 @@ type inventory_Declaration {
     ClaimedPcfIntensity: Float
     Unit: String
     DataClassification: String
+}
+
+type inventory_UtilitySetup {
+    Id: ID
+	ParentLabels: Map
+
+    RecordID: String
+    TenantID: String
+    FacilityID: String
+    Revision: Int
+    UpdatedBy: String
+    UpdatedAt: String
+    Industry: String
+    Utilities: String
+}
+
+type inventory_FacilityAsset {
+    Id: ID
+	ParentLabels: Map
+
+    RecordID: String
+    TenantID: String
+    FacilityID: String
+    Revision: Int
+    UpdatedBy: String
+    UpdatedAt: String
+    Name: String
+    Utility: String
+    Location: String
+    EquipmentType: String
+    Manufacturer: String
+    Model: String
+    Archived: Boolean
+}
+
+type inventory_MeterBinding {
+    Id: ID
+	ParentLabels: Map
+
+    RecordID: String
+    TenantID: String
+    FacilityID: String
+    Revision: Int
+    UpdatedBy: String
+    UpdatedAt: String
+    SourceID: String
+    GatewaySerial: String
+    MeterID: String
+    Timeline: String
+}
+
+type inventory_MappingRevision {
+    Id: ID
+	ParentLabels: Map
+
+    RecordID: String
+    TenantID: String
+    FacilityID: String
+    Revision: Int
+    UpdatedBy: String
+    UpdatedAt: String
+    BindingID: String
+    AssetID: String
+    Definition: String
 }
 
 type inventory_Process {

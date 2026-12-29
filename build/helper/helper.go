@@ -33,11 +33,14 @@ func GetCRDParentsMap() map[string][]string {
 		"declarations.inventory.saurient.io":            {"roots.root.saurient.io", "inventories.inventory.saurient.io", "suppliers.inventory.saurient.io"},
 		"engagementteammembers.inventory.saurient.io":   {"roots.root.saurient.io", "inventories.inventory.saurient.io", "tenants.inventory.saurient.io"},
 		"facilities.inventory.saurient.io":              {"roots.root.saurient.io", "inventories.inventory.saurient.io", "tenants.inventory.saurient.io"},
+		"facilityassets.inventory.saurient.io":          {"roots.root.saurient.io", "inventories.inventory.saurient.io", "tenants.inventory.saurient.io"},
 		"findings.inventory.saurient.io":                {"roots.root.saurient.io", "inventories.inventory.saurient.io", "tenants.inventory.saurient.io"},
 		"inputcorrections.inventory.saurient.io":        {"roots.root.saurient.io", "inventories.inventory.saurient.io", "tenants.inventory.saurient.io"},
 		"inventories.inventory.saurient.io":             {"roots.root.saurient.io"},
 		"localisations.inventory.saurient.io":           {"roots.root.saurient.io", "inventories.inventory.saurient.io", "tenants.inventory.saurient.io"},
 		"logisticslegs.inventory.saurient.io":           {"roots.root.saurient.io", "inventories.inventory.saurient.io", "tenants.inventory.saurient.io", "products.inventory.saurient.io"},
+		"mappingrevisions.inventory.saurient.io":        {"roots.root.saurient.io", "inventories.inventory.saurient.io", "tenants.inventory.saurient.io"},
+		"meterbindings.inventory.saurient.io":           {"roots.root.saurient.io", "inventories.inventory.saurient.io", "tenants.inventory.saurient.io"},
 		"meters.inventory.saurient.io":                  {"roots.root.saurient.io", "inventories.inventory.saurient.io", "tenants.inventory.saurient.io", "facilities.inventory.saurient.io"},
 		"processes.inventory.saurient.io":               {"roots.root.saurient.io", "inventories.inventory.saurient.io", "tenants.inventory.saurient.io"},
 		"products.inventory.saurient.io":                {"roots.root.saurient.io", "inventories.inventory.saurient.io", "tenants.inventory.saurient.io"},
@@ -51,6 +54,7 @@ func GetCRDParentsMap() map[string][]string {
 		"telemetryreadings.runtime.saurient.io":         {"roots.root.saurient.io", "runtimes.runtime.saurient.io"},
 		"tenants.inventory.saurient.io":                 {"roots.root.saurient.io", "inventories.inventory.saurient.io"},
 		"users.inventory.saurient.io":                   {"roots.root.saurient.io", "inventories.inventory.saurient.io", "tenants.inventory.saurient.io"},
+		"utilitysetups.inventory.saurient.io":           {"roots.root.saurient.io", "inventories.inventory.saurient.io", "tenants.inventory.saurient.io"},
 		"verificationagencies.inventory.saurient.io":    {"roots.root.saurient.io", "inventories.inventory.saurient.io", "tenants.inventory.saurient.io"},
 		"verificationengagements.inventory.saurient.io": {"roots.root.saurient.io", "inventories.inventory.saurient.io", "tenants.inventory.saurient.io"},
 	}
@@ -135,6 +139,13 @@ func GetObjectByCRDName(dmClient *datamodel.Clientset, crdName, name string) int
 		}
 		return obj
 	}
+	if crdName == "facilityassets.inventory.saurient.io" {
+		obj, err := dmClient.InventorySaurientV1().FacilityAssets().Get(context.TODO(), name, metav1.GetOptions{})
+		if err != nil {
+			return nil
+		}
+		return obj
+	}
 	if crdName == "findings.inventory.saurient.io" {
 		obj, err := dmClient.InventorySaurientV1().Findings().Get(context.TODO(), name, metav1.GetOptions{})
 		if err != nil {
@@ -165,6 +176,20 @@ func GetObjectByCRDName(dmClient *datamodel.Clientset, crdName, name string) int
 	}
 	if crdName == "logisticslegs.inventory.saurient.io" {
 		obj, err := dmClient.InventorySaurientV1().LogisticsLegs().Get(context.TODO(), name, metav1.GetOptions{})
+		if err != nil {
+			return nil
+		}
+		return obj
+	}
+	if crdName == "mappingrevisions.inventory.saurient.io" {
+		obj, err := dmClient.InventorySaurientV1().MappingRevisions().Get(context.TODO(), name, metav1.GetOptions{})
+		if err != nil {
+			return nil
+		}
+		return obj
+	}
+	if crdName == "meterbindings.inventory.saurient.io" {
+		obj, err := dmClient.InventorySaurientV1().MeterBindings().Get(context.TODO(), name, metav1.GetOptions{})
 		if err != nil {
 			return nil
 		}
@@ -256,6 +281,13 @@ func GetObjectByCRDName(dmClient *datamodel.Clientset, crdName, name string) int
 	}
 	if crdName == "users.inventory.saurient.io" {
 		obj, err := dmClient.InventorySaurientV1().Users().Get(context.TODO(), name, metav1.GetOptions{})
+		if err != nil {
+			return nil
+		}
+		return obj
+	}
+	if crdName == "utilitysetups.inventory.saurient.io" {
+		obj, err := dmClient.InventorySaurientV1().UtilitySetups().Get(context.TODO(), name, metav1.GetOptions{})
 		if err != nil {
 			return nil
 		}

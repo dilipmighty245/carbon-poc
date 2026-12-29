@@ -20,12 +20,15 @@ type InventorySaurientV1Interface interface {
 	DeclarationsGetter
 	EngagementTeamMembersGetter
 	FacilitiesGetter
+	FacilityAssetsGetter
 	FindingsGetter
 	InputCorrectionsGetter
 	InventoriesGetter
 	LocalisationsGetter
 	LogisticsLegsGetter
+	MappingRevisionsGetter
 	MetersGetter
+	MeterBindingsGetter
 	ProcessesGetter
 	ProductsGetter
 	ReportingPeriodsGetter
@@ -33,6 +36,7 @@ type InventorySaurientV1Interface interface {
 	SuppliersGetter
 	TenantsGetter
 	UsersGetter
+	UtilitySetupsGetter
 	VerificationAgenciesGetter
 	VerificationEngagementsGetter
 }
@@ -66,6 +70,10 @@ func (c *InventorySaurientV1Client) Facilities() FacilityInterface {
 	return newFacilities(c)
 }
 
+func (c *InventorySaurientV1Client) FacilityAssets() FacilityAssetInterface {
+	return newFacilityAssets(c)
+}
+
 func (c *InventorySaurientV1Client) Findings() FindingInterface {
 	return newFindings(c)
 }
@@ -86,8 +94,16 @@ func (c *InventorySaurientV1Client) LogisticsLegs() LogisticsLegInterface {
 	return newLogisticsLegs(c)
 }
 
+func (c *InventorySaurientV1Client) MappingRevisions() MappingRevisionInterface {
+	return newMappingRevisions(c)
+}
+
 func (c *InventorySaurientV1Client) Meters() MeterInterface {
 	return newMeters(c)
+}
+
+func (c *InventorySaurientV1Client) MeterBindings() MeterBindingInterface {
+	return newMeterBindings(c)
 }
 
 func (c *InventorySaurientV1Client) Processes() ProcessInterface {
@@ -116,6 +132,10 @@ func (c *InventorySaurientV1Client) Tenants() TenantInterface {
 
 func (c *InventorySaurientV1Client) Users() UserInterface {
 	return newUsers(c)
+}
+
+func (c *InventorySaurientV1Client) UtilitySetups() UtilitySetupInterface {
+	return newUtilitySetups(c)
 }
 
 func (c *InventorySaurientV1Client) VerificationAgencies() VerificationAgencyInterface {

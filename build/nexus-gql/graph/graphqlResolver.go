@@ -2,6 +2,8 @@ package graph
 
 import (
 	"context"
+  "encoding/json"
+
 	"fmt"
 	"os"
 	"sync"
@@ -18,6 +20,8 @@ import (
 )
 
 var (
+  _ = json.Unmarshal
+
 	_ = metav1.ListOptions{}
 	_ = (*qm.MetricArg)(nil)
 )
@@ -55,6 +59,8 @@ type SloDetailsEnum string
 //////////////////////////////////////
 func getK8sAPIEndpointConfig() *rest.Config {
     var (
+  _ = json.Unmarshal
+
 		config *rest.Config
 		err    error
 	)
@@ -743,6 +749,436 @@ vTier := string(vSupplier.Spec.Tier)
 	log.Debugf("[getInventoryInventorySuppliersResolver]Output Suppliers objects %v", vInventorySupplierList)
 
 	return vInventorySupplierList, nil
+}
+
+//////////////////////////////////////
+// CHILDREN RESOLVER
+// FieldName: UtilitySetups Node: Tenant PKG: Inventory
+//////////////////////////////////////
+func getInventoryTenantUtilitySetupsResolver(obj *model.InventoryTenant, id *string) ([]*model.InventoryUtilitySetup, error) {
+	log.Debugf("[getInventoryTenantUtilitySetupsResolver]Parent Object %+v", obj)
+	var vInventoryUtilitySetupList []*model.InventoryUtilitySetup
+	if id != nil && *id != "" {
+		log.Debugf("[getInventoryTenantUtilitySetupsResolver]Id %q", *id)
+		vUtilitySetup, err := nc.RootRoot().Inventory().Tenants(getParentName(obj.ParentLabels, "tenants.inventory.saurient.io")).GetUtilitySetups(context.TODO(), *id)
+		if err != nil {
+			log.Errorf("[getInventoryTenantUtilitySetupsResolver]Error getting UtilitySetups node %q : %s", *id, err)
+            return vInventoryUtilitySetupList, nil
+        }
+		dn := vUtilitySetup.DisplayName()
+parentLabels := map[string]interface{}{"utilitysetups.inventory.saurient.io":dn}
+vRecordID := string(vUtilitySetup.Spec.RecordID)
+vTenantID := string(vUtilitySetup.Spec.TenantID)
+vFacilityID := string(vUtilitySetup.Spec.FacilityID)
+vRevision := int(vUtilitySetup.Spec.Revision)
+vUpdatedBy := string(vUtilitySetup.Spec.UpdatedBy)
+vUpdatedAt := string(vUtilitySetup.Spec.UpdatedAt)
+vIndustry := string(vUtilitySetup.Spec.Industry)
+Utilities, _ := json.Marshal(vUtilitySetup.Spec.Utilities)
+UtilitiesData := string(Utilities)
+
+        for k, v := range obj.ParentLabels {
+            parentLabels[k] = v
+        }
+		ret := &model.InventoryUtilitySetup {
+	Id: &dn,
+	ParentLabels: parentLabels,
+	RecordID: &vRecordID,
+	TenantID: &vTenantID,
+	FacilityID: &vFacilityID,
+	Revision: &vRevision,
+	UpdatedBy: &vUpdatedBy,
+	UpdatedAt: &vUpdatedAt,
+	Industry: &vIndustry,
+	Utilities: &UtilitiesData,
+	}
+		vInventoryUtilitySetupList = append(vInventoryUtilitySetupList, ret)
+
+		log.Debugf("[getInventoryTenantUtilitySetupsResolver]Output UtilitySetups objects %v", vInventoryUtilitySetupList)
+
+		return vInventoryUtilitySetupList, nil
+	}
+
+	log.Debug("[getInventoryTenantUtilitySetupsResolver]Id is empty, process all UtilitySetupss")
+
+	vUtilitySetupParent, err := nc.RootRoot().Inventory().GetTenants(context.TODO(), getParentName(obj.ParentLabels, "tenants.inventory.saurient.io"))
+	if err != nil {
+	    log.Errorf("[getInventoryTenantUtilitySetupsResolver]Error getting parent node %s", err)
+        return vInventoryUtilitySetupList, nil
+    }
+	vUtilitySetupAllObj, err := vUtilitySetupParent.GetAllUtilitySetups(context.TODO())
+	if err != nil {
+	    log.Errorf("[getInventoryTenantUtilitySetupsResolver]Error getting UtilitySetups objects %s", err)
+        return vInventoryUtilitySetupList, nil
+    }
+	for _, i := range vUtilitySetupAllObj {
+		vUtilitySetup, err := nc.RootRoot().Inventory().Tenants(getParentName(obj.ParentLabels, "tenants.inventory.saurient.io")).GetUtilitySetups(context.TODO(), i.DisplayName())
+		if err != nil {
+	        log.Errorf("[getInventoryTenantUtilitySetupsResolver]Error getting UtilitySetups node %q : %s", i.DisplayName(), err)
+            continue
+		}
+		dn := vUtilitySetup.DisplayName()
+parentLabels := map[string]interface{}{"utilitysetups.inventory.saurient.io":dn}
+vRecordID := string(vUtilitySetup.Spec.RecordID)
+vTenantID := string(vUtilitySetup.Spec.TenantID)
+vFacilityID := string(vUtilitySetup.Spec.FacilityID)
+vRevision := int(vUtilitySetup.Spec.Revision)
+vUpdatedBy := string(vUtilitySetup.Spec.UpdatedBy)
+vUpdatedAt := string(vUtilitySetup.Spec.UpdatedAt)
+vIndustry := string(vUtilitySetup.Spec.Industry)
+Utilities, _ := json.Marshal(vUtilitySetup.Spec.Utilities)
+UtilitiesData := string(Utilities)
+
+		for k, v := range obj.ParentLabels {
+            parentLabels[k] = v
+        }
+		ret := &model.InventoryUtilitySetup {
+	Id: &dn,
+	ParentLabels: parentLabels,
+	RecordID: &vRecordID,
+	TenantID: &vTenantID,
+	FacilityID: &vFacilityID,
+	Revision: &vRevision,
+	UpdatedBy: &vUpdatedBy,
+	UpdatedAt: &vUpdatedAt,
+	Industry: &vIndustry,
+	Utilities: &UtilitiesData,
+	}
+		vInventoryUtilitySetupList = append(vInventoryUtilitySetupList, ret)
+	}
+
+	log.Debugf("[getInventoryTenantUtilitySetupsResolver]Output UtilitySetups objects %v", vInventoryUtilitySetupList)
+
+	return vInventoryUtilitySetupList, nil
+}
+
+//////////////////////////////////////
+// CHILDREN RESOLVER
+// FieldName: FacilityAssets Node: Tenant PKG: Inventory
+//////////////////////////////////////
+func getInventoryTenantFacilityAssetsResolver(obj *model.InventoryTenant, id *string) ([]*model.InventoryFacilityAsset, error) {
+	log.Debugf("[getInventoryTenantFacilityAssetsResolver]Parent Object %+v", obj)
+	var vInventoryFacilityAssetList []*model.InventoryFacilityAsset
+	if id != nil && *id != "" {
+		log.Debugf("[getInventoryTenantFacilityAssetsResolver]Id %q", *id)
+		vFacilityAsset, err := nc.RootRoot().Inventory().Tenants(getParentName(obj.ParentLabels, "tenants.inventory.saurient.io")).GetFacilityAssets(context.TODO(), *id)
+		if err != nil {
+			log.Errorf("[getInventoryTenantFacilityAssetsResolver]Error getting FacilityAssets node %q : %s", *id, err)
+            return vInventoryFacilityAssetList, nil
+        }
+		dn := vFacilityAsset.DisplayName()
+parentLabels := map[string]interface{}{"facilityassets.inventory.saurient.io":dn}
+vRecordID := string(vFacilityAsset.Spec.RecordID)
+vTenantID := string(vFacilityAsset.Spec.TenantID)
+vFacilityID := string(vFacilityAsset.Spec.FacilityID)
+vRevision := int(vFacilityAsset.Spec.Revision)
+vUpdatedBy := string(vFacilityAsset.Spec.UpdatedBy)
+vUpdatedAt := string(vFacilityAsset.Spec.UpdatedAt)
+vName := string(vFacilityAsset.Spec.Name)
+vUtility := string(vFacilityAsset.Spec.Utility)
+vLocation := string(vFacilityAsset.Spec.Location)
+vEquipmentType := string(vFacilityAsset.Spec.EquipmentType)
+vManufacturer := string(vFacilityAsset.Spec.Manufacturer)
+vModel := string(vFacilityAsset.Spec.Model)
+vArchived := bool(vFacilityAsset.Spec.Archived)
+
+        for k, v := range obj.ParentLabels {
+            parentLabels[k] = v
+        }
+		ret := &model.InventoryFacilityAsset {
+	Id: &dn,
+	ParentLabels: parentLabels,
+	RecordID: &vRecordID,
+	TenantID: &vTenantID,
+	FacilityID: &vFacilityID,
+	Revision: &vRevision,
+	UpdatedBy: &vUpdatedBy,
+	UpdatedAt: &vUpdatedAt,
+	Name: &vName,
+	Utility: &vUtility,
+	Location: &vLocation,
+	EquipmentType: &vEquipmentType,
+	Manufacturer: &vManufacturer,
+	Model: &vModel,
+	Archived: &vArchived,
+	}
+		vInventoryFacilityAssetList = append(vInventoryFacilityAssetList, ret)
+
+		log.Debugf("[getInventoryTenantFacilityAssetsResolver]Output FacilityAssets objects %v", vInventoryFacilityAssetList)
+
+		return vInventoryFacilityAssetList, nil
+	}
+
+	log.Debug("[getInventoryTenantFacilityAssetsResolver]Id is empty, process all FacilityAssetss")
+
+	vFacilityAssetParent, err := nc.RootRoot().Inventory().GetTenants(context.TODO(), getParentName(obj.ParentLabels, "tenants.inventory.saurient.io"))
+	if err != nil {
+	    log.Errorf("[getInventoryTenantFacilityAssetsResolver]Error getting parent node %s", err)
+        return vInventoryFacilityAssetList, nil
+    }
+	vFacilityAssetAllObj, err := vFacilityAssetParent.GetAllFacilityAssets(context.TODO())
+	if err != nil {
+	    log.Errorf("[getInventoryTenantFacilityAssetsResolver]Error getting FacilityAssets objects %s", err)
+        return vInventoryFacilityAssetList, nil
+    }
+	for _, i := range vFacilityAssetAllObj {
+		vFacilityAsset, err := nc.RootRoot().Inventory().Tenants(getParentName(obj.ParentLabels, "tenants.inventory.saurient.io")).GetFacilityAssets(context.TODO(), i.DisplayName())
+		if err != nil {
+	        log.Errorf("[getInventoryTenantFacilityAssetsResolver]Error getting FacilityAssets node %q : %s", i.DisplayName(), err)
+            continue
+		}
+		dn := vFacilityAsset.DisplayName()
+parentLabels := map[string]interface{}{"facilityassets.inventory.saurient.io":dn}
+vRecordID := string(vFacilityAsset.Spec.RecordID)
+vTenantID := string(vFacilityAsset.Spec.TenantID)
+vFacilityID := string(vFacilityAsset.Spec.FacilityID)
+vRevision := int(vFacilityAsset.Spec.Revision)
+vUpdatedBy := string(vFacilityAsset.Spec.UpdatedBy)
+vUpdatedAt := string(vFacilityAsset.Spec.UpdatedAt)
+vName := string(vFacilityAsset.Spec.Name)
+vUtility := string(vFacilityAsset.Spec.Utility)
+vLocation := string(vFacilityAsset.Spec.Location)
+vEquipmentType := string(vFacilityAsset.Spec.EquipmentType)
+vManufacturer := string(vFacilityAsset.Spec.Manufacturer)
+vModel := string(vFacilityAsset.Spec.Model)
+vArchived := bool(vFacilityAsset.Spec.Archived)
+
+		for k, v := range obj.ParentLabels {
+            parentLabels[k] = v
+        }
+		ret := &model.InventoryFacilityAsset {
+	Id: &dn,
+	ParentLabels: parentLabels,
+	RecordID: &vRecordID,
+	TenantID: &vTenantID,
+	FacilityID: &vFacilityID,
+	Revision: &vRevision,
+	UpdatedBy: &vUpdatedBy,
+	UpdatedAt: &vUpdatedAt,
+	Name: &vName,
+	Utility: &vUtility,
+	Location: &vLocation,
+	EquipmentType: &vEquipmentType,
+	Manufacturer: &vManufacturer,
+	Model: &vModel,
+	Archived: &vArchived,
+	}
+		vInventoryFacilityAssetList = append(vInventoryFacilityAssetList, ret)
+	}
+
+	log.Debugf("[getInventoryTenantFacilityAssetsResolver]Output FacilityAssets objects %v", vInventoryFacilityAssetList)
+
+	return vInventoryFacilityAssetList, nil
+}
+
+//////////////////////////////////////
+// CHILDREN RESOLVER
+// FieldName: MeterBindings Node: Tenant PKG: Inventory
+//////////////////////////////////////
+func getInventoryTenantMeterBindingsResolver(obj *model.InventoryTenant, id *string) ([]*model.InventoryMeterBinding, error) {
+	log.Debugf("[getInventoryTenantMeterBindingsResolver]Parent Object %+v", obj)
+	var vInventoryMeterBindingList []*model.InventoryMeterBinding
+	if id != nil && *id != "" {
+		log.Debugf("[getInventoryTenantMeterBindingsResolver]Id %q", *id)
+		vMeterBinding, err := nc.RootRoot().Inventory().Tenants(getParentName(obj.ParentLabels, "tenants.inventory.saurient.io")).GetMeterBindings(context.TODO(), *id)
+		if err != nil {
+			log.Errorf("[getInventoryTenantMeterBindingsResolver]Error getting MeterBindings node %q : %s", *id, err)
+            return vInventoryMeterBindingList, nil
+        }
+		dn := vMeterBinding.DisplayName()
+parentLabels := map[string]interface{}{"meterbindings.inventory.saurient.io":dn}
+vRecordID := string(vMeterBinding.Spec.RecordID)
+vTenantID := string(vMeterBinding.Spec.TenantID)
+vFacilityID := string(vMeterBinding.Spec.FacilityID)
+vRevision := int(vMeterBinding.Spec.Revision)
+vUpdatedBy := string(vMeterBinding.Spec.UpdatedBy)
+vUpdatedAt := string(vMeterBinding.Spec.UpdatedAt)
+vSourceID := string(vMeterBinding.Spec.SourceID)
+vGatewaySerial := string(vMeterBinding.Spec.GatewaySerial)
+vMeterID := string(vMeterBinding.Spec.MeterID)
+vTimeline := string(vMeterBinding.Spec.Timeline)
+
+        for k, v := range obj.ParentLabels {
+            parentLabels[k] = v
+        }
+		ret := &model.InventoryMeterBinding {
+	Id: &dn,
+	ParentLabels: parentLabels,
+	RecordID: &vRecordID,
+	TenantID: &vTenantID,
+	FacilityID: &vFacilityID,
+	Revision: &vRevision,
+	UpdatedBy: &vUpdatedBy,
+	UpdatedAt: &vUpdatedAt,
+	SourceID: &vSourceID,
+	GatewaySerial: &vGatewaySerial,
+	MeterID: &vMeterID,
+	Timeline: &vTimeline,
+	}
+		vInventoryMeterBindingList = append(vInventoryMeterBindingList, ret)
+
+		log.Debugf("[getInventoryTenantMeterBindingsResolver]Output MeterBindings objects %v", vInventoryMeterBindingList)
+
+		return vInventoryMeterBindingList, nil
+	}
+
+	log.Debug("[getInventoryTenantMeterBindingsResolver]Id is empty, process all MeterBindingss")
+
+	vMeterBindingParent, err := nc.RootRoot().Inventory().GetTenants(context.TODO(), getParentName(obj.ParentLabels, "tenants.inventory.saurient.io"))
+	if err != nil {
+	    log.Errorf("[getInventoryTenantMeterBindingsResolver]Error getting parent node %s", err)
+        return vInventoryMeterBindingList, nil
+    }
+	vMeterBindingAllObj, err := vMeterBindingParent.GetAllMeterBindings(context.TODO())
+	if err != nil {
+	    log.Errorf("[getInventoryTenantMeterBindingsResolver]Error getting MeterBindings objects %s", err)
+        return vInventoryMeterBindingList, nil
+    }
+	for _, i := range vMeterBindingAllObj {
+		vMeterBinding, err := nc.RootRoot().Inventory().Tenants(getParentName(obj.ParentLabels, "tenants.inventory.saurient.io")).GetMeterBindings(context.TODO(), i.DisplayName())
+		if err != nil {
+	        log.Errorf("[getInventoryTenantMeterBindingsResolver]Error getting MeterBindings node %q : %s", i.DisplayName(), err)
+            continue
+		}
+		dn := vMeterBinding.DisplayName()
+parentLabels := map[string]interface{}{"meterbindings.inventory.saurient.io":dn}
+vRecordID := string(vMeterBinding.Spec.RecordID)
+vTenantID := string(vMeterBinding.Spec.TenantID)
+vFacilityID := string(vMeterBinding.Spec.FacilityID)
+vRevision := int(vMeterBinding.Spec.Revision)
+vUpdatedBy := string(vMeterBinding.Spec.UpdatedBy)
+vUpdatedAt := string(vMeterBinding.Spec.UpdatedAt)
+vSourceID := string(vMeterBinding.Spec.SourceID)
+vGatewaySerial := string(vMeterBinding.Spec.GatewaySerial)
+vMeterID := string(vMeterBinding.Spec.MeterID)
+vTimeline := string(vMeterBinding.Spec.Timeline)
+
+		for k, v := range obj.ParentLabels {
+            parentLabels[k] = v
+        }
+		ret := &model.InventoryMeterBinding {
+	Id: &dn,
+	ParentLabels: parentLabels,
+	RecordID: &vRecordID,
+	TenantID: &vTenantID,
+	FacilityID: &vFacilityID,
+	Revision: &vRevision,
+	UpdatedBy: &vUpdatedBy,
+	UpdatedAt: &vUpdatedAt,
+	SourceID: &vSourceID,
+	GatewaySerial: &vGatewaySerial,
+	MeterID: &vMeterID,
+	Timeline: &vTimeline,
+	}
+		vInventoryMeterBindingList = append(vInventoryMeterBindingList, ret)
+	}
+
+	log.Debugf("[getInventoryTenantMeterBindingsResolver]Output MeterBindings objects %v", vInventoryMeterBindingList)
+
+	return vInventoryMeterBindingList, nil
+}
+
+//////////////////////////////////////
+// CHILDREN RESOLVER
+// FieldName: MappingRevisions Node: Tenant PKG: Inventory
+//////////////////////////////////////
+func getInventoryTenantMappingRevisionsResolver(obj *model.InventoryTenant, id *string) ([]*model.InventoryMappingRevision, error) {
+	log.Debugf("[getInventoryTenantMappingRevisionsResolver]Parent Object %+v", obj)
+	var vInventoryMappingRevisionList []*model.InventoryMappingRevision
+	if id != nil && *id != "" {
+		log.Debugf("[getInventoryTenantMappingRevisionsResolver]Id %q", *id)
+		vMappingRevision, err := nc.RootRoot().Inventory().Tenants(getParentName(obj.ParentLabels, "tenants.inventory.saurient.io")).GetMappingRevisions(context.TODO(), *id)
+		if err != nil {
+			log.Errorf("[getInventoryTenantMappingRevisionsResolver]Error getting MappingRevisions node %q : %s", *id, err)
+            return vInventoryMappingRevisionList, nil
+        }
+		dn := vMappingRevision.DisplayName()
+parentLabels := map[string]interface{}{"mappingrevisions.inventory.saurient.io":dn}
+vRecordID := string(vMappingRevision.Spec.RecordID)
+vTenantID := string(vMappingRevision.Spec.TenantID)
+vFacilityID := string(vMappingRevision.Spec.FacilityID)
+vRevision := int(vMappingRevision.Spec.Revision)
+vUpdatedBy := string(vMappingRevision.Spec.UpdatedBy)
+vUpdatedAt := string(vMappingRevision.Spec.UpdatedAt)
+vBindingID := string(vMappingRevision.Spec.BindingID)
+vAssetID := string(vMappingRevision.Spec.AssetID)
+vDefinition := string(vMappingRevision.Spec.Definition)
+
+        for k, v := range obj.ParentLabels {
+            parentLabels[k] = v
+        }
+		ret := &model.InventoryMappingRevision {
+	Id: &dn,
+	ParentLabels: parentLabels,
+	RecordID: &vRecordID,
+	TenantID: &vTenantID,
+	FacilityID: &vFacilityID,
+	Revision: &vRevision,
+	UpdatedBy: &vUpdatedBy,
+	UpdatedAt: &vUpdatedAt,
+	BindingID: &vBindingID,
+	AssetID: &vAssetID,
+	Definition: &vDefinition,
+	}
+		vInventoryMappingRevisionList = append(vInventoryMappingRevisionList, ret)
+
+		log.Debugf("[getInventoryTenantMappingRevisionsResolver]Output MappingRevisions objects %v", vInventoryMappingRevisionList)
+
+		return vInventoryMappingRevisionList, nil
+	}
+
+	log.Debug("[getInventoryTenantMappingRevisionsResolver]Id is empty, process all MappingRevisionss")
+
+	vMappingRevisionParent, err := nc.RootRoot().Inventory().GetTenants(context.TODO(), getParentName(obj.ParentLabels, "tenants.inventory.saurient.io"))
+	if err != nil {
+	    log.Errorf("[getInventoryTenantMappingRevisionsResolver]Error getting parent node %s", err)
+        return vInventoryMappingRevisionList, nil
+    }
+	vMappingRevisionAllObj, err := vMappingRevisionParent.GetAllMappingRevisions(context.TODO())
+	if err != nil {
+	    log.Errorf("[getInventoryTenantMappingRevisionsResolver]Error getting MappingRevisions objects %s", err)
+        return vInventoryMappingRevisionList, nil
+    }
+	for _, i := range vMappingRevisionAllObj {
+		vMappingRevision, err := nc.RootRoot().Inventory().Tenants(getParentName(obj.ParentLabels, "tenants.inventory.saurient.io")).GetMappingRevisions(context.TODO(), i.DisplayName())
+		if err != nil {
+	        log.Errorf("[getInventoryTenantMappingRevisionsResolver]Error getting MappingRevisions node %q : %s", i.DisplayName(), err)
+            continue
+		}
+		dn := vMappingRevision.DisplayName()
+parentLabels := map[string]interface{}{"mappingrevisions.inventory.saurient.io":dn}
+vRecordID := string(vMappingRevision.Spec.RecordID)
+vTenantID := string(vMappingRevision.Spec.TenantID)
+vFacilityID := string(vMappingRevision.Spec.FacilityID)
+vRevision := int(vMappingRevision.Spec.Revision)
+vUpdatedBy := string(vMappingRevision.Spec.UpdatedBy)
+vUpdatedAt := string(vMappingRevision.Spec.UpdatedAt)
+vBindingID := string(vMappingRevision.Spec.BindingID)
+vAssetID := string(vMappingRevision.Spec.AssetID)
+vDefinition := string(vMappingRevision.Spec.Definition)
+
+		for k, v := range obj.ParentLabels {
+            parentLabels[k] = v
+        }
+		ret := &model.InventoryMappingRevision {
+	Id: &dn,
+	ParentLabels: parentLabels,
+	RecordID: &vRecordID,
+	TenantID: &vTenantID,
+	FacilityID: &vFacilityID,
+	Revision: &vRevision,
+	UpdatedBy: &vUpdatedBy,
+	UpdatedAt: &vUpdatedAt,
+	BindingID: &vBindingID,
+	AssetID: &vAssetID,
+	Definition: &vDefinition,
+	}
+		vInventoryMappingRevisionList = append(vInventoryMappingRevisionList, ret)
+	}
+
+	log.Debugf("[getInventoryTenantMappingRevisionsResolver]Output MappingRevisions objects %v", vInventoryMappingRevisionList)
+
+	return vInventoryMappingRevisionList, nil
 }
 
 //////////////////////////////////////

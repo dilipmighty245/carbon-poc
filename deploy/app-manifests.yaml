@@ -19,7 +19,7 @@ rules:
     resources: ["roots"]
     verbs: ["get", "list", "watch", "create", "update", "patch"]
   - apiGroups: ["inventory.saurient.io"]
-    resources: ["inventories", "tenants", "users", "facilities", "meters", "products", "suppliers", "declarations", "logisticslegs", "acvagencies"]
+    resources: ["inventories", "tenants", "users", "facilities", "meters", "products", "suppliers", "declarations", "logisticslegs", "acvagencies", "utilitysetups", "facilityassets", "meterbindings", "mappingrevisions"]
     verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
   - apiGroups: ["config.saurient.io"]
     resources: ["configs", "rulebooks", "cbambenchmarks", "storyboardscenes"]

@@ -8,6 +8,7 @@ import (
 
 // Sample is one reading of one device, already decoded.
 type Sample struct {
+	Fields    map[string]string
 	MessageID string
 	At        time.Time // server receipt time: the payload carries no measurement time
 	CommOK    bool
@@ -69,6 +70,10 @@ func ComputeIntervals(p MeterProfile, samples []Sample) (Result, error) {
 
 	valid := make([]Sample, 0, len(samples))
 	for _, s := range samples {
+		if p.CommField != "" {
+			value, present := s.Fields[p.CommField]
+			s.CommOK = present && value == p.OnlineValue
+		}
 		switch {
 		case !s.CommOK:
 			res.SkippedComm++

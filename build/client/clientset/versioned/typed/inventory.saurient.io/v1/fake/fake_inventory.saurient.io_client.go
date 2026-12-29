@@ -39,6 +39,10 @@ func (c *FakeInventorySaurientV1) Facilities() v1.FacilityInterface {
 	return &FakeFacilities{c}
 }
 
+func (c *FakeInventorySaurientV1) FacilityAssets() v1.FacilityAssetInterface {
+	return &FakeFacilityAssets{c}
+}
+
 func (c *FakeInventorySaurientV1) Findings() v1.FindingInterface {
 	return &FakeFindings{c}
 }
@@ -59,8 +63,16 @@ func (c *FakeInventorySaurientV1) LogisticsLegs() v1.LogisticsLegInterface {
 	return &FakeLogisticsLegs{c}
 }
 
+func (c *FakeInventorySaurientV1) MappingRevisions() v1.MappingRevisionInterface {
+	return &FakeMappingRevisions{c}
+}
+
 func (c *FakeInventorySaurientV1) Meters() v1.MeterInterface {
 	return &FakeMeters{c}
+}
+
+func (c *FakeInventorySaurientV1) MeterBindings() v1.MeterBindingInterface {
+	return &FakeMeterBindings{c}
 }
 
 func (c *FakeInventorySaurientV1) Processes() v1.ProcessInterface {
@@ -89,6 +101,10 @@ func (c *FakeInventorySaurientV1) Tenants() v1.TenantInterface {
 
 func (c *FakeInventorySaurientV1) Users() v1.UserInterface {
 	return &FakeUsers{c}
+}
+
+func (c *FakeInventorySaurientV1) UtilitySetups() v1.UtilitySetupInterface {
+	return &FakeUtilitySetups{c}
 }
 
 func (c *FakeInventorySaurientV1) VerificationAgencies() v1.VerificationAgencyInterface {

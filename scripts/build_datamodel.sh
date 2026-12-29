@@ -76,6 +76,20 @@ if [ -f "${BUILD_DIR}/nexus-client/client.go" ]; then
 fi
 
 cp "${REPO_ROOT}/scripts/templates/local_client.go.tmpl" "${BUILD_DIR}/nexus-client/local_client.go"
+cp "${REPO_ROOT}/scripts/templates/local_utility.go.tmpl" "${BUILD_DIR}/nexus-client/local_utility.go"
+gofmt -w "${BUILD_DIR}/nexus-client/local_client.go" "${BUILD_DIR}/nexus-client/local_utility.go"
+
+# Framework scaffolding tests are not generated application tests and can import
+# Kubernetes packages newer than this application's pinned client version.
+rm -f "${BUILD_DIR}/nexus-client/subscriptions_test.go"
+# The gqlgen plugin adds json.Unmarshal when generating list-valued spec fields.
+# Keep the import referenced before that plugin runs, so import cleanup retains it.
+sed -i '' '/"context"/a\
+  "encoding/json"\
+' "${BUILD_DIR}/nexus-gql/graph/graphqlResolver.go"
+sed -i '' '/var (/a\
+  _ = json.Unmarshal\
+' "${BUILD_DIR}/nexus-gql/graph/graphqlResolver.go"
 
 echo "==> [6/7] Generating Nexus GraphQL server via gqlgen..."
 if [ -d "${BUILD_DIR}/nexus-gql" ]; then

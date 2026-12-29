@@ -1,18 +1,22 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, Navigate, NavLink, useParams, useSearchParams } from 'react-router-dom';
 import { Activity, ArrowLeft, ArrowRight, Droplets, Factory, Flame, Gauge, Layers, RefreshCw, Zap } from 'lucide-react';
-import { getOrgFacilities, type MeterConsumption } from '../../../api/client';
+import { getOrgFacilities, facilityUtilityRequest, type MeterConsumption } from '../../../api/client';
 import type { Facility } from '../organisation/OrgFacilitiesTab';
 import { FacilityEnergyPanel } from '../organisation/facility/FacilityEnergyPanel';
 import { FacilityStatusBadge } from '../organisation/facility/FacilityStatusBadge';
 import { deriveFacilityStatus } from '../organisation/facility/facilityStatus';
 import { useFacilityStatuses } from '../organisation/facility/useFacilityStatuses';
 import { useFacilityConsumption } from '../organisation/facility/useFacilityConsumption';
+import { FacilityConfiguration } from './FacilityConfiguration';
 import { FacilityTelemetryPanel } from '../../telemetry/LiveTelemetryModal';
 
 const sections = [
   { id: '', label: 'Overview' },
   { id: 'utilities', label: 'Utility explorer' },
+  { id: 'setup', label: 'Industry setup' },
+  { id: 'assets', label: 'Assets' },
+  { id: 'mappings', label: 'Meter mappings' },
   { id: 'telemetry', label: 'Telemetry' },
   { id: 'energy', label: 'Energy & Emissions' },
 ];
@@ -108,6 +112,7 @@ function FacilityWorkspace({ facilityId }: { facilityId: string }) {
       </NavLink>)}
     </nav>
 
+    {['setup','assets','mappings'].includes(section) && <FacilityConfiguration key={facility.id} facilityId={facility.id} section={section} gateway={facility.telemetry?.gateway_serial} />}
     {(section === '' || section === 'utilities') && <UtilityPortfolio facility={facility} overview={section === ''} />}
     {section === 'telemetry' && <div className="space-y-3">
       <h2 className="text-xl font-bold text-slate-900">Telemetry monitor</h2>
@@ -159,6 +164,7 @@ function UtilityPortfolio({ facility, overview }: { facility: Facility; overview
         </button>
       </div>}
     </div>
+    <ConfigurationSummary facilityId={facility.id} />
     {!facility.telemetry ? <NoSource /> : error ? <div role="alert" className="rounded-xl bg-rose-50 border border-rose-200 p-4 text-rose-800">
       Utility readings unavailable: {error}. Use refresh to retry.
     </div> : loading ? <p role="status" className="p-4 text-slate-500">Loading utility readings…</p> : data && <>
@@ -194,12 +200,34 @@ function UtilityPortfolio({ facility, overview }: { facility: Facility; overview
         </Card>)}
       </div>
       {unmatched.length > 0 && <Card title="Unclassified meters">
-        <p className="text-sm text-slate-600">These readings need a supported meter profile before they can be assigned to a utility.</p>
+        <p className="text-sm text-slate-600">Meters without a consumption utility classification. Configure or review their mappings.</p>
         {unmatched.map(meter => <UtilityMeter key={meter.meter_id} meter={meter} base={base} />)}
       </Card>}
       {overview && <Link to={`${base}/utilities`} className="inline-flex items-center gap-2 text-sm font-bold text-emerald-800 hover:underline"><Factory className="w-4 h-4" />Explore all utility types<ArrowRight className="w-4 h-4" /></Link>}
     </>}
   </div>;
+}
+
+function ConfigurationSummary({ facilityId }: { facilityId: string }) {
+  const [data, setData] = useState<{ industry: string; utilities: string[]; assets: { utility: string; archived: boolean }[] } | null>(null);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    const controller = new AbortController();
+    Promise.all([
+      facilityUtilityRequest<{ industry: string; utilities: string[] }>(facilityId, 'utility-configuration', 'GET', undefined, controller.signal),
+      facilityUtilityRequest<{ utility: string; archived: boolean }[]>(facilityId, 'assets', 'GET', undefined, controller.signal),
+    ]).then(([setup, assets]) => { if (!controller.signal.aborted) setData({ ...setup, assets }); })
+      .catch(e => { if (!controller.signal.aborted) setError(e.message); });
+    return () => controller.abort();
+  }, [facilityId]);
+  return <Card title="Facility configuration">
+    {error ? <p>Configuration unavailable: {error}</p> : !data ? <p>Loading configuration…</p> : <>
+      <p>{data.industry || 'Industry not configured'} · {data.assets.filter(a => !a.archived).length} registered active assets</p>
+      <ul className="text-sm space-y-1">{(data.utilities || []).map(id => <li key={id}>{utilities.find(u => u.id === id)?.title || id}: {data.assets.filter(a => !a.archived && a.utility === id).length} assets</li>)}</ul>
+      {!data.utilities?.length && <p>No utilities selected yet.</p>}
+    </>}
+    <Link className="text-emerald-800 underline" to={`${basePath(facilityId)}/setup`}>Configure industry and utilities</Link>
+  </Card>;
 }
 
 function UtilityMeter({ meter, base }: { meter: MeterConsumption; base: string }) {
@@ -213,6 +241,7 @@ function UtilityMeter({ meter, base }: { meter: MeterConsumption; base: string }
         {meter.ignored ? 'Excluded' : available ? 'Usable intervals' : 'Unavailable'}
       </span>
     </div>
+    {meter.source_mode && <p className="text-xs text-slate-500">Source: {meter.source_mode} · Role: {meter.meter_role}</p>}
     {meter.simulated && <p className="font-semibold text-xs text-amber-800">Simulated source · demonstration calculation</p>}
     {meter.description && <p className="text-xs text-slate-500">{meter.description}</p>}
     {available ? <>
@@ -220,6 +249,7 @@ function UtilityMeter({ meter, base }: { meter: MeterConsumption; base: string }
       <p className="text-xs text-slate-500">Covered receipts: {when(meter.covered_from)} → {when(meter.covered_to)}</p>
       {meter.emissions && <p className="text-sm text-slate-600">{format(meter.emissions.kg_co2)} kg CO₂ · {meter.emissions.gas_coverage} only · {meter.emissions.complete ? 'Complete period' : 'Partial period'}</p>}
     </> : <p className="text-sm text-slate-600">{meter.ignore_reason || meter.error || 'No usable consumption intervals in this period.'}</p>}
+    {meter.error?.includes('mapping required') && <Link className="text-sm text-emerald-800 underline" to={`${base}/mappings`}>Configure meter mapping</Link>}
     {meter.profile_version && <p className="text-xs text-slate-500">Mapping version: {meter.profile_version}</p>}
     {excluded.length > 0 && <details className="text-sm text-amber-800">
       <summary className="cursor-pointer">{excluded.length} excluded interval(s)</summary>

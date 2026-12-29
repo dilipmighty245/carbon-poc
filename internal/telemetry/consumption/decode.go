@@ -17,6 +17,7 @@ import (
 
 // Reading is one decoded meter delivery.
 type Reading struct {
+	Fields        map[string]string
 	GatewaySerial string
 	DeviceID      string // as sent, for example "0001"
 	Location      string
@@ -38,7 +39,7 @@ func DecodeReading(payload []byte, fallbackSerial string) (Reading, error) {
 	if err := json.Unmarshal(payload, &raw); err != nil || raw == nil {
 		return Reading{}, fmt.Errorf("payload must be a JSON object")
 	}
-	r := Reading{GatewaySerial: fallbackSerial, CommOK: true, Values: map[string]float64{}}
+	r := Reading{Fields: map[string]string{}, GatewaySerial: fallbackSerial, CommOK: true, Values: map[string]float64{}}
 	var err error
 	if v, ok := raw["DEVID"]; ok {
 		if r.DeviceID, err = scalarString(v); err != nil || r.DeviceID == "" {
@@ -63,6 +64,9 @@ func DecodeReading(payload []byte, fallbackSerial string) (Reading, error) {
 		r.CommOK = strings.TrimSpace(comm) != "0"
 	}
 	for k, v := range raw {
+		if value, err := scalarString(v); err == nil {
+			r.Fields[k] = value
+		}
 		if identityFields[k] {
 			continue
 		}

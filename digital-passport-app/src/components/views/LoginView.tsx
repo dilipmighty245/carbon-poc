@@ -199,7 +199,7 @@ export const LoginView: React.FC = () => {
         </h2>
 
         <p className="text-slate-400 text-sm leading-relaxed">
-          Powered by the Nexus Graph Framework. Users, roles, and credential secrets are strictly partitioned under registered organisation tenants in the Nexus datamodel.
+          Powered by the SaurGraph Framework. Users, roles, and credential secrets are strictly partitioned under registered organisation tenants in the datamodel.
         </p>
 
         <div className="flex items-center gap-2 pt-4">

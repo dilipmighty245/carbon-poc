@@ -138,6 +138,24 @@ type InventoryFacility struct {
 	CountryCode  *string                `json:"CountryCode"`
 }
 
+type InventoryFacilityAsset struct {
+	Id            *string                `json:"Id"`
+	ParentLabels  map[string]interface{} `json:"ParentLabels"`
+	RecordID      *string                `json:"RecordID"`
+	TenantID      *string                `json:"TenantID"`
+	FacilityID    *string                `json:"FacilityID"`
+	Revision      *int                   `json:"Revision"`
+	UpdatedBy     *string                `json:"UpdatedBy"`
+	UpdatedAt     *string                `json:"UpdatedAt"`
+	Name          *string                `json:"Name"`
+	Utility       *string                `json:"Utility"`
+	Location      *string                `json:"Location"`
+	EquipmentType *string                `json:"EquipmentType"`
+	Manufacturer  *string                `json:"Manufacturer"`
+	Model         *string                `json:"Model"`
+	Archived      *bool                  `json:"Archived"`
+}
+
 type InventoryFinding struct {
 	Id           *string                `json:"Id"`
 	ParentLabels map[string]interface{} `json:"ParentLabels"`
@@ -207,12 +225,41 @@ type InventoryLogisticsLeg struct {
 	TransportEmissionsKg *float64               `json:"TransportEmissionsKg"`
 }
 
+type InventoryMappingRevision struct {
+	Id           *string                `json:"Id"`
+	ParentLabels map[string]interface{} `json:"ParentLabels"`
+	RecordID     *string                `json:"RecordID"`
+	TenantID     *string                `json:"TenantID"`
+	FacilityID   *string                `json:"FacilityID"`
+	Revision     *int                   `json:"Revision"`
+	UpdatedBy    *string                `json:"UpdatedBy"`
+	UpdatedAt    *string                `json:"UpdatedAt"`
+	BindingID    *string                `json:"BindingID"`
+	AssetID      *string                `json:"AssetID"`
+	Definition   *string                `json:"Definition"`
+}
+
 type InventoryMeter struct {
 	Id           *string                `json:"Id"`
 	ParentLabels map[string]interface{} `json:"ParentLabels"`
 	MeterID      *string                `json:"MeterID"`
 	MeterType    *string                `json:"MeterType"`
 	Manufacturer *string                `json:"Manufacturer"`
+}
+
+type InventoryMeterBinding struct {
+	Id            *string                `json:"Id"`
+	ParentLabels  map[string]interface{} `json:"ParentLabels"`
+	RecordID      *string                `json:"RecordID"`
+	TenantID      *string                `json:"TenantID"`
+	FacilityID    *string                `json:"FacilityID"`
+	Revision      *int                   `json:"Revision"`
+	UpdatedBy     *string                `json:"UpdatedBy"`
+	UpdatedAt     *string                `json:"UpdatedAt"`
+	SourceID      *string                `json:"SourceID"`
+	GatewaySerial *string                `json:"GatewaySerial"`
+	MeterID       *string                `json:"MeterID"`
+	Timeline      *string                `json:"Timeline"`
 }
 
 type InventoryProcess struct {
@@ -303,6 +350,10 @@ type InventorySupplier struct {
 type InventoryTenant struct {
 	Id                      *string                            `json:"Id"`
 	ParentLabels            map[string]interface{}             `json:"ParentLabels"`
+	UtilitySetups           []*InventoryUtilitySetup           `json:"UtilitySetups"`
+	FacilityAssets          []*InventoryFacilityAsset          `json:"FacilityAssets"`
+	MeterBindings           []*InventoryMeterBinding           `json:"MeterBindings"`
+	MappingRevisions        []*InventoryMappingRevision        `json:"MappingRevisions"`
 	Facilities              []*InventoryFacility               `json:"Facilities"`
 	Processes               []*InventoryProcess                `json:"Processes"`
 	ReportingPeriods        []*InventoryReportingPeriod        `json:"ReportingPeriods"`
@@ -321,6 +372,19 @@ type InventoryTenant struct {
 	Country                 *string                            `json:"Country"`
 	Industry                *string                            `json:"Industry"`
 	ProfileRaw              *string                            `json:"ProfileRaw"`
+}
+
+type InventoryUtilitySetup struct {
+	Id           *string                `json:"Id"`
+	ParentLabels map[string]interface{} `json:"ParentLabels"`
+	RecordID     *string                `json:"RecordID"`
+	TenantID     *string                `json:"TenantID"`
+	FacilityID   *string                `json:"FacilityID"`
+	Revision     *int                   `json:"Revision"`
+	UpdatedBy    *string                `json:"UpdatedBy"`
+	UpdatedAt    *string                `json:"UpdatedAt"`
+	Industry     *string                `json:"Industry"`
+	Utilities    *string                `json:"Utilities"`
 }
 
 type InventoryVerificationAgency struct {

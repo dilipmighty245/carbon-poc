@@ -30,17 +30,33 @@ func newMeteredScope2(ts *telemetry.Store, cs *consumption.Store, countryOf func
 		if err != nil {
 			return nil, fmt.Errorf("telemetry storage unavailable: %w", err)
 		}
+		resolve, err := cs.ResolverForFacility(ctx, tenant, facility)
+		if err != nil {
+			return nil, fmt.Errorf("meter configuration unavailable: %w", err)
+		}
+		var selectedPeriods []consumption.ProfilePeriod
 		if meterID == "" {
 			ids, err := cs.Meters(ctx, tenant, facility, source.GatewaySerial, from, to)
 			if err != nil {
 				return nil, fmt.Errorf("telemetry storage unavailable: %w", err)
 			}
 			for _, id := range ids {
-				if p, ok := cs.Profiles.Lookup(source.GatewaySerial, id); ok && p.Kind == consumption.KindElectricity && !p.Ignored {
+				periods, resolveErr := resolve(ctx, consumption.Request{TenantID: tenant, FacilityID: facility, SourceID: source.ID, GatewaySerial: source.GatewaySerial, DeviceID: id, From: from, To: to})
+				if resolveErr != nil {
+					return nil, fmt.Errorf("meter configuration unavailable: %w", resolveErr)
+				}
+				eligible := false
+				for _, period := range periods {
+					if period.Profile.Kind == consumption.KindElectricity && !period.Profile.Ignored {
+						eligible = true
+					}
+				}
+				if eligible {
 					if meterID != "" {
 						return nil, errors.New("several electricity meters reported in this period; specify telemetry_context.meter_id")
 					}
 					meterID = id
+					selectedPeriods = periods
 				}
 			}
 			if meterID == "" {
@@ -55,8 +71,14 @@ func newMeteredScope2(ts *telemetry.Store, cs *consumption.Store, countryOf func
 		if country == "" {
 			return nil, errors.New("the facility country has no emission factor: set the facility country")
 		}
-		st, profile, err := cs.Compute(ctx, consumption.Request{TenantID: tenant, FacilityID: facility,
-			GatewaySerial: source.GatewaySerial, DeviceID: meterID, Country: country, From: from, To: to})
+		req := consumption.Request{TenantID: tenant, FacilityID: facility, SourceID: source.ID, GatewaySerial: source.GatewaySerial, DeviceID: meterID, Country: country, From: from, To: to}
+		if selectedPeriods == nil {
+			selectedPeriods, err = resolve(ctx, req)
+			if err != nil {
+				return nil, err
+			}
+		}
+		st, profile, err := cs.ComputeWithProfiles(ctx, req, selectedPeriods)
 		if err != nil {
 			if errors.Is(err, consumption.ErrNoReadings) {
 				return nil, errors.New("fewer than two usable meter readings in this period")
@@ -64,6 +86,9 @@ func newMeteredScope2(ts *telemetry.Store, cs *consumption.Store, countryOf func
 			return nil, err
 		}
 		calc := st.Calculation
+		if calc == nil {
+			return nil, errors.New("selected meter has no electricity emissions method")
+		}
 		inputs, err := consumption.EngineInputs(*calc, allowIncomplete)
 		if err != nil {
 			return nil, err
@@ -98,7 +123,7 @@ func newMeteredScope2(ts *telemetry.Store, cs *consumption.Store, countryOf func
 				"country":          calc.Country, "counted_kwh": calc.CountedKWh, "kg_co2": calc.KgCO2, "gas_coverage": calc.GasCoverage,
 				"effective_factor_kg_per_kwh": inputs[consumption.VarGridFactor], "factors": factors,
 				"intervals": map[string]interface{}{"total": len(st.Intervals), "by_status": counts},
-				"complete":  calc.Complete, "warnings": warnings, "assumptions": profile.Assumptions,
+				"complete":  calc.Complete, "warnings": warnings, "assumptions": profile.Assumptions, "mapping_snapshots": st.Profiles,
 			},
 		}, nil
 	}

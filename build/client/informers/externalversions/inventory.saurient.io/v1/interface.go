@@ -22,6 +22,8 @@ type Interface interface {
 	EngagementTeamMembers() EngagementTeamMemberInformer
 	// Facilities returns a FacilityInformer.
 	Facilities() FacilityInformer
+	// FacilityAssets returns a FacilityAssetInformer.
+	FacilityAssets() FacilityAssetInformer
 	// Findings returns a FindingInformer.
 	Findings() FindingInformer
 	// InputCorrections returns a InputCorrectionInformer.
@@ -32,8 +34,12 @@ type Interface interface {
 	Localisations() LocalisationInformer
 	// LogisticsLegs returns a LogisticsLegInformer.
 	LogisticsLegs() LogisticsLegInformer
+	// MappingRevisions returns a MappingRevisionInformer.
+	MappingRevisions() MappingRevisionInformer
 	// Meters returns a MeterInformer.
 	Meters() MeterInformer
+	// MeterBindings returns a MeterBindingInformer.
+	MeterBindings() MeterBindingInformer
 	// Processes returns a ProcessInformer.
 	Processes() ProcessInformer
 	// Products returns a ProductInformer.
@@ -48,6 +54,8 @@ type Interface interface {
 	Tenants() TenantInformer
 	// Users returns a UserInformer.
 	Users() UserInformer
+	// UtilitySetups returns a UtilitySetupInformer.
+	UtilitySetups() UtilitySetupInformer
 	// VerificationAgencies returns a VerificationAgencyInformer.
 	VerificationAgencies() VerificationAgencyInformer
 	// VerificationEngagements returns a VerificationEngagementInformer.
@@ -95,6 +103,11 @@ func (v *version) Facilities() FacilityInformer {
 	return &facilityInformer{factory: v.factory, tweakListOptions: v.tweakListOptions}
 }
 
+// FacilityAssets returns a FacilityAssetInformer.
+func (v *version) FacilityAssets() FacilityAssetInformer {
+	return &facilityAssetInformer{factory: v.factory, tweakListOptions: v.tweakListOptions}
+}
+
 // Findings returns a FindingInformer.
 func (v *version) Findings() FindingInformer {
 	return &findingInformer{factory: v.factory, tweakListOptions: v.tweakListOptions}
@@ -120,9 +133,19 @@ func (v *version) LogisticsLegs() LogisticsLegInformer {
 	return &logisticsLegInformer{factory: v.factory, tweakListOptions: v.tweakListOptions}
 }
 
+// MappingRevisions returns a MappingRevisionInformer.
+func (v *version) MappingRevisions() MappingRevisionInformer {
+	return &mappingRevisionInformer{factory: v.factory, tweakListOptions: v.tweakListOptions}
+}
+
 // Meters returns a MeterInformer.
 func (v *version) Meters() MeterInformer {
 	return &meterInformer{factory: v.factory, tweakListOptions: v.tweakListOptions}
+}
+
+// MeterBindings returns a MeterBindingInformer.
+func (v *version) MeterBindings() MeterBindingInformer {
+	return &meterBindingInformer{factory: v.factory, tweakListOptions: v.tweakListOptions}
 }
 
 // Processes returns a ProcessInformer.
@@ -158,6 +181,11 @@ func (v *version) Tenants() TenantInformer {
 // Users returns a UserInformer.
 func (v *version) Users() UserInformer {
 	return &userInformer{factory: v.factory, tweakListOptions: v.tweakListOptions}
+}
+
+// UtilitySetups returns a UtilitySetupInformer.
+func (v *version) UtilitySetups() UtilitySetupInformer {
+	return &utilitySetupInformer{factory: v.factory, tweakListOptions: v.tweakListOptions}
 }
 
 // VerificationAgencies returns a VerificationAgencyInformer.

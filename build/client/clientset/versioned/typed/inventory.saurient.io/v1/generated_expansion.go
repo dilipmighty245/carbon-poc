@@ -16,6 +16,8 @@ type EngagementTeamMemberExpansion interface{}
 
 type FacilityExpansion interface{}
 
+type FacilityAssetExpansion interface{}
+
 type FindingExpansion interface{}
 
 type InputCorrectionExpansion interface{}
@@ -26,7 +28,11 @@ type LocalisationExpansion interface{}
 
 type LogisticsLegExpansion interface{}
 
+type MappingRevisionExpansion interface{}
+
 type MeterExpansion interface{}
+
+type MeterBindingExpansion interface{}
 
 type ProcessExpansion interface{}
 
@@ -41,6 +47,8 @@ type SupplierExpansion interface{}
 type TenantExpansion interface{}
 
 type UserExpansion interface{}
+
+type UtilitySetupExpansion interface{}
 
 type VerificationAgencyExpansion interface{}
 

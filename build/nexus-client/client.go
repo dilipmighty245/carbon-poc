@@ -83,16 +83,22 @@ type subscription struct {
 
 // Subscriptions belong to a client so independent API backends and observers
 // cannot share informers, write caches, or unsubscribe one another.
-func (c *Clientset) subscribe(key string, informer cache.SharedIndexInformer) cache.SharedIndexInformer {
+func (c *Clientset) subscribe(key string, newInformer func() cache.SharedIndexInformer, handler cache.ResourceEventHandler) (cache.SharedIndexInformer, error) {
 	c.subscriptionMu.Lock()
 	defer c.subscriptionMu.Unlock()
 	if existing, ok := c.subscriptions.Load(key); ok {
-		return existing.(*subscription).informer
+		return existing.(*subscription).informer, nil
+	}
+	informer := newInformer()
+	if handler != nil {
+		if _, err := informer.AddEventHandler(handler); err != nil {
+			return nil, err
+		}
 	}
 	s := &subscription{informer: informer, stop: make(chan struct{}), done: make(chan struct{}), WriteCacheObjects: &sync.Map{}}
 	c.subscriptions.Store(key, s)
 	go func() { defer close(s.done); s.informer.Run(s.stop) }()
-	return informer
+	return informer, nil
 }
 
 func (c *Clientset) unsubscribe(key string) {
@@ -104,405 +110,126 @@ func (c *Clientset) unsubscribe(key string) {
 }
 
 func (c *Clientset) SubscribeAll() {
-	var key string
 
-	key = "roots.root.saurient.io"
-	if _, ok := c.subscriptions.Load(key); !ok {
-		informer := informerrootsaurientiov1.NewRootInformer(c.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.subscribe(key, informer)
+	(&rootRootSaurientV1Chainer{client: c}).Subscribe()
 
+	(&configConfigSaurientV1Chainer{client: c}).Subscribe()
+
+	(&rulebookConfigSaurientV1Chainer{client: c}).Subscribe()
+
+	(&cbambenchmarkConfigSaurientV1Chainer{client: c}).Subscribe()
+
+	(&storyboardsceneConfigSaurientV1Chainer{client: c}).Subscribe()
+
+	(&inventoryInventorySaurientV1Chainer{client: c}).Subscribe()
+
+	(&acvagencyInventorySaurientV1Chainer{client: c}).Subscribe()
+
+	(&tenantInventorySaurientV1Chainer{client: c}).Subscribe()
+
+	(&userInventorySaurientV1Chainer{client: c}).Subscribe()
+
+	(&facilityInventorySaurientV1Chainer{client: c}).Subscribe()
+
+	(&meterInventorySaurientV1Chainer{client: c}).Subscribe()
+
+	(&productInventorySaurientV1Chainer{client: c}).Subscribe()
+
+	(&logisticslegInventorySaurientV1Chainer{client: c}).Subscribe()
+
+	(&supplierInventorySaurientV1Chainer{client: c}).Subscribe()
+
+	(&declarationInventorySaurientV1Chainer{client: c}).Subscribe()
+
+	(&utilitysetupInventorySaurientV1Chainer{client: c}).Subscribe()
+
+	(&facilityassetInventorySaurientV1Chainer{client: c}).Subscribe()
+
+	(&meterbindingInventorySaurientV1Chainer{client: c}).Subscribe()
+
+	(&mappingrevisionInventorySaurientV1Chainer{client: c}).Subscribe()
+
+	(&processInventorySaurientV1Chainer{client: c}).Subscribe()
+
+	(&reportingperiodInventorySaurientV1Chainer{client: c}).Subscribe()
+
+	(&localisationInventorySaurientV1Chainer{client: c}).Subscribe()
+
+	(&approvalInventorySaurientV1Chainer{client: c}).Subscribe()
+
+	(&verificationagencyInventorySaurientV1Chainer{client: c}).Subscribe()
+
+	(&verificationengagementInventorySaurientV1Chainer{client: c}).Subscribe()
+
+	(&engagementteammemberInventorySaurientV1Chainer{client: c}).Subscribe()
+
+	(&coideclarationInventorySaurientV1Chainer{client: c}).Subscribe()
+
+	(&findingInventorySaurientV1Chainer{client: c}).Subscribe()
+
+	(&reviewverdictInventorySaurientV1Chainer{client: c}).Subscribe()
+
+	(&inputcorrectionInventorySaurientV1Chainer{client: c}).Subscribe()
+
+	(&runtimeRuntimeSaurientV1Chainer{client: c}).Subscribe()
+
+	(&telemetryreadingRuntimeSaurientV1Chainer{client: c}).Subscribe()
+
+	(&acvengagementRuntimeSaurientV1Chainer{client: c}).Subscribe()
+
+	(&carbonpassportRuntimeSaurientV1Chainer{client: c}).Subscribe()
+
+	(&auditrecordRuntimeSaurientV1Chainer{client: c}).Subscribe()
+
+}
+
+// WaitForCacheSync waits for the currently registered informer stores to finish
+// initial synchronization. Register subscriptions before calling it. Application
+// callbacks may still be running; cache synchronization does not wait for them.
+func (c *Clientset) WaitForCacheSync(ctx context.Context) error {
+	if err := ctx.Err(); err != nil {
+		return err
 	}
-
-	key = "configs.config.saurient.io"
-	if _, ok := c.subscriptions.Load(key); !ok {
-		informer := informerconfigsaurientiov1.NewConfigInformer(c.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.subscribe(key, informer)
-
-		chainer := configConfigSaurientV1Chainer{
-			client: c,
+	var subscriptions []*subscription
+	var synced []cache.InformerSynced
+	c.subscriptions.Range(func(_, value interface{}) bool {
+		sub := value.(*subscription)
+		subscriptions = append(subscriptions, sub)
+		synced = append(synced, func() bool {
+			select {
+			case <-sub.stop:
+				return true
+			default:
+				return sub.informer.HasSynced()
+			}
+		})
+		return true
+	})
+	if !cache.WaitForCacheSync(ctx.Done(), synced...) {
+		return ctx.Err()
+	}
+	for _, sub := range subscriptions {
+		select {
+		case <-sub.stop:
+			return fmt.Errorf("subscription stopped while waiting for cache synchronization")
+		default:
 		}
-		chainer.RegisterAddCallback(chainer.addCallback)
-		chainer.RegisterDeleteCallback(chainer.deleteCallback)
-
 	}
+	return nil
+}
 
-	key = "rulebooks.config.saurient.io"
-	if _, ok := c.subscriptions.Load(key); !ok {
-		informer := informerconfigsaurientiov1.NewRulebookInformer(c.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.subscribe(key, informer)
-
-		chainer := rulebookConfigSaurientV1Chainer{
-			client: c,
+func subscriptionObject(obj interface{}) interface{} {
+	switch value := obj.(type) {
+	case cache.DeletedFinalStateUnknown:
+		return value.Obj
+	case *cache.DeletedFinalStateUnknown:
+		if value == nil {
+			return nil
 		}
-		chainer.RegisterAddCallback(chainer.addCallback)
-		chainer.RegisterDeleteCallback(chainer.deleteCallback)
-
+		return value.Obj
+	default:
+		return obj
 	}
-
-	key = "cbambenchmarks.config.saurient.io"
-	if _, ok := c.subscriptions.Load(key); !ok {
-		informer := informerconfigsaurientiov1.NewCbamBenchmarkInformer(c.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.subscribe(key, informer)
-
-		chainer := cbambenchmarkConfigSaurientV1Chainer{
-			client: c,
-		}
-		chainer.RegisterAddCallback(chainer.addCallback)
-		chainer.RegisterDeleteCallback(chainer.deleteCallback)
-
-	}
-
-	key = "storyboardscenes.config.saurient.io"
-	if _, ok := c.subscriptions.Load(key); !ok {
-		informer := informerconfigsaurientiov1.NewStoryboardSceneInformer(c.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.subscribe(key, informer)
-
-		chainer := storyboardsceneConfigSaurientV1Chainer{
-			client: c,
-		}
-		chainer.RegisterAddCallback(chainer.addCallback)
-		chainer.RegisterDeleteCallback(chainer.deleteCallback)
-
-	}
-
-	key = "inventories.inventory.saurient.io"
-	if _, ok := c.subscriptions.Load(key); !ok {
-		informer := informerinventorysaurientiov1.NewInventoryInformer(c.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.subscribe(key, informer)
-
-		chainer := inventoryInventorySaurientV1Chainer{
-			client: c,
-		}
-		chainer.RegisterAddCallback(chainer.addCallback)
-		chainer.RegisterDeleteCallback(chainer.deleteCallback)
-
-	}
-
-	key = "acvagencies.inventory.saurient.io"
-	if _, ok := c.subscriptions.Load(key); !ok {
-		informer := informerinventorysaurientiov1.NewACVAgencyInformer(c.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.subscribe(key, informer)
-
-		chainer := acvagencyInventorySaurientV1Chainer{
-			client: c,
-		}
-		chainer.RegisterAddCallback(chainer.addCallback)
-		chainer.RegisterDeleteCallback(chainer.deleteCallback)
-
-	}
-
-	key = "tenants.inventory.saurient.io"
-	if _, ok := c.subscriptions.Load(key); !ok {
-		informer := informerinventorysaurientiov1.NewTenantInformer(c.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.subscribe(key, informer)
-
-		chainer := tenantInventorySaurientV1Chainer{
-			client: c,
-		}
-		chainer.RegisterAddCallback(chainer.addCallback)
-		chainer.RegisterDeleteCallback(chainer.deleteCallback)
-
-	}
-
-	key = "users.inventory.saurient.io"
-	if _, ok := c.subscriptions.Load(key); !ok {
-		informer := informerinventorysaurientiov1.NewUserInformer(c.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.subscribe(key, informer)
-
-		chainer := userInventorySaurientV1Chainer{
-			client: c,
-		}
-		chainer.RegisterAddCallback(chainer.addCallback)
-		chainer.RegisterDeleteCallback(chainer.deleteCallback)
-
-	}
-
-	key = "facilities.inventory.saurient.io"
-	if _, ok := c.subscriptions.Load(key); !ok {
-		informer := informerinventorysaurientiov1.NewFacilityInformer(c.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.subscribe(key, informer)
-
-		chainer := facilityInventorySaurientV1Chainer{
-			client: c,
-		}
-		chainer.RegisterAddCallback(chainer.addCallback)
-		chainer.RegisterDeleteCallback(chainer.deleteCallback)
-
-	}
-
-	key = "meters.inventory.saurient.io"
-	if _, ok := c.subscriptions.Load(key); !ok {
-		informer := informerinventorysaurientiov1.NewMeterInformer(c.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.subscribe(key, informer)
-
-		chainer := meterInventorySaurientV1Chainer{
-			client: c,
-		}
-		chainer.RegisterAddCallback(chainer.addCallback)
-		chainer.RegisterDeleteCallback(chainer.deleteCallback)
-
-	}
-
-	key = "products.inventory.saurient.io"
-	if _, ok := c.subscriptions.Load(key); !ok {
-		informer := informerinventorysaurientiov1.NewProductInformer(c.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.subscribe(key, informer)
-
-		chainer := productInventorySaurientV1Chainer{
-			client: c,
-		}
-		chainer.RegisterAddCallback(chainer.addCallback)
-		chainer.RegisterDeleteCallback(chainer.deleteCallback)
-
-	}
-
-	key = "logisticslegs.inventory.saurient.io"
-	if _, ok := c.subscriptions.Load(key); !ok {
-		informer := informerinventorysaurientiov1.NewLogisticsLegInformer(c.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.subscribe(key, informer)
-
-		chainer := logisticslegInventorySaurientV1Chainer{
-			client: c,
-		}
-		chainer.RegisterAddCallback(chainer.addCallback)
-		chainer.RegisterDeleteCallback(chainer.deleteCallback)
-
-	}
-
-	key = "suppliers.inventory.saurient.io"
-	if _, ok := c.subscriptions.Load(key); !ok {
-		informer := informerinventorysaurientiov1.NewSupplierInformer(c.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.subscribe(key, informer)
-
-		chainer := supplierInventorySaurientV1Chainer{
-			client: c,
-		}
-		chainer.RegisterAddCallback(chainer.addCallback)
-		chainer.RegisterDeleteCallback(chainer.deleteCallback)
-
-	}
-
-	key = "declarations.inventory.saurient.io"
-	if _, ok := c.subscriptions.Load(key); !ok {
-		informer := informerinventorysaurientiov1.NewDeclarationInformer(c.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.subscribe(key, informer)
-
-		chainer := declarationInventorySaurientV1Chainer{
-			client: c,
-		}
-		chainer.RegisterAddCallback(chainer.addCallback)
-		chainer.RegisterDeleteCallback(chainer.deleteCallback)
-
-	}
-
-	key = "processes.inventory.saurient.io"
-	if _, ok := c.subscriptions.Load(key); !ok {
-		informer := informerinventorysaurientiov1.NewProcessInformer(c.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.subscribe(key, informer)
-
-		chainer := processInventorySaurientV1Chainer{
-			client: c,
-		}
-		chainer.RegisterAddCallback(chainer.addCallback)
-		chainer.RegisterDeleteCallback(chainer.deleteCallback)
-
-	}
-
-	key = "reportingperiods.inventory.saurient.io"
-	if _, ok := c.subscriptions.Load(key); !ok {
-		informer := informerinventorysaurientiov1.NewReportingPeriodInformer(c.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.subscribe(key, informer)
-
-		chainer := reportingperiodInventorySaurientV1Chainer{
-			client: c,
-		}
-		chainer.RegisterAddCallback(chainer.addCallback)
-		chainer.RegisterDeleteCallback(chainer.deleteCallback)
-
-	}
-
-	key = "localisations.inventory.saurient.io"
-	if _, ok := c.subscriptions.Load(key); !ok {
-		informer := informerinventorysaurientiov1.NewLocalisationInformer(c.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.subscribe(key, informer)
-
-		chainer := localisationInventorySaurientV1Chainer{
-			client: c,
-		}
-		chainer.RegisterAddCallback(chainer.addCallback)
-		chainer.RegisterDeleteCallback(chainer.deleteCallback)
-
-	}
-
-	key = "approvals.inventory.saurient.io"
-	if _, ok := c.subscriptions.Load(key); !ok {
-		informer := informerinventorysaurientiov1.NewApprovalInformer(c.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.subscribe(key, informer)
-
-		chainer := approvalInventorySaurientV1Chainer{
-			client: c,
-		}
-		chainer.RegisterAddCallback(chainer.addCallback)
-		chainer.RegisterDeleteCallback(chainer.deleteCallback)
-
-	}
-
-	key = "verificationagencies.inventory.saurient.io"
-	if _, ok := c.subscriptions.Load(key); !ok {
-		informer := informerinventorysaurientiov1.NewVerificationAgencyInformer(c.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.subscribe(key, informer)
-
-		chainer := verificationagencyInventorySaurientV1Chainer{
-			client: c,
-		}
-		chainer.RegisterAddCallback(chainer.addCallback)
-		chainer.RegisterDeleteCallback(chainer.deleteCallback)
-
-	}
-
-	key = "verificationengagements.inventory.saurient.io"
-	if _, ok := c.subscriptions.Load(key); !ok {
-		informer := informerinventorysaurientiov1.NewVerificationEngagementInformer(c.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.subscribe(key, informer)
-
-		chainer := verificationengagementInventorySaurientV1Chainer{
-			client: c,
-		}
-		chainer.RegisterAddCallback(chainer.addCallback)
-		chainer.RegisterDeleteCallback(chainer.deleteCallback)
-
-	}
-
-	key = "engagementteammembers.inventory.saurient.io"
-	if _, ok := c.subscriptions.Load(key); !ok {
-		informer := informerinventorysaurientiov1.NewEngagementTeamMemberInformer(c.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.subscribe(key, informer)
-
-		chainer := engagementteammemberInventorySaurientV1Chainer{
-			client: c,
-		}
-		chainer.RegisterAddCallback(chainer.addCallback)
-		chainer.RegisterDeleteCallback(chainer.deleteCallback)
-
-	}
-
-	key = "coideclarations.inventory.saurient.io"
-	if _, ok := c.subscriptions.Load(key); !ok {
-		informer := informerinventorysaurientiov1.NewCOIDeclarationInformer(c.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.subscribe(key, informer)
-
-		chainer := coideclarationInventorySaurientV1Chainer{
-			client: c,
-		}
-		chainer.RegisterAddCallback(chainer.addCallback)
-		chainer.RegisterDeleteCallback(chainer.deleteCallback)
-
-	}
-
-	key = "findings.inventory.saurient.io"
-	if _, ok := c.subscriptions.Load(key); !ok {
-		informer := informerinventorysaurientiov1.NewFindingInformer(c.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.subscribe(key, informer)
-
-		chainer := findingInventorySaurientV1Chainer{
-			client: c,
-		}
-		chainer.RegisterAddCallback(chainer.addCallback)
-		chainer.RegisterDeleteCallback(chainer.deleteCallback)
-
-	}
-
-	key = "reviewverdicts.inventory.saurient.io"
-	if _, ok := c.subscriptions.Load(key); !ok {
-		informer := informerinventorysaurientiov1.NewReviewVerdictInformer(c.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.subscribe(key, informer)
-
-		chainer := reviewverdictInventorySaurientV1Chainer{
-			client: c,
-		}
-		chainer.RegisterAddCallback(chainer.addCallback)
-		chainer.RegisterDeleteCallback(chainer.deleteCallback)
-
-	}
-
-	key = "inputcorrections.inventory.saurient.io"
-	if _, ok := c.subscriptions.Load(key); !ok {
-		informer := informerinventorysaurientiov1.NewInputCorrectionInformer(c.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.subscribe(key, informer)
-
-		chainer := inputcorrectionInventorySaurientV1Chainer{
-			client: c,
-		}
-		chainer.RegisterAddCallback(chainer.addCallback)
-		chainer.RegisterDeleteCallback(chainer.deleteCallback)
-
-	}
-
-	key = "runtimes.runtime.saurient.io"
-	if _, ok := c.subscriptions.Load(key); !ok {
-		informer := informerruntimesaurientiov1.NewRuntimeInformer(c.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.subscribe(key, informer)
-
-		chainer := runtimeRuntimeSaurientV1Chainer{
-			client: c,
-		}
-		chainer.RegisterAddCallback(chainer.addCallback)
-		chainer.RegisterDeleteCallback(chainer.deleteCallback)
-
-	}
-
-	key = "telemetryreadings.runtime.saurient.io"
-	if _, ok := c.subscriptions.Load(key); !ok {
-		informer := informerruntimesaurientiov1.NewTelemetryReadingInformer(c.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.subscribe(key, informer)
-
-		chainer := telemetryreadingRuntimeSaurientV1Chainer{
-			client: c,
-		}
-		chainer.RegisterAddCallback(chainer.addCallback)
-		chainer.RegisterDeleteCallback(chainer.deleteCallback)
-
-	}
-
-	key = "acvengagements.runtime.saurient.io"
-	if _, ok := c.subscriptions.Load(key); !ok {
-		informer := informerruntimesaurientiov1.NewACVEngagementInformer(c.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.subscribe(key, informer)
-
-		chainer := acvengagementRuntimeSaurientV1Chainer{
-			client: c,
-		}
-		chainer.RegisterAddCallback(chainer.addCallback)
-		chainer.RegisterDeleteCallback(chainer.deleteCallback)
-
-	}
-
-	key = "carbonpassports.runtime.saurient.io"
-	if _, ok := c.subscriptions.Load(key); !ok {
-		informer := informerruntimesaurientiov1.NewCarbonPassportInformer(c.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.subscribe(key, informer)
-
-		chainer := carbonpassportRuntimeSaurientV1Chainer{
-			client: c,
-		}
-		chainer.RegisterAddCallback(chainer.addCallback)
-		chainer.RegisterDeleteCallback(chainer.deleteCallback)
-
-	}
-
-	key = "auditrecords.runtime.saurient.io"
-	if _, ok := c.subscriptions.Load(key); !ok {
-		informer := informerruntimesaurientiov1.NewAuditRecordInformer(c.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.subscribe(key, informer)
-
-		chainer := auditrecordRuntimeSaurientV1Chainer{
-			client: c,
-		}
-		chainer.RegisterAddCallback(chainer.addCallback)
-		chainer.RegisterDeleteCallback(chainer.deleteCallback)
-
-	}
-
 }
 
 func (c *Clientset) UnsubscribeAll() {
@@ -1034,7 +761,7 @@ func (group *RootSaurientV1) UpdateRootByName(ctx context.Context,
 func (group *RootSaurientV1) ListRoots(ctx context.Context,
 	opts metav1.ListOptions) (result []*RootRoot, err error) {
 	key := "roots.root.saurient.io"
-	if s, ok := group.client.subscriptions.Load(key); ok {
+	if s, ok := group.client.subscriptions.Load(key); ok && s.(*subscription).informer.HasSynced() {
 		items := s.(*subscription).informer.GetStore().List()
 		result = make([]*RootRoot, len(items))
 		for k, v := range items {
@@ -1350,12 +1077,18 @@ type rootRootSaurientV1Chainer struct {
 	parentLabels map[string]string
 }
 
-func (c *rootRootSaurientV1Chainer) Subscribe() {
-	key := "roots.root.saurient.io"
-	if _, ok := c.client.subscriptions.Load(key); !ok {
-		informer := informerrootsaurientiov1.NewRootInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
+// informer shares one watch and one set of hierarchy handlers per client/resource.
+func (c *rootRootSaurientV1Chainer) informer() (cache.SharedIndexInformer, error) {
+	var internal cache.ResourceEventHandler
 
+	return c.client.subscribe("roots.root.saurient.io", func() cache.SharedIndexInformer {
+		return informerrootsaurientiov1.NewRootInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
+	}, internal)
+}
+
+func (c *rootRootSaurientV1Chainer) Subscribe() {
+	if _, err := c.informer(); err != nil {
+		logger.Errorf("Subscribe roots.root.saurient.io: %v", err)
 	}
 }
 
@@ -1364,172 +1097,80 @@ func (c *rootRootSaurientV1Chainer) Unsubscribe() {
 }
 
 func (c *rootRootSaurientV1Chainer) IsSubscribed() bool {
-	key := "roots.root.saurient.io"
-	_, ok := c.client.subscriptions.Load(key)
+	_, ok := c.client.subscriptions.Load("roots.root.saurient.io")
 	return ok
 }
 
-func (c *rootRootSaurientV1Chainer) RegisterEventHandler(addCB func(obj *RootRoot), updateCB func(oldObj, newObj *RootRoot), deleteCB func(obj *RootRoot)) (cache.ResourceEventHandlerRegistration, error) {
-	fmt.Println("RegisterEventHandler for RootRoot")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-	key := "roots.root.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for RootRoot")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for RootRoot, so creating a new one")
-		informer = informerrootsaurientiov1.NewRootInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
+// eventResource unwraps deletion tombstones without copying. Internal hierarchy
+// bookkeeping only reads these objects; application callbacks use eventObject.
+func (c *rootRootSaurientV1Chainer) eventResource(obj interface{}) *baserootsaurientiov1.Root {
+	resource, ok := subscriptionObject(obj).(*baserootsaurientiov1.Root)
+	if !ok || resource == nil {
+		logger.Errorf("Ignoring invalid roots.root.saurient.io notification: %T", obj)
+		return nil
 	}
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		AddFunc: func(obj interface{}) {
-			nc := &RootRoot{
-				client: c.client,
-				Root:   obj.(*baserootsaurientiov1.Root).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler AddFunc] Got Add event for roots.root.saurient.io name %s", nc.Root.Name)
+	return resource
+}
 
-			addCB(nc)
-		},
+// Every application callback receives its own copy of the cached object.
+func (c *rootRootSaurientV1Chainer) eventObject(obj interface{}) *RootRoot {
+	resource := c.eventResource(obj)
+	if resource == nil {
+		return nil
+	}
+	return &RootRoot{
+		client: c.client,
+		Root:   resource.DeepCopy(),
+	}
+}
 
-		UpdateFunc: func(oldObj, newObj interface{}) {
-			oldData := &RootRoot{
-				client: c.client,
-				Root:   oldObj.(*baserootsaurientiov1.Root).DeepCopy(),
+// Only the internal handler maintains hierarchy state, in informer event order.
+// A delayed application callback must never reapply an old hierarchy change.
+func (c *rootRootSaurientV1Chainer) eventHandlers(addCB func(*RootRoot), updateCB func(*RootRoot, *RootRoot), deleteCB func(*RootRoot)) cache.ResourceEventHandlerFuncs {
+	handler := cache.ResourceEventHandlerFuncs{}
+	if addCB != nil {
+		handler.AddFunc = func(obj interface{}) {
+			if node := c.eventObject(obj); node != nil {
+				addCB(node)
 			}
-			newData := &RootRoot{
-				client: c.client,
-				Root:   newObj.(*baserootsaurientiov1.Root).DeepCopy(),
+		}
+	}
+	if updateCB != nil {
+		handler.UpdateFunc = func(oldObj, newObj interface{}) {
+			oldNode, newNode := c.eventObject(oldObj), c.eventObject(newObj)
+			if oldNode != nil && newNode != nil {
+				updateCB(oldNode, newNode)
 			}
-			logger.Debugf("[RegisterEventHandler UpdateFunc] Got Update event for roots.root.saurient.io name %s old version %s new version %s", oldData.Root.Name, oldData.ResourceVersion, newData.ResourceVersion)
-			updateCB(oldData, newData)
-		},
+		}
+	}
+	if deleteCB != nil {
+		handler.DeleteFunc = func(obj interface{}) {
+			if node := c.eventObject(obj); node != nil {
+				deleteCB(node)
+			}
+		}
+	}
+	return handler
+}
 
-		DeleteFunc: func(obj interface{}) {
-			nc := &RootRoot{
-				client: c.client,
-				Root:   obj.(*baserootsaurientiov1.Root).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler DeleteFunc] Got Delete event for roots.root.saurient.io name %s", nc.Root.Name)
-
-			deleteCB(nc)
-		},
-	})
-	return registrationId, err
+func (c *rootRootSaurientV1Chainer) RegisterEventHandler(addCB func(obj *RootRoot), updateCB func(oldObj, newObj *RootRoot), deleteCB func(obj *RootRoot)) (cache.ResourceEventHandlerRegistration, error) {
+	informer, err := c.informer()
+	if err != nil {
+		return nil, err
+	}
+	return informer.AddEventHandler(c.eventHandlers(addCB, updateCB, deleteCB))
 }
 
 func (c *rootRootSaurientV1Chainer) RegisterAddCallback(cbfn func(obj *RootRoot)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterAddCallback] Received for RootRoot")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "roots.root.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for RootRoot")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for RootRoot, so creating a new one")
-		informer = informerrootsaurientiov1.NewRootInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		AddFunc: func(obj interface{}) {
-			nc := &RootRoot{
-				client: c.client,
-				Root:   obj.(*baserootsaurientiov1.Root).DeepCopy(),
-			}
-			logger.Debugf("[RegisterAddCallback] Got Add event for roots.root.saurient.io name %s", nc.Root.Name)
-
-			cbfn(nc)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(cbfn, nil, nil)
 }
 
 func (c *rootRootSaurientV1Chainer) RegisterUpdateCallback(cbfn func(oldObj, newObj *RootRoot)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterUpdateCallback] Received for RootRoot")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "roots.root.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for RootRoot")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for RootRoot, so creating a new one")
-		informer = informerrootsaurientiov1.NewRootInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		UpdateFunc: func(oldObj, newObj interface{}) {
-			oldData := &RootRoot{
-				client: c.client,
-				Root:   oldObj.(*baserootsaurientiov1.Root).DeepCopy(),
-			}
-			newData := &RootRoot{
-				client: c.client,
-				Root:   newObj.(*baserootsaurientiov1.Root).DeepCopy(),
-			}
-			logger.Debugf("[RegisterUpdateCallback] Got Update event for roots.root.saurient.io name %s old version %s new version %s", oldData.Root.Name, oldData.ResourceVersion, newData.ResourceVersion)
-			cbfn(oldData, newData)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(nil, cbfn, nil)
 }
 
 func (c *rootRootSaurientV1Chainer) RegisterDeleteCallback(cbfn func(obj *RootRoot)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterDeleteCallback] Received for RootRoot")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "roots.root.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for RootRoot")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for RootRoot, so creating a new one")
-		informer = informerrootsaurientiov1.NewRootInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		DeleteFunc: func(obj interface{}) {
-			nc := &RootRoot{
-				client: c.client,
-				Root:   obj.(*baserootsaurientiov1.Root).DeepCopy(),
-			}
-			logger.Debugf("[RegisterDeleteCallback] Got Delete event for roots.root.saurient.io name %s", nc.Root.Name)
-
-			cbfn(nc)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(nil, nil, cbfn)
 }
 
 func (c *rootRootSaurientV1Chainer) Config() *configConfigSaurientV1Chainer {
@@ -2132,7 +1773,7 @@ func (group *ConfigSaurientV1) UpdateConfigByName(ctx context.Context,
 func (group *ConfigSaurientV1) ListConfigs(ctx context.Context,
 	opts metav1.ListOptions) (result []*ConfigConfig, err error) {
 	key := "configs.config.saurient.io"
-	if s, ok := group.client.subscriptions.Load(key); ok {
+	if s, ok := group.client.subscriptions.Load(key); ok && s.(*subscription).informer.HasSynced() {
 		items := s.(*subscription).informer.GetStore().List()
 		result = make([]*ConfigConfig, len(items))
 		for k, v := range items {
@@ -2590,15 +2231,31 @@ type configConfigSaurientV1Chainer struct {
 	parentLabels map[string]string
 }
 
+// informer shares one watch and one set of hierarchy handlers per client/resource.
+func (c *configConfigSaurientV1Chainer) informer() (cache.SharedIndexInformer, error) {
+	var internal cache.ResourceEventHandler
+
+	internal = cache.ResourceEventHandlerFuncs{
+		AddFunc: func(obj interface{}) {
+			if resource := c.eventResource(obj); resource != nil {
+				c.addCallback(resource)
+			}
+		},
+		DeleteFunc: func(obj interface{}) {
+			if resource := c.eventResource(obj); resource != nil {
+				c.deleteCallback(resource)
+			}
+		},
+	}
+
+	return c.client.subscribe("configs.config.saurient.io", func() cache.SharedIndexInformer {
+		return informerconfigsaurientiov1.NewConfigInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
+	}, internal)
+}
+
 func (c *configConfigSaurientV1Chainer) Subscribe() {
-	key := "configs.config.saurient.io"
-	if _, ok := c.client.subscriptions.Load(key); !ok {
-		informer := informerconfigsaurientiov1.NewConfigInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
+	if _, err := c.informer(); err != nil {
+		logger.Errorf("Subscribe configs.config.saurient.io: %v", err)
 	}
 }
 
@@ -2607,319 +2264,102 @@ func (c *configConfigSaurientV1Chainer) Unsubscribe() {
 }
 
 func (c *configConfigSaurientV1Chainer) IsSubscribed() bool {
-	key := "configs.config.saurient.io"
-	_, ok := c.client.subscriptions.Load(key)
+	_, ok := c.client.subscriptions.Load("configs.config.saurient.io")
 	return ok
 }
 
-func (c *configConfigSaurientV1Chainer) addCallback(obj *ConfigConfig) {
+func (c *configConfigSaurientV1Chainer) addCallback(obj *baseconfigsaurientiov1.Config) {
 	parentDisplayName := helper.DefaultKey
 	if value, ok := obj.Labels["roots.root.saurient.io"]; ok {
 		parentDisplayName = value
 	}
 	parentHashName := helper.GetHashedName("roots.root.saurient.io", obj.Labels, parentDisplayName)
-	logger.Debugf("[addCallback] received for configs.config.saurient.io name %s displayName %s parent roots.root.saurient.io name %s parentDisplayName %s", obj.Name, obj.DisplayName(), parentHashName, parentDisplayName)
+	logger.Debugf("[addCallback] received for configs.config.saurient.io name %s parent roots.root.saurient.io name %s parentDisplayName %s", obj.Name, parentHashName, parentDisplayName)
 
 	c.client.children.AddChild("roots.root.saurient.io", parentHashName, "configs.config.saurient.io", obj.Name)
 }
 
-func (c *configConfigSaurientV1Chainer) deleteCallback(obj *ConfigConfig) {
+func (c *configConfigSaurientV1Chainer) deleteCallback(obj *baseconfigsaurientiov1.Config) {
 	parentDisplayName := helper.DefaultKey
 	if value, ok := obj.Labels["roots.root.saurient.io"]; ok {
 		parentDisplayName = value
 	}
 	parentHashName := helper.GetHashedName("roots.root.saurient.io", obj.Labels, parentDisplayName)
-	logger.Debugf("[deleteCallback] received for configs.config.saurient.io name %s displayName %s parent roots.root.saurient.io name %s parentDisplayName %s", obj.Name, obj.DisplayName(), parentHashName, parentDisplayName)
+	logger.Debugf("[deleteCallback] received for configs.config.saurient.io name %s parent roots.root.saurient.io name %s parentDisplayName %s", obj.Name, parentHashName, parentDisplayName)
 
 	c.client.children.RemoveChild("roots.root.saurient.io", parentHashName, "configs.config.saurient.io", obj.Name)
 }
 
-func (c *configConfigSaurientV1Chainer) RegisterEventHandler(addCB func(obj *ConfigConfig), updateCB func(oldObj, newObj *ConfigConfig), deleteCB func(obj *ConfigConfig)) (cache.ResourceEventHandlerRegistration, error) {
-	fmt.Println("RegisterEventHandler for ConfigConfig")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-	key := "configs.config.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for ConfigConfig")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for ConfigConfig, so creating a new one")
-		informer = informerconfigsaurientiov1.NewConfigInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
+// eventResource unwraps deletion tombstones without copying. Internal hierarchy
+// bookkeeping only reads these objects; application callbacks use eventObject.
+func (c *configConfigSaurientV1Chainer) eventResource(obj interface{}) *baseconfigsaurientiov1.Config {
+	resource, ok := subscriptionObject(obj).(*baseconfigsaurientiov1.Config)
+	if !ok || resource == nil {
+		logger.Errorf("Ignoring invalid configs.config.saurient.io notification: %T", obj)
+		return nil
 	}
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		AddFunc: func(obj interface{}) {
-			nc := &ConfigConfig{
-				client: c.client,
-				Config: obj.(*baseconfigsaurientiov1.Config).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler AddFunc] Got Add event for configs.config.saurient.io name %s", nc.Config.Name)
+	return resource
+}
 
-			var parent *RootRoot
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("roots.root.saurient.io", nc.Labels, nc.Labels["roots.root.saurient.io"])
-				parent, err = c.client.Root().ForceReadRootByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-			if !c.client.children.IsChildExists("roots.root.saurient.io", parent.Name, "configs.config.saurient.io", nc.Name) {
-				c.client.children.AddChild("roots.root.saurient.io", parent.Name, "configs.config.saurient.io", nc.Name)
-			}
+// Every application callback receives its own copy of the cached object.
+func (c *configConfigSaurientV1Chainer) eventObject(obj interface{}) *ConfigConfig {
+	resource := c.eventResource(obj)
+	if resource == nil {
+		return nil
+	}
+	return &ConfigConfig{
+		client: c.client,
+		Config: resource.DeepCopy(),
+	}
+}
 
-			addCB(nc)
-		},
+// Only the internal handler maintains hierarchy state, in informer event order.
+// A delayed application callback must never reapply an old hierarchy change.
+func (c *configConfigSaurientV1Chainer) eventHandlers(addCB func(*ConfigConfig), updateCB func(*ConfigConfig, *ConfigConfig), deleteCB func(*ConfigConfig)) cache.ResourceEventHandlerFuncs {
+	handler := cache.ResourceEventHandlerFuncs{}
+	if addCB != nil {
+		handler.AddFunc = func(obj interface{}) {
+			if node := c.eventObject(obj); node != nil {
+				addCB(node)
+			}
+		}
+	}
+	if updateCB != nil {
+		handler.UpdateFunc = func(oldObj, newObj interface{}) {
+			oldNode, newNode := c.eventObject(oldObj), c.eventObject(newObj)
+			if oldNode != nil && newNode != nil {
+				updateCB(oldNode, newNode)
+			}
+		}
+	}
+	if deleteCB != nil {
+		handler.DeleteFunc = func(obj interface{}) {
+			if node := c.eventObject(obj); node != nil {
+				deleteCB(node)
+			}
+		}
+	}
+	return handler
+}
 
-		UpdateFunc: func(oldObj, newObj interface{}) {
-			oldData := &ConfigConfig{
-				client: c.client,
-				Config: oldObj.(*baseconfigsaurientiov1.Config).DeepCopy(),
-			}
-			newData := &ConfigConfig{
-				client: c.client,
-				Config: newObj.(*baseconfigsaurientiov1.Config).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler UpdateFunc] Got Update event for configs.config.saurient.io name %s old version %s new version %s", oldData.Config.Name, oldData.ResourceVersion, newData.ResourceVersion)
-			updateCB(oldData, newData)
-		},
-
-		DeleteFunc: func(obj interface{}) {
-			nc := &ConfigConfig{
-				client: c.client,
-				Config: obj.(*baseconfigsaurientiov1.Config).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler DeleteFunc] Got Delete event for configs.config.saurient.io name %s", nc.Config.Name)
-
-			var parent *RootRoot
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if errors.IsNotFound(err) {
-					break
-				} else if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("roots.root.saurient.io", nc.Labels, nc.Labels["roots.root.saurient.io"])
-				parent, err = c.client.Root().ForceReadRootByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-
-			if c.client.children.IsChildExists("roots.root.saurient.io", parent.Name, "configs.config.saurient.io", nc.Name) {
-				c.client.children.RemoveChild("roots.root.saurient.io", parent.Name, "configs.config.saurient.io", nc.Name)
-			}
-
-			deleteCB(nc)
-		},
-	})
-	return registrationId, err
+func (c *configConfigSaurientV1Chainer) RegisterEventHandler(addCB func(obj *ConfigConfig), updateCB func(oldObj, newObj *ConfigConfig), deleteCB func(obj *ConfigConfig)) (cache.ResourceEventHandlerRegistration, error) {
+	informer, err := c.informer()
+	if err != nil {
+		return nil, err
+	}
+	return informer.AddEventHandler(c.eventHandlers(addCB, updateCB, deleteCB))
 }
 
 func (c *configConfigSaurientV1Chainer) RegisterAddCallback(cbfn func(obj *ConfigConfig)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterAddCallback] Received for ConfigConfig")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "configs.config.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for ConfigConfig")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for ConfigConfig, so creating a new one")
-		informer = informerconfigsaurientiov1.NewConfigInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		AddFunc: func(obj interface{}) {
-			nc := &ConfigConfig{
-				client: c.client,
-				Config: obj.(*baseconfigsaurientiov1.Config).DeepCopy(),
-			}
-			logger.Debugf("[RegisterAddCallback] Got Add event for configs.config.saurient.io name %s", nc.Config.Name)
-
-			var parent *RootRoot
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("roots.root.saurient.io", nc.Labels, nc.Labels["roots.root.saurient.io"])
-				parent, err = c.client.Root().ForceReadRootByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-
-			if !c.client.children.IsChildExists("roots.root.saurient.io", parent.Name, "configs.config.saurient.io", nc.Name) {
-				c.client.children.AddChild("roots.root.saurient.io", parent.Name, "configs.config.saurient.io", nc.Name)
-			}
-
-			cbfn(nc)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(cbfn, nil, nil)
 }
 
 func (c *configConfigSaurientV1Chainer) RegisterUpdateCallback(cbfn func(oldObj, newObj *ConfigConfig)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterUpdateCallback] Received for ConfigConfig")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "configs.config.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for ConfigConfig")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for ConfigConfig, so creating a new one")
-		informer = informerconfigsaurientiov1.NewConfigInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		UpdateFunc: func(oldObj, newObj interface{}) {
-			oldData := &ConfigConfig{
-				client: c.client,
-				Config: oldObj.(*baseconfigsaurientiov1.Config).DeepCopy(),
-			}
-			newData := &ConfigConfig{
-				client: c.client,
-				Config: newObj.(*baseconfigsaurientiov1.Config).DeepCopy(),
-			}
-			logger.Debugf("[RegisterUpdateCallback] Got Update event for configs.config.saurient.io name %s old version %s new version %s", oldData.Config.Name, oldData.ResourceVersion, newData.ResourceVersion)
-			cbfn(oldData, newData)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(nil, cbfn, nil)
 }
 
 func (c *configConfigSaurientV1Chainer) RegisterDeleteCallback(cbfn func(obj *ConfigConfig)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterDeleteCallback] Received for ConfigConfig")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "configs.config.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for ConfigConfig")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for ConfigConfig, so creating a new one")
-		informer = informerconfigsaurientiov1.NewConfigInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		DeleteFunc: func(obj interface{}) {
-			nc := &ConfigConfig{
-				client: c.client,
-				Config: obj.(*baseconfigsaurientiov1.Config).DeepCopy(),
-			}
-			logger.Debugf("[RegisterDeleteCallback] Got Delete event for configs.config.saurient.io name %s", nc.Config.Name)
-
-			var parent *RootRoot
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if errors.IsNotFound(err) {
-					break
-				} else if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-
-			if parent == nil {
-				hashedName := helper.GetHashedName("roots.root.saurient.io", nc.Labels, nc.Labels["roots.root.saurient.io"])
-				parent, err = c.client.Root().ForceReadRootByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-			if c.client.children.IsChildExists("roots.root.saurient.io", parent.Name, "configs.config.saurient.io", nc.Name) {
-				c.client.children.RemoveChild("roots.root.saurient.io", parent.Name, "configs.config.saurient.io", nc.Name)
-			}
-
-			cbfn(nc)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(nil, nil, cbfn)
 }
 
 func (c *configConfigSaurientV1Chainer) Rulebooks(name string) *rulebookConfigSaurientV1Chainer {
@@ -3745,7 +3185,7 @@ func (group *ConfigSaurientV1) UpdateRulebookByName(ctx context.Context,
 func (group *ConfigSaurientV1) ListRulebooks(ctx context.Context,
 	opts metav1.ListOptions) (result []*ConfigRulebook, err error) {
 	key := "rulebooks.config.saurient.io"
-	if s, ok := group.client.subscriptions.Load(key); ok {
+	if s, ok := group.client.subscriptions.Load(key); ok && s.(*subscription).informer.HasSynced() {
 		items := s.(*subscription).informer.GetStore().List()
 		result = make([]*ConfigRulebook, len(items))
 		for k, v := range items {
@@ -3810,15 +3250,31 @@ type rulebookConfigSaurientV1Chainer struct {
 	parentLabels map[string]string
 }
 
+// informer shares one watch and one set of hierarchy handlers per client/resource.
+func (c *rulebookConfigSaurientV1Chainer) informer() (cache.SharedIndexInformer, error) {
+	var internal cache.ResourceEventHandler
+
+	internal = cache.ResourceEventHandlerFuncs{
+		AddFunc: func(obj interface{}) {
+			if resource := c.eventResource(obj); resource != nil {
+				c.addCallback(resource)
+			}
+		},
+		DeleteFunc: func(obj interface{}) {
+			if resource := c.eventResource(obj); resource != nil {
+				c.deleteCallback(resource)
+			}
+		},
+	}
+
+	return c.client.subscribe("rulebooks.config.saurient.io", func() cache.SharedIndexInformer {
+		return informerconfigsaurientiov1.NewRulebookInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
+	}, internal)
+}
+
 func (c *rulebookConfigSaurientV1Chainer) Subscribe() {
-	key := "rulebooks.config.saurient.io"
-	if _, ok := c.client.subscriptions.Load(key); !ok {
-		informer := informerconfigsaurientiov1.NewRulebookInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
+	if _, err := c.informer(); err != nil {
+		logger.Errorf("Subscribe rulebooks.config.saurient.io: %v", err)
 	}
 }
 
@@ -3827,319 +3283,102 @@ func (c *rulebookConfigSaurientV1Chainer) Unsubscribe() {
 }
 
 func (c *rulebookConfigSaurientV1Chainer) IsSubscribed() bool {
-	key := "rulebooks.config.saurient.io"
-	_, ok := c.client.subscriptions.Load(key)
+	_, ok := c.client.subscriptions.Load("rulebooks.config.saurient.io")
 	return ok
 }
 
-func (c *rulebookConfigSaurientV1Chainer) addCallback(obj *ConfigRulebook) {
+func (c *rulebookConfigSaurientV1Chainer) addCallback(obj *baseconfigsaurientiov1.Rulebook) {
 	parentDisplayName := helper.DefaultKey
 	if value, ok := obj.Labels["configs.config.saurient.io"]; ok {
 		parentDisplayName = value
 	}
 	parentHashName := helper.GetHashedName("configs.config.saurient.io", obj.Labels, parentDisplayName)
-	logger.Debugf("[addCallback] received for rulebooks.config.saurient.io name %s displayName %s parent configs.config.saurient.io name %s parentDisplayName %s", obj.Name, obj.DisplayName(), parentHashName, parentDisplayName)
+	logger.Debugf("[addCallback] received for rulebooks.config.saurient.io name %s parent configs.config.saurient.io name %s parentDisplayName %s", obj.Name, parentHashName, parentDisplayName)
 
 	c.client.children.AddChild("configs.config.saurient.io", parentHashName, "rulebooks.config.saurient.io", obj.Name)
 }
 
-func (c *rulebookConfigSaurientV1Chainer) deleteCallback(obj *ConfigRulebook) {
+func (c *rulebookConfigSaurientV1Chainer) deleteCallback(obj *baseconfigsaurientiov1.Rulebook) {
 	parentDisplayName := helper.DefaultKey
 	if value, ok := obj.Labels["configs.config.saurient.io"]; ok {
 		parentDisplayName = value
 	}
 	parentHashName := helper.GetHashedName("configs.config.saurient.io", obj.Labels, parentDisplayName)
-	logger.Debugf("[deleteCallback] received for rulebooks.config.saurient.io name %s displayName %s parent configs.config.saurient.io name %s parentDisplayName %s", obj.Name, obj.DisplayName(), parentHashName, parentDisplayName)
+	logger.Debugf("[deleteCallback] received for rulebooks.config.saurient.io name %s parent configs.config.saurient.io name %s parentDisplayName %s", obj.Name, parentHashName, parentDisplayName)
 
 	c.client.children.RemoveChild("configs.config.saurient.io", parentHashName, "rulebooks.config.saurient.io", obj.Name)
 }
 
-func (c *rulebookConfigSaurientV1Chainer) RegisterEventHandler(addCB func(obj *ConfigRulebook), updateCB func(oldObj, newObj *ConfigRulebook), deleteCB func(obj *ConfigRulebook)) (cache.ResourceEventHandlerRegistration, error) {
-	fmt.Println("RegisterEventHandler for ConfigRulebook")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-	key := "rulebooks.config.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for ConfigRulebook")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for ConfigRulebook, so creating a new one")
-		informer = informerconfigsaurientiov1.NewRulebookInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
+// eventResource unwraps deletion tombstones without copying. Internal hierarchy
+// bookkeeping only reads these objects; application callbacks use eventObject.
+func (c *rulebookConfigSaurientV1Chainer) eventResource(obj interface{}) *baseconfigsaurientiov1.Rulebook {
+	resource, ok := subscriptionObject(obj).(*baseconfigsaurientiov1.Rulebook)
+	if !ok || resource == nil {
+		logger.Errorf("Ignoring invalid rulebooks.config.saurient.io notification: %T", obj)
+		return nil
 	}
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		AddFunc: func(obj interface{}) {
-			nc := &ConfigRulebook{
-				client:   c.client,
-				Rulebook: obj.(*baseconfigsaurientiov1.Rulebook).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler AddFunc] Got Add event for rulebooks.config.saurient.io name %s", nc.Rulebook.Name)
+	return resource
+}
 
-			var parent *ConfigConfig
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("configs.config.saurient.io", nc.Labels, nc.Labels["configs.config.saurient.io"])
-				parent, err = c.client.Config().ForceReadConfigByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-			if !c.client.children.IsChildExists("configs.config.saurient.io", parent.Name, "rulebooks.config.saurient.io", nc.Name) {
-				c.client.children.AddChild("configs.config.saurient.io", parent.Name, "rulebooks.config.saurient.io", nc.Name)
-			}
+// Every application callback receives its own copy of the cached object.
+func (c *rulebookConfigSaurientV1Chainer) eventObject(obj interface{}) *ConfigRulebook {
+	resource := c.eventResource(obj)
+	if resource == nil {
+		return nil
+	}
+	return &ConfigRulebook{
+		client:   c.client,
+		Rulebook: resource.DeepCopy(),
+	}
+}
 
-			addCB(nc)
-		},
+// Only the internal handler maintains hierarchy state, in informer event order.
+// A delayed application callback must never reapply an old hierarchy change.
+func (c *rulebookConfigSaurientV1Chainer) eventHandlers(addCB func(*ConfigRulebook), updateCB func(*ConfigRulebook, *ConfigRulebook), deleteCB func(*ConfigRulebook)) cache.ResourceEventHandlerFuncs {
+	handler := cache.ResourceEventHandlerFuncs{}
+	if addCB != nil {
+		handler.AddFunc = func(obj interface{}) {
+			if node := c.eventObject(obj); node != nil {
+				addCB(node)
+			}
+		}
+	}
+	if updateCB != nil {
+		handler.UpdateFunc = func(oldObj, newObj interface{}) {
+			oldNode, newNode := c.eventObject(oldObj), c.eventObject(newObj)
+			if oldNode != nil && newNode != nil {
+				updateCB(oldNode, newNode)
+			}
+		}
+	}
+	if deleteCB != nil {
+		handler.DeleteFunc = func(obj interface{}) {
+			if node := c.eventObject(obj); node != nil {
+				deleteCB(node)
+			}
+		}
+	}
+	return handler
+}
 
-		UpdateFunc: func(oldObj, newObj interface{}) {
-			oldData := &ConfigRulebook{
-				client:   c.client,
-				Rulebook: oldObj.(*baseconfigsaurientiov1.Rulebook).DeepCopy(),
-			}
-			newData := &ConfigRulebook{
-				client:   c.client,
-				Rulebook: newObj.(*baseconfigsaurientiov1.Rulebook).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler UpdateFunc] Got Update event for rulebooks.config.saurient.io name %s old version %s new version %s", oldData.Rulebook.Name, oldData.ResourceVersion, newData.ResourceVersion)
-			updateCB(oldData, newData)
-		},
-
-		DeleteFunc: func(obj interface{}) {
-			nc := &ConfigRulebook{
-				client:   c.client,
-				Rulebook: obj.(*baseconfigsaurientiov1.Rulebook).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler DeleteFunc] Got Delete event for rulebooks.config.saurient.io name %s", nc.Rulebook.Name)
-
-			var parent *ConfigConfig
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if errors.IsNotFound(err) {
-					break
-				} else if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("configs.config.saurient.io", nc.Labels, nc.Labels["configs.config.saurient.io"])
-				parent, err = c.client.Config().ForceReadConfigByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-
-			if c.client.children.IsChildExists("configs.config.saurient.io", parent.Name, "rulebooks.config.saurient.io", nc.Name) {
-				c.client.children.RemoveChild("configs.config.saurient.io", parent.Name, "rulebooks.config.saurient.io", nc.Name)
-			}
-
-			deleteCB(nc)
-		},
-	})
-	return registrationId, err
+func (c *rulebookConfigSaurientV1Chainer) RegisterEventHandler(addCB func(obj *ConfigRulebook), updateCB func(oldObj, newObj *ConfigRulebook), deleteCB func(obj *ConfigRulebook)) (cache.ResourceEventHandlerRegistration, error) {
+	informer, err := c.informer()
+	if err != nil {
+		return nil, err
+	}
+	return informer.AddEventHandler(c.eventHandlers(addCB, updateCB, deleteCB))
 }
 
 func (c *rulebookConfigSaurientV1Chainer) RegisterAddCallback(cbfn func(obj *ConfigRulebook)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterAddCallback] Received for ConfigRulebook")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "rulebooks.config.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for ConfigRulebook")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for ConfigRulebook, so creating a new one")
-		informer = informerconfigsaurientiov1.NewRulebookInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		AddFunc: func(obj interface{}) {
-			nc := &ConfigRulebook{
-				client:   c.client,
-				Rulebook: obj.(*baseconfigsaurientiov1.Rulebook).DeepCopy(),
-			}
-			logger.Debugf("[RegisterAddCallback] Got Add event for rulebooks.config.saurient.io name %s", nc.Rulebook.Name)
-
-			var parent *ConfigConfig
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("configs.config.saurient.io", nc.Labels, nc.Labels["configs.config.saurient.io"])
-				parent, err = c.client.Config().ForceReadConfigByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-
-			if !c.client.children.IsChildExists("configs.config.saurient.io", parent.Name, "rulebooks.config.saurient.io", nc.Name) {
-				c.client.children.AddChild("configs.config.saurient.io", parent.Name, "rulebooks.config.saurient.io", nc.Name)
-			}
-
-			cbfn(nc)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(cbfn, nil, nil)
 }
 
 func (c *rulebookConfigSaurientV1Chainer) RegisterUpdateCallback(cbfn func(oldObj, newObj *ConfigRulebook)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterUpdateCallback] Received for ConfigRulebook")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "rulebooks.config.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for ConfigRulebook")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for ConfigRulebook, so creating a new one")
-		informer = informerconfigsaurientiov1.NewRulebookInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		UpdateFunc: func(oldObj, newObj interface{}) {
-			oldData := &ConfigRulebook{
-				client:   c.client,
-				Rulebook: oldObj.(*baseconfigsaurientiov1.Rulebook).DeepCopy(),
-			}
-			newData := &ConfigRulebook{
-				client:   c.client,
-				Rulebook: newObj.(*baseconfigsaurientiov1.Rulebook).DeepCopy(),
-			}
-			logger.Debugf("[RegisterUpdateCallback] Got Update event for rulebooks.config.saurient.io name %s old version %s new version %s", oldData.Rulebook.Name, oldData.ResourceVersion, newData.ResourceVersion)
-			cbfn(oldData, newData)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(nil, cbfn, nil)
 }
 
 func (c *rulebookConfigSaurientV1Chainer) RegisterDeleteCallback(cbfn func(obj *ConfigRulebook)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterDeleteCallback] Received for ConfigRulebook")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "rulebooks.config.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for ConfigRulebook")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for ConfigRulebook, so creating a new one")
-		informer = informerconfigsaurientiov1.NewRulebookInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		DeleteFunc: func(obj interface{}) {
-			nc := &ConfigRulebook{
-				client:   c.client,
-				Rulebook: obj.(*baseconfigsaurientiov1.Rulebook).DeepCopy(),
-			}
-			logger.Debugf("[RegisterDeleteCallback] Got Delete event for rulebooks.config.saurient.io name %s", nc.Rulebook.Name)
-
-			var parent *ConfigConfig
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if errors.IsNotFound(err) {
-					break
-				} else if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-
-			if parent == nil {
-				hashedName := helper.GetHashedName("configs.config.saurient.io", nc.Labels, nc.Labels["configs.config.saurient.io"])
-				parent, err = c.client.Config().ForceReadConfigByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-			if c.client.children.IsChildExists("configs.config.saurient.io", parent.Name, "rulebooks.config.saurient.io", nc.Name) {
-				c.client.children.RemoveChild("configs.config.saurient.io", parent.Name, "rulebooks.config.saurient.io", nc.Name)
-			}
-
-			cbfn(nc)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(nil, nil, cbfn)
 }
 
 func (group *ConfigSaurientV1) GetCbamBenchmarkChildrenMap() map[string]baseconfigsaurientiov1.Child {
@@ -4695,7 +3934,7 @@ func (group *ConfigSaurientV1) UpdateCbamBenchmarkByName(ctx context.Context,
 func (group *ConfigSaurientV1) ListCbamBenchmarks(ctx context.Context,
 	opts metav1.ListOptions) (result []*ConfigCbamBenchmark, err error) {
 	key := "cbambenchmarks.config.saurient.io"
-	if s, ok := group.client.subscriptions.Load(key); ok {
+	if s, ok := group.client.subscriptions.Load(key); ok && s.(*subscription).informer.HasSynced() {
 		items := s.(*subscription).informer.GetStore().List()
 		result = make([]*ConfigCbamBenchmark, len(items))
 		for k, v := range items {
@@ -4760,15 +3999,31 @@ type cbambenchmarkConfigSaurientV1Chainer struct {
 	parentLabels map[string]string
 }
 
+// informer shares one watch and one set of hierarchy handlers per client/resource.
+func (c *cbambenchmarkConfigSaurientV1Chainer) informer() (cache.SharedIndexInformer, error) {
+	var internal cache.ResourceEventHandler
+
+	internal = cache.ResourceEventHandlerFuncs{
+		AddFunc: func(obj interface{}) {
+			if resource := c.eventResource(obj); resource != nil {
+				c.addCallback(resource)
+			}
+		},
+		DeleteFunc: func(obj interface{}) {
+			if resource := c.eventResource(obj); resource != nil {
+				c.deleteCallback(resource)
+			}
+		},
+	}
+
+	return c.client.subscribe("cbambenchmarks.config.saurient.io", func() cache.SharedIndexInformer {
+		return informerconfigsaurientiov1.NewCbamBenchmarkInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
+	}, internal)
+}
+
 func (c *cbambenchmarkConfigSaurientV1Chainer) Subscribe() {
-	key := "cbambenchmarks.config.saurient.io"
-	if _, ok := c.client.subscriptions.Load(key); !ok {
-		informer := informerconfigsaurientiov1.NewCbamBenchmarkInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
+	if _, err := c.informer(); err != nil {
+		logger.Errorf("Subscribe cbambenchmarks.config.saurient.io: %v", err)
 	}
 }
 
@@ -4777,319 +4032,102 @@ func (c *cbambenchmarkConfigSaurientV1Chainer) Unsubscribe() {
 }
 
 func (c *cbambenchmarkConfigSaurientV1Chainer) IsSubscribed() bool {
-	key := "cbambenchmarks.config.saurient.io"
-	_, ok := c.client.subscriptions.Load(key)
+	_, ok := c.client.subscriptions.Load("cbambenchmarks.config.saurient.io")
 	return ok
 }
 
-func (c *cbambenchmarkConfigSaurientV1Chainer) addCallback(obj *ConfigCbamBenchmark) {
+func (c *cbambenchmarkConfigSaurientV1Chainer) addCallback(obj *baseconfigsaurientiov1.CbamBenchmark) {
 	parentDisplayName := helper.DefaultKey
 	if value, ok := obj.Labels["configs.config.saurient.io"]; ok {
 		parentDisplayName = value
 	}
 	parentHashName := helper.GetHashedName("configs.config.saurient.io", obj.Labels, parentDisplayName)
-	logger.Debugf("[addCallback] received for cbambenchmarks.config.saurient.io name %s displayName %s parent configs.config.saurient.io name %s parentDisplayName %s", obj.Name, obj.DisplayName(), parentHashName, parentDisplayName)
+	logger.Debugf("[addCallback] received for cbambenchmarks.config.saurient.io name %s parent configs.config.saurient.io name %s parentDisplayName %s", obj.Name, parentHashName, parentDisplayName)
 
 	c.client.children.AddChild("configs.config.saurient.io", parentHashName, "cbambenchmarks.config.saurient.io", obj.Name)
 }
 
-func (c *cbambenchmarkConfigSaurientV1Chainer) deleteCallback(obj *ConfigCbamBenchmark) {
+func (c *cbambenchmarkConfigSaurientV1Chainer) deleteCallback(obj *baseconfigsaurientiov1.CbamBenchmark) {
 	parentDisplayName := helper.DefaultKey
 	if value, ok := obj.Labels["configs.config.saurient.io"]; ok {
 		parentDisplayName = value
 	}
 	parentHashName := helper.GetHashedName("configs.config.saurient.io", obj.Labels, parentDisplayName)
-	logger.Debugf("[deleteCallback] received for cbambenchmarks.config.saurient.io name %s displayName %s parent configs.config.saurient.io name %s parentDisplayName %s", obj.Name, obj.DisplayName(), parentHashName, parentDisplayName)
+	logger.Debugf("[deleteCallback] received for cbambenchmarks.config.saurient.io name %s parent configs.config.saurient.io name %s parentDisplayName %s", obj.Name, parentHashName, parentDisplayName)
 
 	c.client.children.RemoveChild("configs.config.saurient.io", parentHashName, "cbambenchmarks.config.saurient.io", obj.Name)
 }
 
-func (c *cbambenchmarkConfigSaurientV1Chainer) RegisterEventHandler(addCB func(obj *ConfigCbamBenchmark), updateCB func(oldObj, newObj *ConfigCbamBenchmark), deleteCB func(obj *ConfigCbamBenchmark)) (cache.ResourceEventHandlerRegistration, error) {
-	fmt.Println("RegisterEventHandler for ConfigCbamBenchmark")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-	key := "cbambenchmarks.config.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for ConfigCbamBenchmark")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for ConfigCbamBenchmark, so creating a new one")
-		informer = informerconfigsaurientiov1.NewCbamBenchmarkInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
+// eventResource unwraps deletion tombstones without copying. Internal hierarchy
+// bookkeeping only reads these objects; application callbacks use eventObject.
+func (c *cbambenchmarkConfigSaurientV1Chainer) eventResource(obj interface{}) *baseconfigsaurientiov1.CbamBenchmark {
+	resource, ok := subscriptionObject(obj).(*baseconfigsaurientiov1.CbamBenchmark)
+	if !ok || resource == nil {
+		logger.Errorf("Ignoring invalid cbambenchmarks.config.saurient.io notification: %T", obj)
+		return nil
 	}
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		AddFunc: func(obj interface{}) {
-			nc := &ConfigCbamBenchmark{
-				client:        c.client,
-				CbamBenchmark: obj.(*baseconfigsaurientiov1.CbamBenchmark).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler AddFunc] Got Add event for cbambenchmarks.config.saurient.io name %s", nc.CbamBenchmark.Name)
+	return resource
+}
 
-			var parent *ConfigConfig
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("configs.config.saurient.io", nc.Labels, nc.Labels["configs.config.saurient.io"])
-				parent, err = c.client.Config().ForceReadConfigByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-			if !c.client.children.IsChildExists("configs.config.saurient.io", parent.Name, "cbambenchmarks.config.saurient.io", nc.Name) {
-				c.client.children.AddChild("configs.config.saurient.io", parent.Name, "cbambenchmarks.config.saurient.io", nc.Name)
-			}
+// Every application callback receives its own copy of the cached object.
+func (c *cbambenchmarkConfigSaurientV1Chainer) eventObject(obj interface{}) *ConfigCbamBenchmark {
+	resource := c.eventResource(obj)
+	if resource == nil {
+		return nil
+	}
+	return &ConfigCbamBenchmark{
+		client:        c.client,
+		CbamBenchmark: resource.DeepCopy(),
+	}
+}
 
-			addCB(nc)
-		},
+// Only the internal handler maintains hierarchy state, in informer event order.
+// A delayed application callback must never reapply an old hierarchy change.
+func (c *cbambenchmarkConfigSaurientV1Chainer) eventHandlers(addCB func(*ConfigCbamBenchmark), updateCB func(*ConfigCbamBenchmark, *ConfigCbamBenchmark), deleteCB func(*ConfigCbamBenchmark)) cache.ResourceEventHandlerFuncs {
+	handler := cache.ResourceEventHandlerFuncs{}
+	if addCB != nil {
+		handler.AddFunc = func(obj interface{}) {
+			if node := c.eventObject(obj); node != nil {
+				addCB(node)
+			}
+		}
+	}
+	if updateCB != nil {
+		handler.UpdateFunc = func(oldObj, newObj interface{}) {
+			oldNode, newNode := c.eventObject(oldObj), c.eventObject(newObj)
+			if oldNode != nil && newNode != nil {
+				updateCB(oldNode, newNode)
+			}
+		}
+	}
+	if deleteCB != nil {
+		handler.DeleteFunc = func(obj interface{}) {
+			if node := c.eventObject(obj); node != nil {
+				deleteCB(node)
+			}
+		}
+	}
+	return handler
+}
 
-		UpdateFunc: func(oldObj, newObj interface{}) {
-			oldData := &ConfigCbamBenchmark{
-				client:        c.client,
-				CbamBenchmark: oldObj.(*baseconfigsaurientiov1.CbamBenchmark).DeepCopy(),
-			}
-			newData := &ConfigCbamBenchmark{
-				client:        c.client,
-				CbamBenchmark: newObj.(*baseconfigsaurientiov1.CbamBenchmark).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler UpdateFunc] Got Update event for cbambenchmarks.config.saurient.io name %s old version %s new version %s", oldData.CbamBenchmark.Name, oldData.ResourceVersion, newData.ResourceVersion)
-			updateCB(oldData, newData)
-		},
-
-		DeleteFunc: func(obj interface{}) {
-			nc := &ConfigCbamBenchmark{
-				client:        c.client,
-				CbamBenchmark: obj.(*baseconfigsaurientiov1.CbamBenchmark).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler DeleteFunc] Got Delete event for cbambenchmarks.config.saurient.io name %s", nc.CbamBenchmark.Name)
-
-			var parent *ConfigConfig
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if errors.IsNotFound(err) {
-					break
-				} else if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("configs.config.saurient.io", nc.Labels, nc.Labels["configs.config.saurient.io"])
-				parent, err = c.client.Config().ForceReadConfigByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-
-			if c.client.children.IsChildExists("configs.config.saurient.io", parent.Name, "cbambenchmarks.config.saurient.io", nc.Name) {
-				c.client.children.RemoveChild("configs.config.saurient.io", parent.Name, "cbambenchmarks.config.saurient.io", nc.Name)
-			}
-
-			deleteCB(nc)
-		},
-	})
-	return registrationId, err
+func (c *cbambenchmarkConfigSaurientV1Chainer) RegisterEventHandler(addCB func(obj *ConfigCbamBenchmark), updateCB func(oldObj, newObj *ConfigCbamBenchmark), deleteCB func(obj *ConfigCbamBenchmark)) (cache.ResourceEventHandlerRegistration, error) {
+	informer, err := c.informer()
+	if err != nil {
+		return nil, err
+	}
+	return informer.AddEventHandler(c.eventHandlers(addCB, updateCB, deleteCB))
 }
 
 func (c *cbambenchmarkConfigSaurientV1Chainer) RegisterAddCallback(cbfn func(obj *ConfigCbamBenchmark)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterAddCallback] Received for ConfigCbamBenchmark")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "cbambenchmarks.config.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for ConfigCbamBenchmark")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for ConfigCbamBenchmark, so creating a new one")
-		informer = informerconfigsaurientiov1.NewCbamBenchmarkInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		AddFunc: func(obj interface{}) {
-			nc := &ConfigCbamBenchmark{
-				client:        c.client,
-				CbamBenchmark: obj.(*baseconfigsaurientiov1.CbamBenchmark).DeepCopy(),
-			}
-			logger.Debugf("[RegisterAddCallback] Got Add event for cbambenchmarks.config.saurient.io name %s", nc.CbamBenchmark.Name)
-
-			var parent *ConfigConfig
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("configs.config.saurient.io", nc.Labels, nc.Labels["configs.config.saurient.io"])
-				parent, err = c.client.Config().ForceReadConfigByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-
-			if !c.client.children.IsChildExists("configs.config.saurient.io", parent.Name, "cbambenchmarks.config.saurient.io", nc.Name) {
-				c.client.children.AddChild("configs.config.saurient.io", parent.Name, "cbambenchmarks.config.saurient.io", nc.Name)
-			}
-
-			cbfn(nc)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(cbfn, nil, nil)
 }
 
 func (c *cbambenchmarkConfigSaurientV1Chainer) RegisterUpdateCallback(cbfn func(oldObj, newObj *ConfigCbamBenchmark)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterUpdateCallback] Received for ConfigCbamBenchmark")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "cbambenchmarks.config.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for ConfigCbamBenchmark")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for ConfigCbamBenchmark, so creating a new one")
-		informer = informerconfigsaurientiov1.NewCbamBenchmarkInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		UpdateFunc: func(oldObj, newObj interface{}) {
-			oldData := &ConfigCbamBenchmark{
-				client:        c.client,
-				CbamBenchmark: oldObj.(*baseconfigsaurientiov1.CbamBenchmark).DeepCopy(),
-			}
-			newData := &ConfigCbamBenchmark{
-				client:        c.client,
-				CbamBenchmark: newObj.(*baseconfigsaurientiov1.CbamBenchmark).DeepCopy(),
-			}
-			logger.Debugf("[RegisterUpdateCallback] Got Update event for cbambenchmarks.config.saurient.io name %s old version %s new version %s", oldData.CbamBenchmark.Name, oldData.ResourceVersion, newData.ResourceVersion)
-			cbfn(oldData, newData)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(nil, cbfn, nil)
 }
 
 func (c *cbambenchmarkConfigSaurientV1Chainer) RegisterDeleteCallback(cbfn func(obj *ConfigCbamBenchmark)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterDeleteCallback] Received for ConfigCbamBenchmark")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "cbambenchmarks.config.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for ConfigCbamBenchmark")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for ConfigCbamBenchmark, so creating a new one")
-		informer = informerconfigsaurientiov1.NewCbamBenchmarkInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		DeleteFunc: func(obj interface{}) {
-			nc := &ConfigCbamBenchmark{
-				client:        c.client,
-				CbamBenchmark: obj.(*baseconfigsaurientiov1.CbamBenchmark).DeepCopy(),
-			}
-			logger.Debugf("[RegisterDeleteCallback] Got Delete event for cbambenchmarks.config.saurient.io name %s", nc.CbamBenchmark.Name)
-
-			var parent *ConfigConfig
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if errors.IsNotFound(err) {
-					break
-				} else if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-
-			if parent == nil {
-				hashedName := helper.GetHashedName("configs.config.saurient.io", nc.Labels, nc.Labels["configs.config.saurient.io"])
-				parent, err = c.client.Config().ForceReadConfigByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-			if c.client.children.IsChildExists("configs.config.saurient.io", parent.Name, "cbambenchmarks.config.saurient.io", nc.Name) {
-				c.client.children.RemoveChild("configs.config.saurient.io", parent.Name, "cbambenchmarks.config.saurient.io", nc.Name)
-			}
-
-			cbfn(nc)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(nil, nil, cbfn)
 }
 
 func (group *ConfigSaurientV1) GetStoryboardSceneChildrenMap() map[string]baseconfigsaurientiov1.Child {
@@ -5624,7 +4662,7 @@ func (group *ConfigSaurientV1) UpdateStoryboardSceneByName(ctx context.Context,
 func (group *ConfigSaurientV1) ListStoryboardScenes(ctx context.Context,
 	opts metav1.ListOptions) (result []*ConfigStoryboardScene, err error) {
 	key := "storyboardscenes.config.saurient.io"
-	if s, ok := group.client.subscriptions.Load(key); ok {
+	if s, ok := group.client.subscriptions.Load(key); ok && s.(*subscription).informer.HasSynced() {
 		items := s.(*subscription).informer.GetStore().List()
 		result = make([]*ConfigStoryboardScene, len(items))
 		for k, v := range items {
@@ -5689,15 +4727,31 @@ type storyboardsceneConfigSaurientV1Chainer struct {
 	parentLabels map[string]string
 }
 
+// informer shares one watch and one set of hierarchy handlers per client/resource.
+func (c *storyboardsceneConfigSaurientV1Chainer) informer() (cache.SharedIndexInformer, error) {
+	var internal cache.ResourceEventHandler
+
+	internal = cache.ResourceEventHandlerFuncs{
+		AddFunc: func(obj interface{}) {
+			if resource := c.eventResource(obj); resource != nil {
+				c.addCallback(resource)
+			}
+		},
+		DeleteFunc: func(obj interface{}) {
+			if resource := c.eventResource(obj); resource != nil {
+				c.deleteCallback(resource)
+			}
+		},
+	}
+
+	return c.client.subscribe("storyboardscenes.config.saurient.io", func() cache.SharedIndexInformer {
+		return informerconfigsaurientiov1.NewStoryboardSceneInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
+	}, internal)
+}
+
 func (c *storyboardsceneConfigSaurientV1Chainer) Subscribe() {
-	key := "storyboardscenes.config.saurient.io"
-	if _, ok := c.client.subscriptions.Load(key); !ok {
-		informer := informerconfigsaurientiov1.NewStoryboardSceneInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
+	if _, err := c.informer(); err != nil {
+		logger.Errorf("Subscribe storyboardscenes.config.saurient.io: %v", err)
 	}
 }
 
@@ -5706,319 +4760,102 @@ func (c *storyboardsceneConfigSaurientV1Chainer) Unsubscribe() {
 }
 
 func (c *storyboardsceneConfigSaurientV1Chainer) IsSubscribed() bool {
-	key := "storyboardscenes.config.saurient.io"
-	_, ok := c.client.subscriptions.Load(key)
+	_, ok := c.client.subscriptions.Load("storyboardscenes.config.saurient.io")
 	return ok
 }
 
-func (c *storyboardsceneConfigSaurientV1Chainer) addCallback(obj *ConfigStoryboardScene) {
+func (c *storyboardsceneConfigSaurientV1Chainer) addCallback(obj *baseconfigsaurientiov1.StoryboardScene) {
 	parentDisplayName := helper.DefaultKey
 	if value, ok := obj.Labels["configs.config.saurient.io"]; ok {
 		parentDisplayName = value
 	}
 	parentHashName := helper.GetHashedName("configs.config.saurient.io", obj.Labels, parentDisplayName)
-	logger.Debugf("[addCallback] received for storyboardscenes.config.saurient.io name %s displayName %s parent configs.config.saurient.io name %s parentDisplayName %s", obj.Name, obj.DisplayName(), parentHashName, parentDisplayName)
+	logger.Debugf("[addCallback] received for storyboardscenes.config.saurient.io name %s parent configs.config.saurient.io name %s parentDisplayName %s", obj.Name, parentHashName, parentDisplayName)
 
 	c.client.children.AddChild("configs.config.saurient.io", parentHashName, "storyboardscenes.config.saurient.io", obj.Name)
 }
 
-func (c *storyboardsceneConfigSaurientV1Chainer) deleteCallback(obj *ConfigStoryboardScene) {
+func (c *storyboardsceneConfigSaurientV1Chainer) deleteCallback(obj *baseconfigsaurientiov1.StoryboardScene) {
 	parentDisplayName := helper.DefaultKey
 	if value, ok := obj.Labels["configs.config.saurient.io"]; ok {
 		parentDisplayName = value
 	}
 	parentHashName := helper.GetHashedName("configs.config.saurient.io", obj.Labels, parentDisplayName)
-	logger.Debugf("[deleteCallback] received for storyboardscenes.config.saurient.io name %s displayName %s parent configs.config.saurient.io name %s parentDisplayName %s", obj.Name, obj.DisplayName(), parentHashName, parentDisplayName)
+	logger.Debugf("[deleteCallback] received for storyboardscenes.config.saurient.io name %s parent configs.config.saurient.io name %s parentDisplayName %s", obj.Name, parentHashName, parentDisplayName)
 
 	c.client.children.RemoveChild("configs.config.saurient.io", parentHashName, "storyboardscenes.config.saurient.io", obj.Name)
 }
 
-func (c *storyboardsceneConfigSaurientV1Chainer) RegisterEventHandler(addCB func(obj *ConfigStoryboardScene), updateCB func(oldObj, newObj *ConfigStoryboardScene), deleteCB func(obj *ConfigStoryboardScene)) (cache.ResourceEventHandlerRegistration, error) {
-	fmt.Println("RegisterEventHandler for ConfigStoryboardScene")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-	key := "storyboardscenes.config.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for ConfigStoryboardScene")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for ConfigStoryboardScene, so creating a new one")
-		informer = informerconfigsaurientiov1.NewStoryboardSceneInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
+// eventResource unwraps deletion tombstones without copying. Internal hierarchy
+// bookkeeping only reads these objects; application callbacks use eventObject.
+func (c *storyboardsceneConfigSaurientV1Chainer) eventResource(obj interface{}) *baseconfigsaurientiov1.StoryboardScene {
+	resource, ok := subscriptionObject(obj).(*baseconfigsaurientiov1.StoryboardScene)
+	if !ok || resource == nil {
+		logger.Errorf("Ignoring invalid storyboardscenes.config.saurient.io notification: %T", obj)
+		return nil
 	}
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		AddFunc: func(obj interface{}) {
-			nc := &ConfigStoryboardScene{
-				client:          c.client,
-				StoryboardScene: obj.(*baseconfigsaurientiov1.StoryboardScene).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler AddFunc] Got Add event for storyboardscenes.config.saurient.io name %s", nc.StoryboardScene.Name)
+	return resource
+}
 
-			var parent *ConfigConfig
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("configs.config.saurient.io", nc.Labels, nc.Labels["configs.config.saurient.io"])
-				parent, err = c.client.Config().ForceReadConfigByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-			if !c.client.children.IsChildExists("configs.config.saurient.io", parent.Name, "storyboardscenes.config.saurient.io", nc.Name) {
-				c.client.children.AddChild("configs.config.saurient.io", parent.Name, "storyboardscenes.config.saurient.io", nc.Name)
-			}
+// Every application callback receives its own copy of the cached object.
+func (c *storyboardsceneConfigSaurientV1Chainer) eventObject(obj interface{}) *ConfigStoryboardScene {
+	resource := c.eventResource(obj)
+	if resource == nil {
+		return nil
+	}
+	return &ConfigStoryboardScene{
+		client:          c.client,
+		StoryboardScene: resource.DeepCopy(),
+	}
+}
 
-			addCB(nc)
-		},
+// Only the internal handler maintains hierarchy state, in informer event order.
+// A delayed application callback must never reapply an old hierarchy change.
+func (c *storyboardsceneConfigSaurientV1Chainer) eventHandlers(addCB func(*ConfigStoryboardScene), updateCB func(*ConfigStoryboardScene, *ConfigStoryboardScene), deleteCB func(*ConfigStoryboardScene)) cache.ResourceEventHandlerFuncs {
+	handler := cache.ResourceEventHandlerFuncs{}
+	if addCB != nil {
+		handler.AddFunc = func(obj interface{}) {
+			if node := c.eventObject(obj); node != nil {
+				addCB(node)
+			}
+		}
+	}
+	if updateCB != nil {
+		handler.UpdateFunc = func(oldObj, newObj interface{}) {
+			oldNode, newNode := c.eventObject(oldObj), c.eventObject(newObj)
+			if oldNode != nil && newNode != nil {
+				updateCB(oldNode, newNode)
+			}
+		}
+	}
+	if deleteCB != nil {
+		handler.DeleteFunc = func(obj interface{}) {
+			if node := c.eventObject(obj); node != nil {
+				deleteCB(node)
+			}
+		}
+	}
+	return handler
+}
 
-		UpdateFunc: func(oldObj, newObj interface{}) {
-			oldData := &ConfigStoryboardScene{
-				client:          c.client,
-				StoryboardScene: oldObj.(*baseconfigsaurientiov1.StoryboardScene).DeepCopy(),
-			}
-			newData := &ConfigStoryboardScene{
-				client:          c.client,
-				StoryboardScene: newObj.(*baseconfigsaurientiov1.StoryboardScene).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler UpdateFunc] Got Update event for storyboardscenes.config.saurient.io name %s old version %s new version %s", oldData.StoryboardScene.Name, oldData.ResourceVersion, newData.ResourceVersion)
-			updateCB(oldData, newData)
-		},
-
-		DeleteFunc: func(obj interface{}) {
-			nc := &ConfigStoryboardScene{
-				client:          c.client,
-				StoryboardScene: obj.(*baseconfigsaurientiov1.StoryboardScene).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler DeleteFunc] Got Delete event for storyboardscenes.config.saurient.io name %s", nc.StoryboardScene.Name)
-
-			var parent *ConfigConfig
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if errors.IsNotFound(err) {
-					break
-				} else if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("configs.config.saurient.io", nc.Labels, nc.Labels["configs.config.saurient.io"])
-				parent, err = c.client.Config().ForceReadConfigByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-
-			if c.client.children.IsChildExists("configs.config.saurient.io", parent.Name, "storyboardscenes.config.saurient.io", nc.Name) {
-				c.client.children.RemoveChild("configs.config.saurient.io", parent.Name, "storyboardscenes.config.saurient.io", nc.Name)
-			}
-
-			deleteCB(nc)
-		},
-	})
-	return registrationId, err
+func (c *storyboardsceneConfigSaurientV1Chainer) RegisterEventHandler(addCB func(obj *ConfigStoryboardScene), updateCB func(oldObj, newObj *ConfigStoryboardScene), deleteCB func(obj *ConfigStoryboardScene)) (cache.ResourceEventHandlerRegistration, error) {
+	informer, err := c.informer()
+	if err != nil {
+		return nil, err
+	}
+	return informer.AddEventHandler(c.eventHandlers(addCB, updateCB, deleteCB))
 }
 
 func (c *storyboardsceneConfigSaurientV1Chainer) RegisterAddCallback(cbfn func(obj *ConfigStoryboardScene)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterAddCallback] Received for ConfigStoryboardScene")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "storyboardscenes.config.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for ConfigStoryboardScene")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for ConfigStoryboardScene, so creating a new one")
-		informer = informerconfigsaurientiov1.NewStoryboardSceneInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		AddFunc: func(obj interface{}) {
-			nc := &ConfigStoryboardScene{
-				client:          c.client,
-				StoryboardScene: obj.(*baseconfigsaurientiov1.StoryboardScene).DeepCopy(),
-			}
-			logger.Debugf("[RegisterAddCallback] Got Add event for storyboardscenes.config.saurient.io name %s", nc.StoryboardScene.Name)
-
-			var parent *ConfigConfig
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("configs.config.saurient.io", nc.Labels, nc.Labels["configs.config.saurient.io"])
-				parent, err = c.client.Config().ForceReadConfigByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-
-			if !c.client.children.IsChildExists("configs.config.saurient.io", parent.Name, "storyboardscenes.config.saurient.io", nc.Name) {
-				c.client.children.AddChild("configs.config.saurient.io", parent.Name, "storyboardscenes.config.saurient.io", nc.Name)
-			}
-
-			cbfn(nc)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(cbfn, nil, nil)
 }
 
 func (c *storyboardsceneConfigSaurientV1Chainer) RegisterUpdateCallback(cbfn func(oldObj, newObj *ConfigStoryboardScene)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterUpdateCallback] Received for ConfigStoryboardScene")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "storyboardscenes.config.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for ConfigStoryboardScene")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for ConfigStoryboardScene, so creating a new one")
-		informer = informerconfigsaurientiov1.NewStoryboardSceneInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		UpdateFunc: func(oldObj, newObj interface{}) {
-			oldData := &ConfigStoryboardScene{
-				client:          c.client,
-				StoryboardScene: oldObj.(*baseconfigsaurientiov1.StoryboardScene).DeepCopy(),
-			}
-			newData := &ConfigStoryboardScene{
-				client:          c.client,
-				StoryboardScene: newObj.(*baseconfigsaurientiov1.StoryboardScene).DeepCopy(),
-			}
-			logger.Debugf("[RegisterUpdateCallback] Got Update event for storyboardscenes.config.saurient.io name %s old version %s new version %s", oldData.StoryboardScene.Name, oldData.ResourceVersion, newData.ResourceVersion)
-			cbfn(oldData, newData)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(nil, cbfn, nil)
 }
 
 func (c *storyboardsceneConfigSaurientV1Chainer) RegisterDeleteCallback(cbfn func(obj *ConfigStoryboardScene)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterDeleteCallback] Received for ConfigStoryboardScene")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "storyboardscenes.config.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for ConfigStoryboardScene")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for ConfigStoryboardScene, so creating a new one")
-		informer = informerconfigsaurientiov1.NewStoryboardSceneInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		DeleteFunc: func(obj interface{}) {
-			nc := &ConfigStoryboardScene{
-				client:          c.client,
-				StoryboardScene: obj.(*baseconfigsaurientiov1.StoryboardScene).DeepCopy(),
-			}
-			logger.Debugf("[RegisterDeleteCallback] Got Delete event for storyboardscenes.config.saurient.io name %s", nc.StoryboardScene.Name)
-
-			var parent *ConfigConfig
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if errors.IsNotFound(err) {
-					break
-				} else if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-
-			if parent == nil {
-				hashedName := helper.GetHashedName("configs.config.saurient.io", nc.Labels, nc.Labels["configs.config.saurient.io"])
-				parent, err = c.client.Config().ForceReadConfigByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-			if c.client.children.IsChildExists("configs.config.saurient.io", parent.Name, "storyboardscenes.config.saurient.io", nc.Name) {
-				c.client.children.RemoveChild("configs.config.saurient.io", parent.Name, "storyboardscenes.config.saurient.io", nc.Name)
-			}
-
-			cbfn(nc)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(nil, nil, cbfn)
 }
 
 func (group *InventorySaurientV1) GetInventoryChildrenMap() map[string]baseinventorysaurientiov1.Child {
@@ -6462,7 +5299,7 @@ func (group *InventorySaurientV1) UpdateInventoryByName(ctx context.Context,
 func (group *InventorySaurientV1) ListInventories(ctx context.Context,
 	opts metav1.ListOptions) (result []*InventoryInventory, err error) {
 	key := "inventories.inventory.saurient.io"
-	if s, ok := group.client.subscriptions.Load(key); ok {
+	if s, ok := group.client.subscriptions.Load(key); ok && s.(*subscription).informer.HasSynced() {
 		items := s.(*subscription).informer.GetStore().List()
 		result = make([]*InventoryInventory, len(items))
 		for k, v := range items {
@@ -6920,15 +5757,31 @@ type inventoryInventorySaurientV1Chainer struct {
 	parentLabels map[string]string
 }
 
+// informer shares one watch and one set of hierarchy handlers per client/resource.
+func (c *inventoryInventorySaurientV1Chainer) informer() (cache.SharedIndexInformer, error) {
+	var internal cache.ResourceEventHandler
+
+	internal = cache.ResourceEventHandlerFuncs{
+		AddFunc: func(obj interface{}) {
+			if resource := c.eventResource(obj); resource != nil {
+				c.addCallback(resource)
+			}
+		},
+		DeleteFunc: func(obj interface{}) {
+			if resource := c.eventResource(obj); resource != nil {
+				c.deleteCallback(resource)
+			}
+		},
+	}
+
+	return c.client.subscribe("inventories.inventory.saurient.io", func() cache.SharedIndexInformer {
+		return informerinventorysaurientiov1.NewInventoryInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
+	}, internal)
+}
+
 func (c *inventoryInventorySaurientV1Chainer) Subscribe() {
-	key := "inventories.inventory.saurient.io"
-	if _, ok := c.client.subscriptions.Load(key); !ok {
-		informer := informerinventorysaurientiov1.NewInventoryInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
+	if _, err := c.informer(); err != nil {
+		logger.Errorf("Subscribe inventories.inventory.saurient.io: %v", err)
 	}
 }
 
@@ -6937,319 +5790,102 @@ func (c *inventoryInventorySaurientV1Chainer) Unsubscribe() {
 }
 
 func (c *inventoryInventorySaurientV1Chainer) IsSubscribed() bool {
-	key := "inventories.inventory.saurient.io"
-	_, ok := c.client.subscriptions.Load(key)
+	_, ok := c.client.subscriptions.Load("inventories.inventory.saurient.io")
 	return ok
 }
 
-func (c *inventoryInventorySaurientV1Chainer) addCallback(obj *InventoryInventory) {
+func (c *inventoryInventorySaurientV1Chainer) addCallback(obj *baseinventorysaurientiov1.Inventory) {
 	parentDisplayName := helper.DefaultKey
 	if value, ok := obj.Labels["roots.root.saurient.io"]; ok {
 		parentDisplayName = value
 	}
 	parentHashName := helper.GetHashedName("roots.root.saurient.io", obj.Labels, parentDisplayName)
-	logger.Debugf("[addCallback] received for inventories.inventory.saurient.io name %s displayName %s parent roots.root.saurient.io name %s parentDisplayName %s", obj.Name, obj.DisplayName(), parentHashName, parentDisplayName)
+	logger.Debugf("[addCallback] received for inventories.inventory.saurient.io name %s parent roots.root.saurient.io name %s parentDisplayName %s", obj.Name, parentHashName, parentDisplayName)
 
 	c.client.children.AddChild("roots.root.saurient.io", parentHashName, "inventories.inventory.saurient.io", obj.Name)
 }
 
-func (c *inventoryInventorySaurientV1Chainer) deleteCallback(obj *InventoryInventory) {
+func (c *inventoryInventorySaurientV1Chainer) deleteCallback(obj *baseinventorysaurientiov1.Inventory) {
 	parentDisplayName := helper.DefaultKey
 	if value, ok := obj.Labels["roots.root.saurient.io"]; ok {
 		parentDisplayName = value
 	}
 	parentHashName := helper.GetHashedName("roots.root.saurient.io", obj.Labels, parentDisplayName)
-	logger.Debugf("[deleteCallback] received for inventories.inventory.saurient.io name %s displayName %s parent roots.root.saurient.io name %s parentDisplayName %s", obj.Name, obj.DisplayName(), parentHashName, parentDisplayName)
+	logger.Debugf("[deleteCallback] received for inventories.inventory.saurient.io name %s parent roots.root.saurient.io name %s parentDisplayName %s", obj.Name, parentHashName, parentDisplayName)
 
 	c.client.children.RemoveChild("roots.root.saurient.io", parentHashName, "inventories.inventory.saurient.io", obj.Name)
 }
 
-func (c *inventoryInventorySaurientV1Chainer) RegisterEventHandler(addCB func(obj *InventoryInventory), updateCB func(oldObj, newObj *InventoryInventory), deleteCB func(obj *InventoryInventory)) (cache.ResourceEventHandlerRegistration, error) {
-	fmt.Println("RegisterEventHandler for InventoryInventory")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-	key := "inventories.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryInventory")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryInventory, so creating a new one")
-		informer = informerinventorysaurientiov1.NewInventoryInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
+// eventResource unwraps deletion tombstones without copying. Internal hierarchy
+// bookkeeping only reads these objects; application callbacks use eventObject.
+func (c *inventoryInventorySaurientV1Chainer) eventResource(obj interface{}) *baseinventorysaurientiov1.Inventory {
+	resource, ok := subscriptionObject(obj).(*baseinventorysaurientiov1.Inventory)
+	if !ok || resource == nil {
+		logger.Errorf("Ignoring invalid inventories.inventory.saurient.io notification: %T", obj)
+		return nil
 	}
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		AddFunc: func(obj interface{}) {
-			nc := &InventoryInventory{
-				client:    c.client,
-				Inventory: obj.(*baseinventorysaurientiov1.Inventory).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler AddFunc] Got Add event for inventories.inventory.saurient.io name %s", nc.Inventory.Name)
+	return resource
+}
 
-			var parent *RootRoot
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("roots.root.saurient.io", nc.Labels, nc.Labels["roots.root.saurient.io"])
-				parent, err = c.client.Root().ForceReadRootByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-			if !c.client.children.IsChildExists("roots.root.saurient.io", parent.Name, "inventories.inventory.saurient.io", nc.Name) {
-				c.client.children.AddChild("roots.root.saurient.io", parent.Name, "inventories.inventory.saurient.io", nc.Name)
-			}
+// Every application callback receives its own copy of the cached object.
+func (c *inventoryInventorySaurientV1Chainer) eventObject(obj interface{}) *InventoryInventory {
+	resource := c.eventResource(obj)
+	if resource == nil {
+		return nil
+	}
+	return &InventoryInventory{
+		client:    c.client,
+		Inventory: resource.DeepCopy(),
+	}
+}
 
-			addCB(nc)
-		},
+// Only the internal handler maintains hierarchy state, in informer event order.
+// A delayed application callback must never reapply an old hierarchy change.
+func (c *inventoryInventorySaurientV1Chainer) eventHandlers(addCB func(*InventoryInventory), updateCB func(*InventoryInventory, *InventoryInventory), deleteCB func(*InventoryInventory)) cache.ResourceEventHandlerFuncs {
+	handler := cache.ResourceEventHandlerFuncs{}
+	if addCB != nil {
+		handler.AddFunc = func(obj interface{}) {
+			if node := c.eventObject(obj); node != nil {
+				addCB(node)
+			}
+		}
+	}
+	if updateCB != nil {
+		handler.UpdateFunc = func(oldObj, newObj interface{}) {
+			oldNode, newNode := c.eventObject(oldObj), c.eventObject(newObj)
+			if oldNode != nil && newNode != nil {
+				updateCB(oldNode, newNode)
+			}
+		}
+	}
+	if deleteCB != nil {
+		handler.DeleteFunc = func(obj interface{}) {
+			if node := c.eventObject(obj); node != nil {
+				deleteCB(node)
+			}
+		}
+	}
+	return handler
+}
 
-		UpdateFunc: func(oldObj, newObj interface{}) {
-			oldData := &InventoryInventory{
-				client:    c.client,
-				Inventory: oldObj.(*baseinventorysaurientiov1.Inventory).DeepCopy(),
-			}
-			newData := &InventoryInventory{
-				client:    c.client,
-				Inventory: newObj.(*baseinventorysaurientiov1.Inventory).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler UpdateFunc] Got Update event for inventories.inventory.saurient.io name %s old version %s new version %s", oldData.Inventory.Name, oldData.ResourceVersion, newData.ResourceVersion)
-			updateCB(oldData, newData)
-		},
-
-		DeleteFunc: func(obj interface{}) {
-			nc := &InventoryInventory{
-				client:    c.client,
-				Inventory: obj.(*baseinventorysaurientiov1.Inventory).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler DeleteFunc] Got Delete event for inventories.inventory.saurient.io name %s", nc.Inventory.Name)
-
-			var parent *RootRoot
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if errors.IsNotFound(err) {
-					break
-				} else if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("roots.root.saurient.io", nc.Labels, nc.Labels["roots.root.saurient.io"])
-				parent, err = c.client.Root().ForceReadRootByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-
-			if c.client.children.IsChildExists("roots.root.saurient.io", parent.Name, "inventories.inventory.saurient.io", nc.Name) {
-				c.client.children.RemoveChild("roots.root.saurient.io", parent.Name, "inventories.inventory.saurient.io", nc.Name)
-			}
-
-			deleteCB(nc)
-		},
-	})
-	return registrationId, err
+func (c *inventoryInventorySaurientV1Chainer) RegisterEventHandler(addCB func(obj *InventoryInventory), updateCB func(oldObj, newObj *InventoryInventory), deleteCB func(obj *InventoryInventory)) (cache.ResourceEventHandlerRegistration, error) {
+	informer, err := c.informer()
+	if err != nil {
+		return nil, err
+	}
+	return informer.AddEventHandler(c.eventHandlers(addCB, updateCB, deleteCB))
 }
 
 func (c *inventoryInventorySaurientV1Chainer) RegisterAddCallback(cbfn func(obj *InventoryInventory)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterAddCallback] Received for InventoryInventory")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "inventories.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryInventory")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryInventory, so creating a new one")
-		informer = informerinventorysaurientiov1.NewInventoryInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		AddFunc: func(obj interface{}) {
-			nc := &InventoryInventory{
-				client:    c.client,
-				Inventory: obj.(*baseinventorysaurientiov1.Inventory).DeepCopy(),
-			}
-			logger.Debugf("[RegisterAddCallback] Got Add event for inventories.inventory.saurient.io name %s", nc.Inventory.Name)
-
-			var parent *RootRoot
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("roots.root.saurient.io", nc.Labels, nc.Labels["roots.root.saurient.io"])
-				parent, err = c.client.Root().ForceReadRootByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-
-			if !c.client.children.IsChildExists("roots.root.saurient.io", parent.Name, "inventories.inventory.saurient.io", nc.Name) {
-				c.client.children.AddChild("roots.root.saurient.io", parent.Name, "inventories.inventory.saurient.io", nc.Name)
-			}
-
-			cbfn(nc)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(cbfn, nil, nil)
 }
 
 func (c *inventoryInventorySaurientV1Chainer) RegisterUpdateCallback(cbfn func(oldObj, newObj *InventoryInventory)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterUpdateCallback] Received for InventoryInventory")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "inventories.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryInventory")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryInventory, so creating a new one")
-		informer = informerinventorysaurientiov1.NewInventoryInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		UpdateFunc: func(oldObj, newObj interface{}) {
-			oldData := &InventoryInventory{
-				client:    c.client,
-				Inventory: oldObj.(*baseinventorysaurientiov1.Inventory).DeepCopy(),
-			}
-			newData := &InventoryInventory{
-				client:    c.client,
-				Inventory: newObj.(*baseinventorysaurientiov1.Inventory).DeepCopy(),
-			}
-			logger.Debugf("[RegisterUpdateCallback] Got Update event for inventories.inventory.saurient.io name %s old version %s new version %s", oldData.Inventory.Name, oldData.ResourceVersion, newData.ResourceVersion)
-			cbfn(oldData, newData)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(nil, cbfn, nil)
 }
 
 func (c *inventoryInventorySaurientV1Chainer) RegisterDeleteCallback(cbfn func(obj *InventoryInventory)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterDeleteCallback] Received for InventoryInventory")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "inventories.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryInventory")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryInventory, so creating a new one")
-		informer = informerinventorysaurientiov1.NewInventoryInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		DeleteFunc: func(obj interface{}) {
-			nc := &InventoryInventory{
-				client:    c.client,
-				Inventory: obj.(*baseinventorysaurientiov1.Inventory).DeepCopy(),
-			}
-			logger.Debugf("[RegisterDeleteCallback] Got Delete event for inventories.inventory.saurient.io name %s", nc.Inventory.Name)
-
-			var parent *RootRoot
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if errors.IsNotFound(err) {
-					break
-				} else if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-
-			if parent == nil {
-				hashedName := helper.GetHashedName("roots.root.saurient.io", nc.Labels, nc.Labels["roots.root.saurient.io"])
-				parent, err = c.client.Root().ForceReadRootByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-			if c.client.children.IsChildExists("roots.root.saurient.io", parent.Name, "inventories.inventory.saurient.io", nc.Name) {
-				c.client.children.RemoveChild("roots.root.saurient.io", parent.Name, "inventories.inventory.saurient.io", nc.Name)
-			}
-
-			cbfn(nc)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(nil, nil, cbfn)
 }
 
 func (c *inventoryInventorySaurientV1Chainer) Agencies(name string) *acvagencyInventorySaurientV1Chainer {
@@ -7928,7 +6564,7 @@ func (group *InventorySaurientV1) UpdateACVAgencyByName(ctx context.Context,
 func (group *InventorySaurientV1) ListACVAgencies(ctx context.Context,
 	opts metav1.ListOptions) (result []*InventoryACVAgency, err error) {
 	key := "acvagencies.inventory.saurient.io"
-	if s, ok := group.client.subscriptions.Load(key); ok {
+	if s, ok := group.client.subscriptions.Load(key); ok && s.(*subscription).informer.HasSynced() {
 		items := s.(*subscription).informer.GetStore().List()
 		result = make([]*InventoryACVAgency, len(items))
 		for k, v := range items {
@@ -7993,15 +6629,31 @@ type acvagencyInventorySaurientV1Chainer struct {
 	parentLabels map[string]string
 }
 
+// informer shares one watch and one set of hierarchy handlers per client/resource.
+func (c *acvagencyInventorySaurientV1Chainer) informer() (cache.SharedIndexInformer, error) {
+	var internal cache.ResourceEventHandler
+
+	internal = cache.ResourceEventHandlerFuncs{
+		AddFunc: func(obj interface{}) {
+			if resource := c.eventResource(obj); resource != nil {
+				c.addCallback(resource)
+			}
+		},
+		DeleteFunc: func(obj interface{}) {
+			if resource := c.eventResource(obj); resource != nil {
+				c.deleteCallback(resource)
+			}
+		},
+	}
+
+	return c.client.subscribe("acvagencies.inventory.saurient.io", func() cache.SharedIndexInformer {
+		return informerinventorysaurientiov1.NewACVAgencyInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
+	}, internal)
+}
+
 func (c *acvagencyInventorySaurientV1Chainer) Subscribe() {
-	key := "acvagencies.inventory.saurient.io"
-	if _, ok := c.client.subscriptions.Load(key); !ok {
-		informer := informerinventorysaurientiov1.NewACVAgencyInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
+	if _, err := c.informer(); err != nil {
+		logger.Errorf("Subscribe acvagencies.inventory.saurient.io: %v", err)
 	}
 }
 
@@ -8010,319 +6662,102 @@ func (c *acvagencyInventorySaurientV1Chainer) Unsubscribe() {
 }
 
 func (c *acvagencyInventorySaurientV1Chainer) IsSubscribed() bool {
-	key := "acvagencies.inventory.saurient.io"
-	_, ok := c.client.subscriptions.Load(key)
+	_, ok := c.client.subscriptions.Load("acvagencies.inventory.saurient.io")
 	return ok
 }
 
-func (c *acvagencyInventorySaurientV1Chainer) addCallback(obj *InventoryACVAgency) {
+func (c *acvagencyInventorySaurientV1Chainer) addCallback(obj *baseinventorysaurientiov1.ACVAgency) {
 	parentDisplayName := helper.DefaultKey
 	if value, ok := obj.Labels["inventories.inventory.saurient.io"]; ok {
 		parentDisplayName = value
 	}
 	parentHashName := helper.GetHashedName("inventories.inventory.saurient.io", obj.Labels, parentDisplayName)
-	logger.Debugf("[addCallback] received for acvagencies.inventory.saurient.io name %s displayName %s parent inventories.inventory.saurient.io name %s parentDisplayName %s", obj.Name, obj.DisplayName(), parentHashName, parentDisplayName)
+	logger.Debugf("[addCallback] received for acvagencies.inventory.saurient.io name %s parent inventories.inventory.saurient.io name %s parentDisplayName %s", obj.Name, parentHashName, parentDisplayName)
 
 	c.client.children.AddChild("inventories.inventory.saurient.io", parentHashName, "acvagencies.inventory.saurient.io", obj.Name)
 }
 
-func (c *acvagencyInventorySaurientV1Chainer) deleteCallback(obj *InventoryACVAgency) {
+func (c *acvagencyInventorySaurientV1Chainer) deleteCallback(obj *baseinventorysaurientiov1.ACVAgency) {
 	parentDisplayName := helper.DefaultKey
 	if value, ok := obj.Labels["inventories.inventory.saurient.io"]; ok {
 		parentDisplayName = value
 	}
 	parentHashName := helper.GetHashedName("inventories.inventory.saurient.io", obj.Labels, parentDisplayName)
-	logger.Debugf("[deleteCallback] received for acvagencies.inventory.saurient.io name %s displayName %s parent inventories.inventory.saurient.io name %s parentDisplayName %s", obj.Name, obj.DisplayName(), parentHashName, parentDisplayName)
+	logger.Debugf("[deleteCallback] received for acvagencies.inventory.saurient.io name %s parent inventories.inventory.saurient.io name %s parentDisplayName %s", obj.Name, parentHashName, parentDisplayName)
 
 	c.client.children.RemoveChild("inventories.inventory.saurient.io", parentHashName, "acvagencies.inventory.saurient.io", obj.Name)
 }
 
-func (c *acvagencyInventorySaurientV1Chainer) RegisterEventHandler(addCB func(obj *InventoryACVAgency), updateCB func(oldObj, newObj *InventoryACVAgency), deleteCB func(obj *InventoryACVAgency)) (cache.ResourceEventHandlerRegistration, error) {
-	fmt.Println("RegisterEventHandler for InventoryACVAgency")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-	key := "acvagencies.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryACVAgency")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryACVAgency, so creating a new one")
-		informer = informerinventorysaurientiov1.NewACVAgencyInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
+// eventResource unwraps deletion tombstones without copying. Internal hierarchy
+// bookkeeping only reads these objects; application callbacks use eventObject.
+func (c *acvagencyInventorySaurientV1Chainer) eventResource(obj interface{}) *baseinventorysaurientiov1.ACVAgency {
+	resource, ok := subscriptionObject(obj).(*baseinventorysaurientiov1.ACVAgency)
+	if !ok || resource == nil {
+		logger.Errorf("Ignoring invalid acvagencies.inventory.saurient.io notification: %T", obj)
+		return nil
 	}
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		AddFunc: func(obj interface{}) {
-			nc := &InventoryACVAgency{
-				client:    c.client,
-				ACVAgency: obj.(*baseinventorysaurientiov1.ACVAgency).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler AddFunc] Got Add event for acvagencies.inventory.saurient.io name %s", nc.ACVAgency.Name)
+	return resource
+}
 
-			var parent *InventoryInventory
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("inventories.inventory.saurient.io", nc.Labels, nc.Labels["inventories.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadInventoryByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-			if !c.client.children.IsChildExists("inventories.inventory.saurient.io", parent.Name, "acvagencies.inventory.saurient.io", nc.Name) {
-				c.client.children.AddChild("inventories.inventory.saurient.io", parent.Name, "acvagencies.inventory.saurient.io", nc.Name)
-			}
+// Every application callback receives its own copy of the cached object.
+func (c *acvagencyInventorySaurientV1Chainer) eventObject(obj interface{}) *InventoryACVAgency {
+	resource := c.eventResource(obj)
+	if resource == nil {
+		return nil
+	}
+	return &InventoryACVAgency{
+		client:    c.client,
+		ACVAgency: resource.DeepCopy(),
+	}
+}
 
-			addCB(nc)
-		},
+// Only the internal handler maintains hierarchy state, in informer event order.
+// A delayed application callback must never reapply an old hierarchy change.
+func (c *acvagencyInventorySaurientV1Chainer) eventHandlers(addCB func(*InventoryACVAgency), updateCB func(*InventoryACVAgency, *InventoryACVAgency), deleteCB func(*InventoryACVAgency)) cache.ResourceEventHandlerFuncs {
+	handler := cache.ResourceEventHandlerFuncs{}
+	if addCB != nil {
+		handler.AddFunc = func(obj interface{}) {
+			if node := c.eventObject(obj); node != nil {
+				addCB(node)
+			}
+		}
+	}
+	if updateCB != nil {
+		handler.UpdateFunc = func(oldObj, newObj interface{}) {
+			oldNode, newNode := c.eventObject(oldObj), c.eventObject(newObj)
+			if oldNode != nil && newNode != nil {
+				updateCB(oldNode, newNode)
+			}
+		}
+	}
+	if deleteCB != nil {
+		handler.DeleteFunc = func(obj interface{}) {
+			if node := c.eventObject(obj); node != nil {
+				deleteCB(node)
+			}
+		}
+	}
+	return handler
+}
 
-		UpdateFunc: func(oldObj, newObj interface{}) {
-			oldData := &InventoryACVAgency{
-				client:    c.client,
-				ACVAgency: oldObj.(*baseinventorysaurientiov1.ACVAgency).DeepCopy(),
-			}
-			newData := &InventoryACVAgency{
-				client:    c.client,
-				ACVAgency: newObj.(*baseinventorysaurientiov1.ACVAgency).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler UpdateFunc] Got Update event for acvagencies.inventory.saurient.io name %s old version %s new version %s", oldData.ACVAgency.Name, oldData.ResourceVersion, newData.ResourceVersion)
-			updateCB(oldData, newData)
-		},
-
-		DeleteFunc: func(obj interface{}) {
-			nc := &InventoryACVAgency{
-				client:    c.client,
-				ACVAgency: obj.(*baseinventorysaurientiov1.ACVAgency).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler DeleteFunc] Got Delete event for acvagencies.inventory.saurient.io name %s", nc.ACVAgency.Name)
-
-			var parent *InventoryInventory
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if errors.IsNotFound(err) {
-					break
-				} else if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("inventories.inventory.saurient.io", nc.Labels, nc.Labels["inventories.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadInventoryByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-
-			if c.client.children.IsChildExists("inventories.inventory.saurient.io", parent.Name, "acvagencies.inventory.saurient.io", nc.Name) {
-				c.client.children.RemoveChild("inventories.inventory.saurient.io", parent.Name, "acvagencies.inventory.saurient.io", nc.Name)
-			}
-
-			deleteCB(nc)
-		},
-	})
-	return registrationId, err
+func (c *acvagencyInventorySaurientV1Chainer) RegisterEventHandler(addCB func(obj *InventoryACVAgency), updateCB func(oldObj, newObj *InventoryACVAgency), deleteCB func(obj *InventoryACVAgency)) (cache.ResourceEventHandlerRegistration, error) {
+	informer, err := c.informer()
+	if err != nil {
+		return nil, err
+	}
+	return informer.AddEventHandler(c.eventHandlers(addCB, updateCB, deleteCB))
 }
 
 func (c *acvagencyInventorySaurientV1Chainer) RegisterAddCallback(cbfn func(obj *InventoryACVAgency)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterAddCallback] Received for InventoryACVAgency")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "acvagencies.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryACVAgency")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryACVAgency, so creating a new one")
-		informer = informerinventorysaurientiov1.NewACVAgencyInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		AddFunc: func(obj interface{}) {
-			nc := &InventoryACVAgency{
-				client:    c.client,
-				ACVAgency: obj.(*baseinventorysaurientiov1.ACVAgency).DeepCopy(),
-			}
-			logger.Debugf("[RegisterAddCallback] Got Add event for acvagencies.inventory.saurient.io name %s", nc.ACVAgency.Name)
-
-			var parent *InventoryInventory
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("inventories.inventory.saurient.io", nc.Labels, nc.Labels["inventories.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadInventoryByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-
-			if !c.client.children.IsChildExists("inventories.inventory.saurient.io", parent.Name, "acvagencies.inventory.saurient.io", nc.Name) {
-				c.client.children.AddChild("inventories.inventory.saurient.io", parent.Name, "acvagencies.inventory.saurient.io", nc.Name)
-			}
-
-			cbfn(nc)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(cbfn, nil, nil)
 }
 
 func (c *acvagencyInventorySaurientV1Chainer) RegisterUpdateCallback(cbfn func(oldObj, newObj *InventoryACVAgency)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterUpdateCallback] Received for InventoryACVAgency")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "acvagencies.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryACVAgency")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryACVAgency, so creating a new one")
-		informer = informerinventorysaurientiov1.NewACVAgencyInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		UpdateFunc: func(oldObj, newObj interface{}) {
-			oldData := &InventoryACVAgency{
-				client:    c.client,
-				ACVAgency: oldObj.(*baseinventorysaurientiov1.ACVAgency).DeepCopy(),
-			}
-			newData := &InventoryACVAgency{
-				client:    c.client,
-				ACVAgency: newObj.(*baseinventorysaurientiov1.ACVAgency).DeepCopy(),
-			}
-			logger.Debugf("[RegisterUpdateCallback] Got Update event for acvagencies.inventory.saurient.io name %s old version %s new version %s", oldData.ACVAgency.Name, oldData.ResourceVersion, newData.ResourceVersion)
-			cbfn(oldData, newData)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(nil, cbfn, nil)
 }
 
 func (c *acvagencyInventorySaurientV1Chainer) RegisterDeleteCallback(cbfn func(obj *InventoryACVAgency)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterDeleteCallback] Received for InventoryACVAgency")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "acvagencies.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryACVAgency")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryACVAgency, so creating a new one")
-		informer = informerinventorysaurientiov1.NewACVAgencyInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		DeleteFunc: func(obj interface{}) {
-			nc := &InventoryACVAgency{
-				client:    c.client,
-				ACVAgency: obj.(*baseinventorysaurientiov1.ACVAgency).DeepCopy(),
-			}
-			logger.Debugf("[RegisterDeleteCallback] Got Delete event for acvagencies.inventory.saurient.io name %s", nc.ACVAgency.Name)
-
-			var parent *InventoryInventory
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if errors.IsNotFound(err) {
-					break
-				} else if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-
-			if parent == nil {
-				hashedName := helper.GetHashedName("inventories.inventory.saurient.io", nc.Labels, nc.Labels["inventories.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadInventoryByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-			if c.client.children.IsChildExists("inventories.inventory.saurient.io", parent.Name, "acvagencies.inventory.saurient.io", nc.Name) {
-				c.client.children.RemoveChild("inventories.inventory.saurient.io", parent.Name, "acvagencies.inventory.saurient.io", nc.Name)
-			}
-
-			cbfn(nc)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(nil, nil, cbfn)
 }
 
 func (group *InventorySaurientV1) GetTenantChildrenMap() map[string]baseinventorysaurientiov1.Child {
@@ -8490,6 +6925,38 @@ func (group *InventorySaurientV1) DeleteTenantByName(ctx context.Context, hashed
 
 	if result == nil {
 		return err
+	}
+
+	for _, child := range group.client.children.GetChildren("tenants.inventory.saurient.io", hashedName, "utilitysetups.inventory.saurient.io") {
+		err := group.client.Inventory().DeleteUtilitySetupByName(ctx, child)
+		if err != nil && errors.IsNotFound(err) == false {
+			return err
+		}
+		group.client.children.RemoveChild("tenants.inventory.saurient.io", hashedName, "utilitysetups.inventory.saurient.io", child)
+	}
+
+	for _, child := range group.client.children.GetChildren("tenants.inventory.saurient.io", hashedName, "facilityassets.inventory.saurient.io") {
+		err := group.client.Inventory().DeleteFacilityAssetByName(ctx, child)
+		if err != nil && errors.IsNotFound(err) == false {
+			return err
+		}
+		group.client.children.RemoveChild("tenants.inventory.saurient.io", hashedName, "facilityassets.inventory.saurient.io", child)
+	}
+
+	for _, child := range group.client.children.GetChildren("tenants.inventory.saurient.io", hashedName, "meterbindings.inventory.saurient.io") {
+		err := group.client.Inventory().DeleteMeterBindingByName(ctx, child)
+		if err != nil && errors.IsNotFound(err) == false {
+			return err
+		}
+		group.client.children.RemoveChild("tenants.inventory.saurient.io", hashedName, "meterbindings.inventory.saurient.io", child)
+	}
+
+	for _, child := range group.client.children.GetChildren("tenants.inventory.saurient.io", hashedName, "mappingrevisions.inventory.saurient.io") {
+		err := group.client.Inventory().DeleteMappingRevisionByName(ctx, child)
+		if err != nil && errors.IsNotFound(err) == false {
+			return err
+		}
+		group.client.children.RemoveChild("tenants.inventory.saurient.io", hashedName, "mappingrevisions.inventory.saurient.io", child)
 	}
 
 	for _, child := range group.client.children.GetChildren("tenants.inventory.saurient.io", hashedName, "facilities.inventory.saurient.io") {
@@ -8672,6 +7139,10 @@ func (group *InventorySaurientV1) CreateTenantByName(ctx context.Context,
 		objToCreate.Labels[common.DisplayNameLabel] = objToCreate.GetName()
 	}
 
+	objToCreate.Spec.UtilitySetupsGvk = nil
+	objToCreate.Spec.FacilityAssetsGvk = nil
+	objToCreate.Spec.MeterBindingsGvk = nil
+	objToCreate.Spec.MappingRevisionsGvk = nil
 	objToCreate.Spec.FacilitiesGvk = nil
 	objToCreate.Spec.ProcessesGvk = nil
 	objToCreate.Spec.ReportingPeriodsGvk = nil
@@ -8963,7 +7434,7 @@ func (group *InventorySaurientV1) UpdateTenantByName(ctx context.Context,
 func (group *InventorySaurientV1) ListTenants(ctx context.Context,
 	opts metav1.ListOptions) (result []*InventoryTenant, err error) {
 	key := "tenants.inventory.saurient.io"
-	if s, ok := group.client.subscriptions.Load(key); ok {
+	if s, ok := group.client.subscriptions.Load(key); ok && s.(*subscription).informer.HasSynced() {
 		items := s.(*subscription).informer.GetStore().List()
 		result = make([]*InventoryTenant, len(items))
 		for k, v := range items {
@@ -9020,6 +7491,530 @@ func (obj *InventoryTenant) GetParent(ctx context.Context) (result *InventoryInv
 	hashedName := helper.GetHashedName("inventories.inventory.saurient.io", obj.Labels, obj.Labels["inventories.inventory.saurient.io"])
 	logger.Debugf("[GetParent] Get parent of InventoryTenant name %s [labels %#v] of parent type inventories.inventory.saurient.io and name %s", obj.Name, obj.Labels, hashedName)
 	return obj.client.Inventory().GetInventoryByName(ctx, hashedName)
+}
+
+type InventoryTenantUtilitySetups struct {
+	client        *Clientset
+	UtilitySetups []baseinventorysaurientiov1.Child
+}
+
+func (n *InventoryTenantUtilitySetups) Next(ctx context.Context) (*InventoryUtilitySetup, error) {
+	for index, child := range n.UtilitySetups {
+		logger.Debugf("[InventoryTenantUtilitySetups Next] Get next UtilitySetups with name %s", child.Name)
+		obj, err := n.client.Inventory().GetUtilitySetupByName(ctx, child.Name)
+		if err == nil {
+			if index == len(n.UtilitySetups)-1 {
+				n.UtilitySetups = nil
+			} else {
+				n.UtilitySetups = n.UtilitySetups[index+1:]
+			}
+			return obj, nil
+		} else if errors.IsNotFound(err) {
+			continue
+		} else {
+			return nil, err
+		}
+	}
+	return nil, nil
+}
+
+// GetAllUtilitySetupsIter returns an iterator for all children of given type
+func (obj *InventoryTenant) GetAllUtilitySetupsIter(ctx context.Context) (
+	result InventoryTenantUtilitySetups) {
+	result.client = obj.client
+	for _, v := range obj.client.children.GetChildren("tenants.inventory.saurient.io", obj.Name, "utilitysetups.inventory.saurient.io") {
+		result.UtilitySetups = append(result.UtilitySetups, baseinventorysaurientiov1.Child{
+			Group: "inventory.saurient.io",
+			Kind:  "UtilitySetup",
+			Name:  v,
+		})
+	}
+	return
+}
+
+// GetAllUtilitySetups returns all children of a given type
+func (obj *InventoryTenant) GetAllUtilitySetups(ctx context.Context) (
+	result []*InventoryUtilitySetup, err error) {
+	for _, v := range obj.client.children.GetChildren("tenants.inventory.saurient.io", obj.Name, "utilitysetups.inventory.saurient.io") {
+		logger.Debugf("[InventoryTenant GetAllUtilitySetups] Get next UtilitySetups with name %s", v)
+		l, err := obj.client.Inventory().GetUtilitySetupByName(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		result = append(result, l)
+	}
+	return
+}
+
+// GetUtilitySetups returns child which has given displayName
+func (obj *InventoryTenant) GetUtilitySetups(ctx context.Context,
+	displayName string) (result *InventoryUtilitySetup, err error) {
+
+	parentLabels := make(map[string]string)
+	for k, v := range obj.Labels {
+		parentLabels[k] = v
+	}
+	parentLabels["tenants.inventory.saurient.io"] = obj.DisplayName()
+	childHashName := helper.GetHashedName("utilitysetups.inventory.saurient.io", parentLabels, displayName)
+	logger.Debugf("[GetUtilitySetups] in InventoryTenant with name %s, displayName %s, parentLabels %#v", childHashName, displayName, parentLabels)
+	if obj.client.children.IsChildExists("tenants.inventory.saurient.io", obj.Name, "utilitysetups.inventory.saurient.io", childHashName) == false {
+		logger.Debugf("[GetUtilitySetups] ChildNotFound UtilitySetups with name %s, displayName %s ", childHashName, displayName)
+		return nil, NewChildNotFound(obj.DisplayName(), "Inventory.Tenant", "UtilitySetups", displayName)
+	}
+
+	logger.Debugf("[GetUtilitySetups] invoke GetUtilitySetupByName name %s, displayName %s", childHashName, displayName)
+	result, err = obj.client.Inventory().GetUtilitySetupByName(ctx, childHashName)
+	return
+}
+
+// AddUtilitySetups calculates hashed name of the child to create based on objToCreate.Name
+// and parents names and creates it. objToCreate.Name is changed to the hashed name. Original name is preserved in
+// nexus/display_name label and can be obtained using DisplayName() method.
+func (obj *InventoryTenant) AddUtilitySetups(ctx context.Context,
+	objToCreate *baseinventorysaurientiov1.UtilitySetup) (result *InventoryUtilitySetup, err error) {
+	logger.Debugf("[AddUtilitySetups] Received objToAdd: %s", objToCreate.GetName())
+	if objToCreate.Labels == nil {
+		objToCreate.Labels = map[string]string{}
+	}
+	for _, v := range helper.GetCRDParentsMap()["tenants.inventory.saurient.io"] {
+		objToCreate.Labels[v] = obj.Labels[v]
+	}
+	objToCreate.Labels["tenants.inventory.saurient.io"] = obj.DisplayName()
+	if objToCreate.Labels[common.IsNameHashedLabel] != "true" {
+		objToCreate.Labels[common.DisplayNameLabel] = objToCreate.GetName()
+		objToCreate.Labels[common.IsNameHashedLabel] = "true"
+		hashedName := helper.GetHashedName(objToCreate.CRDName(), objToCreate.Labels, objToCreate.GetName())
+		objToCreate.Name = hashedName
+	}
+	result, err = obj.client.Inventory().CreateUtilitySetupByName(ctx, objToCreate)
+	logger.Debugf("[AddUtilitySetups] UtilitySetup created successfully: %s", objToCreate.GetName())
+	updatedObj, getErr := obj.client.Inventory().GetTenantByName(ctx, obj.GetName())
+	if getErr == nil {
+		obj.Tenant = updatedObj.Tenant
+	}
+	logger.Debugf("[AddUtilitySetups] Executed Successfully: %s", objToCreate.GetName())
+	return
+}
+
+// DeleteUtilitySetups calculates hashed name of the child to delete based on displayName
+// and parents names and deletes it.
+
+func (obj *InventoryTenant) DeleteUtilitySetups(ctx context.Context, displayName string) (err error) {
+	logger.Debugf("[ DeleteUtilitySetups] Received for UtilitySetup object: %s to delete", displayName)
+
+	parentLabels := make(map[string]string)
+	for k, v := range obj.Labels {
+		parentLabels[k] = v
+	}
+	parentLabels["tenants.inventory.saurient.io"] = obj.DisplayName()
+	childHashName := helper.GetHashedName("utilitysetups.inventory.saurient.io", parentLabels, displayName)
+	if obj.client.children.IsChildExists("tenants.inventory.saurient.io", obj.Name, "utilitysetups.inventory.saurient.io", childHashName) == false {
+		return NewChildNotFound(obj.DisplayName(), "Inventory.Tenant", "UtilitySetups", displayName)
+	}
+
+	err = obj.client.Inventory().DeleteUtilitySetupByName(ctx, childHashName)
+	if err != nil {
+		return err
+	}
+	logger.Debugf("[ DeleteUtilitySetups] UtilitySetup object: %s deleted successfully", displayName)
+	updatedObj, err := obj.client.Inventory().GetTenantByName(ctx, obj.GetName())
+	if err == nil {
+		obj.Tenant = updatedObj.Tenant
+	}
+	return
+}
+
+type InventoryTenantFacilityAssets struct {
+	client         *Clientset
+	FacilityAssets []baseinventorysaurientiov1.Child
+}
+
+func (n *InventoryTenantFacilityAssets) Next(ctx context.Context) (*InventoryFacilityAsset, error) {
+	for index, child := range n.FacilityAssets {
+		logger.Debugf("[InventoryTenantFacilityAssets Next] Get next FacilityAssets with name %s", child.Name)
+		obj, err := n.client.Inventory().GetFacilityAssetByName(ctx, child.Name)
+		if err == nil {
+			if index == len(n.FacilityAssets)-1 {
+				n.FacilityAssets = nil
+			} else {
+				n.FacilityAssets = n.FacilityAssets[index+1:]
+			}
+			return obj, nil
+		} else if errors.IsNotFound(err) {
+			continue
+		} else {
+			return nil, err
+		}
+	}
+	return nil, nil
+}
+
+// GetAllFacilityAssetsIter returns an iterator for all children of given type
+func (obj *InventoryTenant) GetAllFacilityAssetsIter(ctx context.Context) (
+	result InventoryTenantFacilityAssets) {
+	result.client = obj.client
+	for _, v := range obj.client.children.GetChildren("tenants.inventory.saurient.io", obj.Name, "facilityassets.inventory.saurient.io") {
+		result.FacilityAssets = append(result.FacilityAssets, baseinventorysaurientiov1.Child{
+			Group: "inventory.saurient.io",
+			Kind:  "FacilityAsset",
+			Name:  v,
+		})
+	}
+	return
+}
+
+// GetAllFacilityAssets returns all children of a given type
+func (obj *InventoryTenant) GetAllFacilityAssets(ctx context.Context) (
+	result []*InventoryFacilityAsset, err error) {
+	for _, v := range obj.client.children.GetChildren("tenants.inventory.saurient.io", obj.Name, "facilityassets.inventory.saurient.io") {
+		logger.Debugf("[InventoryTenant GetAllFacilityAssets] Get next FacilityAssets with name %s", v)
+		l, err := obj.client.Inventory().GetFacilityAssetByName(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		result = append(result, l)
+	}
+	return
+}
+
+// GetFacilityAssets returns child which has given displayName
+func (obj *InventoryTenant) GetFacilityAssets(ctx context.Context,
+	displayName string) (result *InventoryFacilityAsset, err error) {
+
+	parentLabels := make(map[string]string)
+	for k, v := range obj.Labels {
+		parentLabels[k] = v
+	}
+	parentLabels["tenants.inventory.saurient.io"] = obj.DisplayName()
+	childHashName := helper.GetHashedName("facilityassets.inventory.saurient.io", parentLabels, displayName)
+	logger.Debugf("[GetFacilityAssets] in InventoryTenant with name %s, displayName %s, parentLabels %#v", childHashName, displayName, parentLabels)
+	if obj.client.children.IsChildExists("tenants.inventory.saurient.io", obj.Name, "facilityassets.inventory.saurient.io", childHashName) == false {
+		logger.Debugf("[GetFacilityAssets] ChildNotFound FacilityAssets with name %s, displayName %s ", childHashName, displayName)
+		return nil, NewChildNotFound(obj.DisplayName(), "Inventory.Tenant", "FacilityAssets", displayName)
+	}
+
+	logger.Debugf("[GetFacilityAssets] invoke GetFacilityAssetByName name %s, displayName %s", childHashName, displayName)
+	result, err = obj.client.Inventory().GetFacilityAssetByName(ctx, childHashName)
+	return
+}
+
+// AddFacilityAssets calculates hashed name of the child to create based on objToCreate.Name
+// and parents names and creates it. objToCreate.Name is changed to the hashed name. Original name is preserved in
+// nexus/display_name label and can be obtained using DisplayName() method.
+func (obj *InventoryTenant) AddFacilityAssets(ctx context.Context,
+	objToCreate *baseinventorysaurientiov1.FacilityAsset) (result *InventoryFacilityAsset, err error) {
+	logger.Debugf("[AddFacilityAssets] Received objToAdd: %s", objToCreate.GetName())
+	if objToCreate.Labels == nil {
+		objToCreate.Labels = map[string]string{}
+	}
+	for _, v := range helper.GetCRDParentsMap()["tenants.inventory.saurient.io"] {
+		objToCreate.Labels[v] = obj.Labels[v]
+	}
+	objToCreate.Labels["tenants.inventory.saurient.io"] = obj.DisplayName()
+	if objToCreate.Labels[common.IsNameHashedLabel] != "true" {
+		objToCreate.Labels[common.DisplayNameLabel] = objToCreate.GetName()
+		objToCreate.Labels[common.IsNameHashedLabel] = "true"
+		hashedName := helper.GetHashedName(objToCreate.CRDName(), objToCreate.Labels, objToCreate.GetName())
+		objToCreate.Name = hashedName
+	}
+	result, err = obj.client.Inventory().CreateFacilityAssetByName(ctx, objToCreate)
+	logger.Debugf("[AddFacilityAssets] FacilityAsset created successfully: %s", objToCreate.GetName())
+	updatedObj, getErr := obj.client.Inventory().GetTenantByName(ctx, obj.GetName())
+	if getErr == nil {
+		obj.Tenant = updatedObj.Tenant
+	}
+	logger.Debugf("[AddFacilityAssets] Executed Successfully: %s", objToCreate.GetName())
+	return
+}
+
+// DeleteFacilityAssets calculates hashed name of the child to delete based on displayName
+// and parents names and deletes it.
+
+func (obj *InventoryTenant) DeleteFacilityAssets(ctx context.Context, displayName string) (err error) {
+	logger.Debugf("[ DeleteFacilityAssets] Received for FacilityAsset object: %s to delete", displayName)
+
+	parentLabels := make(map[string]string)
+	for k, v := range obj.Labels {
+		parentLabels[k] = v
+	}
+	parentLabels["tenants.inventory.saurient.io"] = obj.DisplayName()
+	childHashName := helper.GetHashedName("facilityassets.inventory.saurient.io", parentLabels, displayName)
+	if obj.client.children.IsChildExists("tenants.inventory.saurient.io", obj.Name, "facilityassets.inventory.saurient.io", childHashName) == false {
+		return NewChildNotFound(obj.DisplayName(), "Inventory.Tenant", "FacilityAssets", displayName)
+	}
+
+	err = obj.client.Inventory().DeleteFacilityAssetByName(ctx, childHashName)
+	if err != nil {
+		return err
+	}
+	logger.Debugf("[ DeleteFacilityAssets] FacilityAsset object: %s deleted successfully", displayName)
+	updatedObj, err := obj.client.Inventory().GetTenantByName(ctx, obj.GetName())
+	if err == nil {
+		obj.Tenant = updatedObj.Tenant
+	}
+	return
+}
+
+type InventoryTenantMeterBindings struct {
+	client        *Clientset
+	MeterBindings []baseinventorysaurientiov1.Child
+}
+
+func (n *InventoryTenantMeterBindings) Next(ctx context.Context) (*InventoryMeterBinding, error) {
+	for index, child := range n.MeterBindings {
+		logger.Debugf("[InventoryTenantMeterBindings Next] Get next MeterBindings with name %s", child.Name)
+		obj, err := n.client.Inventory().GetMeterBindingByName(ctx, child.Name)
+		if err == nil {
+			if index == len(n.MeterBindings)-1 {
+				n.MeterBindings = nil
+			} else {
+				n.MeterBindings = n.MeterBindings[index+1:]
+			}
+			return obj, nil
+		} else if errors.IsNotFound(err) {
+			continue
+		} else {
+			return nil, err
+		}
+	}
+	return nil, nil
+}
+
+// GetAllMeterBindingsIter returns an iterator for all children of given type
+func (obj *InventoryTenant) GetAllMeterBindingsIter(ctx context.Context) (
+	result InventoryTenantMeterBindings) {
+	result.client = obj.client
+	for _, v := range obj.client.children.GetChildren("tenants.inventory.saurient.io", obj.Name, "meterbindings.inventory.saurient.io") {
+		result.MeterBindings = append(result.MeterBindings, baseinventorysaurientiov1.Child{
+			Group: "inventory.saurient.io",
+			Kind:  "MeterBinding",
+			Name:  v,
+		})
+	}
+	return
+}
+
+// GetAllMeterBindings returns all children of a given type
+func (obj *InventoryTenant) GetAllMeterBindings(ctx context.Context) (
+	result []*InventoryMeterBinding, err error) {
+	for _, v := range obj.client.children.GetChildren("tenants.inventory.saurient.io", obj.Name, "meterbindings.inventory.saurient.io") {
+		logger.Debugf("[InventoryTenant GetAllMeterBindings] Get next MeterBindings with name %s", v)
+		l, err := obj.client.Inventory().GetMeterBindingByName(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		result = append(result, l)
+	}
+	return
+}
+
+// GetMeterBindings returns child which has given displayName
+func (obj *InventoryTenant) GetMeterBindings(ctx context.Context,
+	displayName string) (result *InventoryMeterBinding, err error) {
+
+	parentLabels := make(map[string]string)
+	for k, v := range obj.Labels {
+		parentLabels[k] = v
+	}
+	parentLabels["tenants.inventory.saurient.io"] = obj.DisplayName()
+	childHashName := helper.GetHashedName("meterbindings.inventory.saurient.io", parentLabels, displayName)
+	logger.Debugf("[GetMeterBindings] in InventoryTenant with name %s, displayName %s, parentLabels %#v", childHashName, displayName, parentLabels)
+	if obj.client.children.IsChildExists("tenants.inventory.saurient.io", obj.Name, "meterbindings.inventory.saurient.io", childHashName) == false {
+		logger.Debugf("[GetMeterBindings] ChildNotFound MeterBindings with name %s, displayName %s ", childHashName, displayName)
+		return nil, NewChildNotFound(obj.DisplayName(), "Inventory.Tenant", "MeterBindings", displayName)
+	}
+
+	logger.Debugf("[GetMeterBindings] invoke GetMeterBindingByName name %s, displayName %s", childHashName, displayName)
+	result, err = obj.client.Inventory().GetMeterBindingByName(ctx, childHashName)
+	return
+}
+
+// AddMeterBindings calculates hashed name of the child to create based on objToCreate.Name
+// and parents names and creates it. objToCreate.Name is changed to the hashed name. Original name is preserved in
+// nexus/display_name label and can be obtained using DisplayName() method.
+func (obj *InventoryTenant) AddMeterBindings(ctx context.Context,
+	objToCreate *baseinventorysaurientiov1.MeterBinding) (result *InventoryMeterBinding, err error) {
+	logger.Debugf("[AddMeterBindings] Received objToAdd: %s", objToCreate.GetName())
+	if objToCreate.Labels == nil {
+		objToCreate.Labels = map[string]string{}
+	}
+	for _, v := range helper.GetCRDParentsMap()["tenants.inventory.saurient.io"] {
+		objToCreate.Labels[v] = obj.Labels[v]
+	}
+	objToCreate.Labels["tenants.inventory.saurient.io"] = obj.DisplayName()
+	if objToCreate.Labels[common.IsNameHashedLabel] != "true" {
+		objToCreate.Labels[common.DisplayNameLabel] = objToCreate.GetName()
+		objToCreate.Labels[common.IsNameHashedLabel] = "true"
+		hashedName := helper.GetHashedName(objToCreate.CRDName(), objToCreate.Labels, objToCreate.GetName())
+		objToCreate.Name = hashedName
+	}
+	result, err = obj.client.Inventory().CreateMeterBindingByName(ctx, objToCreate)
+	logger.Debugf("[AddMeterBindings] MeterBinding created successfully: %s", objToCreate.GetName())
+	updatedObj, getErr := obj.client.Inventory().GetTenantByName(ctx, obj.GetName())
+	if getErr == nil {
+		obj.Tenant = updatedObj.Tenant
+	}
+	logger.Debugf("[AddMeterBindings] Executed Successfully: %s", objToCreate.GetName())
+	return
+}
+
+// DeleteMeterBindings calculates hashed name of the child to delete based on displayName
+// and parents names and deletes it.
+
+func (obj *InventoryTenant) DeleteMeterBindings(ctx context.Context, displayName string) (err error) {
+	logger.Debugf("[ DeleteMeterBindings] Received for MeterBinding object: %s to delete", displayName)
+
+	parentLabels := make(map[string]string)
+	for k, v := range obj.Labels {
+		parentLabels[k] = v
+	}
+	parentLabels["tenants.inventory.saurient.io"] = obj.DisplayName()
+	childHashName := helper.GetHashedName("meterbindings.inventory.saurient.io", parentLabels, displayName)
+	if obj.client.children.IsChildExists("tenants.inventory.saurient.io", obj.Name, "meterbindings.inventory.saurient.io", childHashName) == false {
+		return NewChildNotFound(obj.DisplayName(), "Inventory.Tenant", "MeterBindings", displayName)
+	}
+
+	err = obj.client.Inventory().DeleteMeterBindingByName(ctx, childHashName)
+	if err != nil {
+		return err
+	}
+	logger.Debugf("[ DeleteMeterBindings] MeterBinding object: %s deleted successfully", displayName)
+	updatedObj, err := obj.client.Inventory().GetTenantByName(ctx, obj.GetName())
+	if err == nil {
+		obj.Tenant = updatedObj.Tenant
+	}
+	return
+}
+
+type InventoryTenantMappingRevisions struct {
+	client           *Clientset
+	MappingRevisions []baseinventorysaurientiov1.Child
+}
+
+func (n *InventoryTenantMappingRevisions) Next(ctx context.Context) (*InventoryMappingRevision, error) {
+	for index, child := range n.MappingRevisions {
+		logger.Debugf("[InventoryTenantMappingRevisions Next] Get next MappingRevisions with name %s", child.Name)
+		obj, err := n.client.Inventory().GetMappingRevisionByName(ctx, child.Name)
+		if err == nil {
+			if index == len(n.MappingRevisions)-1 {
+				n.MappingRevisions = nil
+			} else {
+				n.MappingRevisions = n.MappingRevisions[index+1:]
+			}
+			return obj, nil
+		} else if errors.IsNotFound(err) {
+			continue
+		} else {
+			return nil, err
+		}
+	}
+	return nil, nil
+}
+
+// GetAllMappingRevisionsIter returns an iterator for all children of given type
+func (obj *InventoryTenant) GetAllMappingRevisionsIter(ctx context.Context) (
+	result InventoryTenantMappingRevisions) {
+	result.client = obj.client
+	for _, v := range obj.client.children.GetChildren("tenants.inventory.saurient.io", obj.Name, "mappingrevisions.inventory.saurient.io") {
+		result.MappingRevisions = append(result.MappingRevisions, baseinventorysaurientiov1.Child{
+			Group: "inventory.saurient.io",
+			Kind:  "MappingRevision",
+			Name:  v,
+		})
+	}
+	return
+}
+
+// GetAllMappingRevisions returns all children of a given type
+func (obj *InventoryTenant) GetAllMappingRevisions(ctx context.Context) (
+	result []*InventoryMappingRevision, err error) {
+	for _, v := range obj.client.children.GetChildren("tenants.inventory.saurient.io", obj.Name, "mappingrevisions.inventory.saurient.io") {
+		logger.Debugf("[InventoryTenant GetAllMappingRevisions] Get next MappingRevisions with name %s", v)
+		l, err := obj.client.Inventory().GetMappingRevisionByName(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		result = append(result, l)
+	}
+	return
+}
+
+// GetMappingRevisions returns child which has given displayName
+func (obj *InventoryTenant) GetMappingRevisions(ctx context.Context,
+	displayName string) (result *InventoryMappingRevision, err error) {
+
+	parentLabels := make(map[string]string)
+	for k, v := range obj.Labels {
+		parentLabels[k] = v
+	}
+	parentLabels["tenants.inventory.saurient.io"] = obj.DisplayName()
+	childHashName := helper.GetHashedName("mappingrevisions.inventory.saurient.io", parentLabels, displayName)
+	logger.Debugf("[GetMappingRevisions] in InventoryTenant with name %s, displayName %s, parentLabels %#v", childHashName, displayName, parentLabels)
+	if obj.client.children.IsChildExists("tenants.inventory.saurient.io", obj.Name, "mappingrevisions.inventory.saurient.io", childHashName) == false {
+		logger.Debugf("[GetMappingRevisions] ChildNotFound MappingRevisions with name %s, displayName %s ", childHashName, displayName)
+		return nil, NewChildNotFound(obj.DisplayName(), "Inventory.Tenant", "MappingRevisions", displayName)
+	}
+
+	logger.Debugf("[GetMappingRevisions] invoke GetMappingRevisionByName name %s, displayName %s", childHashName, displayName)
+	result, err = obj.client.Inventory().GetMappingRevisionByName(ctx, childHashName)
+	return
+}
+
+// AddMappingRevisions calculates hashed name of the child to create based on objToCreate.Name
+// and parents names and creates it. objToCreate.Name is changed to the hashed name. Original name is preserved in
+// nexus/display_name label and can be obtained using DisplayName() method.
+func (obj *InventoryTenant) AddMappingRevisions(ctx context.Context,
+	objToCreate *baseinventorysaurientiov1.MappingRevision) (result *InventoryMappingRevision, err error) {
+	logger.Debugf("[AddMappingRevisions] Received objToAdd: %s", objToCreate.GetName())
+	if objToCreate.Labels == nil {
+		objToCreate.Labels = map[string]string{}
+	}
+	for _, v := range helper.GetCRDParentsMap()["tenants.inventory.saurient.io"] {
+		objToCreate.Labels[v] = obj.Labels[v]
+	}
+	objToCreate.Labels["tenants.inventory.saurient.io"] = obj.DisplayName()
+	if objToCreate.Labels[common.IsNameHashedLabel] != "true" {
+		objToCreate.Labels[common.DisplayNameLabel] = objToCreate.GetName()
+		objToCreate.Labels[common.IsNameHashedLabel] = "true"
+		hashedName := helper.GetHashedName(objToCreate.CRDName(), objToCreate.Labels, objToCreate.GetName())
+		objToCreate.Name = hashedName
+	}
+	result, err = obj.client.Inventory().CreateMappingRevisionByName(ctx, objToCreate)
+	logger.Debugf("[AddMappingRevisions] MappingRevision created successfully: %s", objToCreate.GetName())
+	updatedObj, getErr := obj.client.Inventory().GetTenantByName(ctx, obj.GetName())
+	if getErr == nil {
+		obj.Tenant = updatedObj.Tenant
+	}
+	logger.Debugf("[AddMappingRevisions] Executed Successfully: %s", objToCreate.GetName())
+	return
+}
+
+// DeleteMappingRevisions calculates hashed name of the child to delete based on displayName
+// and parents names and deletes it.
+
+func (obj *InventoryTenant) DeleteMappingRevisions(ctx context.Context, displayName string) (err error) {
+	logger.Debugf("[ DeleteMappingRevisions] Received for MappingRevision object: %s to delete", displayName)
+
+	parentLabels := make(map[string]string)
+	for k, v := range obj.Labels {
+		parentLabels[k] = v
+	}
+	parentLabels["tenants.inventory.saurient.io"] = obj.DisplayName()
+	childHashName := helper.GetHashedName("mappingrevisions.inventory.saurient.io", parentLabels, displayName)
+	if obj.client.children.IsChildExists("tenants.inventory.saurient.io", obj.Name, "mappingrevisions.inventory.saurient.io", childHashName) == false {
+		return NewChildNotFound(obj.DisplayName(), "Inventory.Tenant", "MappingRevisions", displayName)
+	}
+
+	err = obj.client.Inventory().DeleteMappingRevisionByName(ctx, childHashName)
+	if err != nil {
+		return err
+	}
+	logger.Debugf("[ DeleteMappingRevisions] MappingRevision object: %s deleted successfully", displayName)
+	updatedObj, err := obj.client.Inventory().GetTenantByName(ctx, obj.GetName())
+	if err == nil {
+		obj.Tenant = updatedObj.Tenant
+	}
+	return
 }
 
 type InventoryTenantFacilities struct {
@@ -10862,15 +9857,31 @@ type tenantInventorySaurientV1Chainer struct {
 	parentLabels map[string]string
 }
 
+// informer shares one watch and one set of hierarchy handlers per client/resource.
+func (c *tenantInventorySaurientV1Chainer) informer() (cache.SharedIndexInformer, error) {
+	var internal cache.ResourceEventHandler
+
+	internal = cache.ResourceEventHandlerFuncs{
+		AddFunc: func(obj interface{}) {
+			if resource := c.eventResource(obj); resource != nil {
+				c.addCallback(resource)
+			}
+		},
+		DeleteFunc: func(obj interface{}) {
+			if resource := c.eventResource(obj); resource != nil {
+				c.deleteCallback(resource)
+			}
+		},
+	}
+
+	return c.client.subscribe("tenants.inventory.saurient.io", func() cache.SharedIndexInformer {
+		return informerinventorysaurientiov1.NewTenantInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
+	}, internal)
+}
+
 func (c *tenantInventorySaurientV1Chainer) Subscribe() {
-	key := "tenants.inventory.saurient.io"
-	if _, ok := c.client.subscriptions.Load(key); !ok {
-		informer := informerinventorysaurientiov1.NewTenantInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
+	if _, err := c.informer(); err != nil {
+		logger.Errorf("Subscribe tenants.inventory.saurient.io: %v", err)
 	}
 }
 
@@ -10879,319 +9890,294 @@ func (c *tenantInventorySaurientV1Chainer) Unsubscribe() {
 }
 
 func (c *tenantInventorySaurientV1Chainer) IsSubscribed() bool {
-	key := "tenants.inventory.saurient.io"
-	_, ok := c.client.subscriptions.Load(key)
+	_, ok := c.client.subscriptions.Load("tenants.inventory.saurient.io")
 	return ok
 }
 
-func (c *tenantInventorySaurientV1Chainer) addCallback(obj *InventoryTenant) {
+func (c *tenantInventorySaurientV1Chainer) addCallback(obj *baseinventorysaurientiov1.Tenant) {
 	parentDisplayName := helper.DefaultKey
 	if value, ok := obj.Labels["inventories.inventory.saurient.io"]; ok {
 		parentDisplayName = value
 	}
 	parentHashName := helper.GetHashedName("inventories.inventory.saurient.io", obj.Labels, parentDisplayName)
-	logger.Debugf("[addCallback] received for tenants.inventory.saurient.io name %s displayName %s parent inventories.inventory.saurient.io name %s parentDisplayName %s", obj.Name, obj.DisplayName(), parentHashName, parentDisplayName)
+	logger.Debugf("[addCallback] received for tenants.inventory.saurient.io name %s parent inventories.inventory.saurient.io name %s parentDisplayName %s", obj.Name, parentHashName, parentDisplayName)
 
 	c.client.children.AddChild("inventories.inventory.saurient.io", parentHashName, "tenants.inventory.saurient.io", obj.Name)
 }
 
-func (c *tenantInventorySaurientV1Chainer) deleteCallback(obj *InventoryTenant) {
+func (c *tenantInventorySaurientV1Chainer) deleteCallback(obj *baseinventorysaurientiov1.Tenant) {
 	parentDisplayName := helper.DefaultKey
 	if value, ok := obj.Labels["inventories.inventory.saurient.io"]; ok {
 		parentDisplayName = value
 	}
 	parentHashName := helper.GetHashedName("inventories.inventory.saurient.io", obj.Labels, parentDisplayName)
-	logger.Debugf("[deleteCallback] received for tenants.inventory.saurient.io name %s displayName %s parent inventories.inventory.saurient.io name %s parentDisplayName %s", obj.Name, obj.DisplayName(), parentHashName, parentDisplayName)
+	logger.Debugf("[deleteCallback] received for tenants.inventory.saurient.io name %s parent inventories.inventory.saurient.io name %s parentDisplayName %s", obj.Name, parentHashName, parentDisplayName)
 
 	c.client.children.RemoveChild("inventories.inventory.saurient.io", parentHashName, "tenants.inventory.saurient.io", obj.Name)
 }
 
-func (c *tenantInventorySaurientV1Chainer) RegisterEventHandler(addCB func(obj *InventoryTenant), updateCB func(oldObj, newObj *InventoryTenant), deleteCB func(obj *InventoryTenant)) (cache.ResourceEventHandlerRegistration, error) {
-	fmt.Println("RegisterEventHandler for InventoryTenant")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-	key := "tenants.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryTenant")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryTenant, so creating a new one")
-		informer = informerinventorysaurientiov1.NewTenantInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
+// eventResource unwraps deletion tombstones without copying. Internal hierarchy
+// bookkeeping only reads these objects; application callbacks use eventObject.
+func (c *tenantInventorySaurientV1Chainer) eventResource(obj interface{}) *baseinventorysaurientiov1.Tenant {
+	resource, ok := subscriptionObject(obj).(*baseinventorysaurientiov1.Tenant)
+	if !ok || resource == nil {
+		logger.Errorf("Ignoring invalid tenants.inventory.saurient.io notification: %T", obj)
+		return nil
 	}
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		AddFunc: func(obj interface{}) {
-			nc := &InventoryTenant{
-				client: c.client,
-				Tenant: obj.(*baseinventorysaurientiov1.Tenant).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler AddFunc] Got Add event for tenants.inventory.saurient.io name %s", nc.Tenant.Name)
+	return resource
+}
 
-			var parent *InventoryInventory
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("inventories.inventory.saurient.io", nc.Labels, nc.Labels["inventories.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadInventoryByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-			if !c.client.children.IsChildExists("inventories.inventory.saurient.io", parent.Name, "tenants.inventory.saurient.io", nc.Name) {
-				c.client.children.AddChild("inventories.inventory.saurient.io", parent.Name, "tenants.inventory.saurient.io", nc.Name)
-			}
+// Every application callback receives its own copy of the cached object.
+func (c *tenantInventorySaurientV1Chainer) eventObject(obj interface{}) *InventoryTenant {
+	resource := c.eventResource(obj)
+	if resource == nil {
+		return nil
+	}
+	return &InventoryTenant{
+		client: c.client,
+		Tenant: resource.DeepCopy(),
+	}
+}
 
-			addCB(nc)
-		},
+// Only the internal handler maintains hierarchy state, in informer event order.
+// A delayed application callback must never reapply an old hierarchy change.
+func (c *tenantInventorySaurientV1Chainer) eventHandlers(addCB func(*InventoryTenant), updateCB func(*InventoryTenant, *InventoryTenant), deleteCB func(*InventoryTenant)) cache.ResourceEventHandlerFuncs {
+	handler := cache.ResourceEventHandlerFuncs{}
+	if addCB != nil {
+		handler.AddFunc = func(obj interface{}) {
+			if node := c.eventObject(obj); node != nil {
+				addCB(node)
+			}
+		}
+	}
+	if updateCB != nil {
+		handler.UpdateFunc = func(oldObj, newObj interface{}) {
+			oldNode, newNode := c.eventObject(oldObj), c.eventObject(newObj)
+			if oldNode != nil && newNode != nil {
+				updateCB(oldNode, newNode)
+			}
+		}
+	}
+	if deleteCB != nil {
+		handler.DeleteFunc = func(obj interface{}) {
+			if node := c.eventObject(obj); node != nil {
+				deleteCB(node)
+			}
+		}
+	}
+	return handler
+}
 
-		UpdateFunc: func(oldObj, newObj interface{}) {
-			oldData := &InventoryTenant{
-				client: c.client,
-				Tenant: oldObj.(*baseinventorysaurientiov1.Tenant).DeepCopy(),
-			}
-			newData := &InventoryTenant{
-				client: c.client,
-				Tenant: newObj.(*baseinventorysaurientiov1.Tenant).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler UpdateFunc] Got Update event for tenants.inventory.saurient.io name %s old version %s new version %s", oldData.Tenant.Name, oldData.ResourceVersion, newData.ResourceVersion)
-			updateCB(oldData, newData)
-		},
-
-		DeleteFunc: func(obj interface{}) {
-			nc := &InventoryTenant{
-				client: c.client,
-				Tenant: obj.(*baseinventorysaurientiov1.Tenant).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler DeleteFunc] Got Delete event for tenants.inventory.saurient.io name %s", nc.Tenant.Name)
-
-			var parent *InventoryInventory
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if errors.IsNotFound(err) {
-					break
-				} else if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("inventories.inventory.saurient.io", nc.Labels, nc.Labels["inventories.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadInventoryByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-
-			if c.client.children.IsChildExists("inventories.inventory.saurient.io", parent.Name, "tenants.inventory.saurient.io", nc.Name) {
-				c.client.children.RemoveChild("inventories.inventory.saurient.io", parent.Name, "tenants.inventory.saurient.io", nc.Name)
-			}
-
-			deleteCB(nc)
-		},
-	})
-	return registrationId, err
+func (c *tenantInventorySaurientV1Chainer) RegisterEventHandler(addCB func(obj *InventoryTenant), updateCB func(oldObj, newObj *InventoryTenant), deleteCB func(obj *InventoryTenant)) (cache.ResourceEventHandlerRegistration, error) {
+	informer, err := c.informer()
+	if err != nil {
+		return nil, err
+	}
+	return informer.AddEventHandler(c.eventHandlers(addCB, updateCB, deleteCB))
 }
 
 func (c *tenantInventorySaurientV1Chainer) RegisterAddCallback(cbfn func(obj *InventoryTenant)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterAddCallback] Received for InventoryTenant")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "tenants.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryTenant")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryTenant, so creating a new one")
-		informer = informerinventorysaurientiov1.NewTenantInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		AddFunc: func(obj interface{}) {
-			nc := &InventoryTenant{
-				client: c.client,
-				Tenant: obj.(*baseinventorysaurientiov1.Tenant).DeepCopy(),
-			}
-			logger.Debugf("[RegisterAddCallback] Got Add event for tenants.inventory.saurient.io name %s", nc.Tenant.Name)
-
-			var parent *InventoryInventory
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("inventories.inventory.saurient.io", nc.Labels, nc.Labels["inventories.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadInventoryByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-
-			if !c.client.children.IsChildExists("inventories.inventory.saurient.io", parent.Name, "tenants.inventory.saurient.io", nc.Name) {
-				c.client.children.AddChild("inventories.inventory.saurient.io", parent.Name, "tenants.inventory.saurient.io", nc.Name)
-			}
-
-			cbfn(nc)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(cbfn, nil, nil)
 }
 
 func (c *tenantInventorySaurientV1Chainer) RegisterUpdateCallback(cbfn func(oldObj, newObj *InventoryTenant)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterUpdateCallback] Received for InventoryTenant")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "tenants.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryTenant")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryTenant, so creating a new one")
-		informer = informerinventorysaurientiov1.NewTenantInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		UpdateFunc: func(oldObj, newObj interface{}) {
-			oldData := &InventoryTenant{
-				client: c.client,
-				Tenant: oldObj.(*baseinventorysaurientiov1.Tenant).DeepCopy(),
-			}
-			newData := &InventoryTenant{
-				client: c.client,
-				Tenant: newObj.(*baseinventorysaurientiov1.Tenant).DeepCopy(),
-			}
-			logger.Debugf("[RegisterUpdateCallback] Got Update event for tenants.inventory.saurient.io name %s old version %s new version %s", oldData.Tenant.Name, oldData.ResourceVersion, newData.ResourceVersion)
-			cbfn(oldData, newData)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(nil, cbfn, nil)
 }
 
 func (c *tenantInventorySaurientV1Chainer) RegisterDeleteCallback(cbfn func(obj *InventoryTenant)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterDeleteCallback] Received for InventoryTenant")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
+	return c.RegisterEventHandler(nil, nil, cbfn)
+}
 
-	key := "tenants.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryTenant")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryTenant, so creating a new one")
-		informer = informerinventorysaurientiov1.NewTenantInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
+func (c *tenantInventorySaurientV1Chainer) UtilitySetups(name string) *utilitysetupInventorySaurientV1Chainer {
+	parentLabels := c.parentLabels
+	parentLabels["utilitysetups.inventory.saurient.io"] = name
+	return &utilitysetupInventorySaurientV1Chainer{
+		client:       c.client,
+		name:         name,
+		parentLabels: parentLabels,
 	}
+}
 
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		DeleteFunc: func(obj interface{}) {
-			nc := &InventoryTenant{
-				client: c.client,
-				Tenant: obj.(*baseinventorysaurientiov1.Tenant).DeepCopy(),
-			}
-			logger.Debugf("[RegisterDeleteCallback] Got Delete event for tenants.inventory.saurient.io name %s", nc.Tenant.Name)
+// GetUtilitySetups calculates hashed name of the object based on displayName and it's parents and returns the object
+func (c *tenantInventorySaurientV1Chainer) GetUtilitySetups(ctx context.Context, displayName string) (result *InventoryUtilitySetup, err error) {
+	hashedName := helper.GetHashedName("utilitysetups.inventory.saurient.io", c.parentLabels, displayName)
+	logger.Debugf("[GetUtilitySetups] using chainer for name %s, displayName %s, labels %#v", hashedName, displayName, c.parentLabels)
+	return c.client.Inventory().GetUtilitySetupByName(ctx, hashedName)
+}
 
-			var parent *InventoryInventory
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if errors.IsNotFound(err) {
-					break
-				} else if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
+// AddUtilitySetups calculates hashed name of the child to create based on objToCreate.Name
+// and parents names and creates it. objToCreate.Name is changed to the hashed name. Original name is preserved in
+// nexus/display_name label and can be obtained using DisplayName() method.
+func (c *tenantInventorySaurientV1Chainer) AddUtilitySetups(ctx context.Context,
+	objToCreate *baseinventorysaurientiov1.UtilitySetup) (result *InventoryUtilitySetup, err error) {
+	if objToCreate.Labels == nil {
+		objToCreate.Labels = map[string]string{}
+	}
+	for k, v := range c.parentLabels {
+		objToCreate.Labels[k] = v
+	}
+	if objToCreate.Labels[common.IsNameHashedLabel] != "true" {
+		objToCreate.Labels[common.DisplayNameLabel] = objToCreate.GetName()
+		objToCreate.Labels[common.IsNameHashedLabel] = "true"
+		hashedName := helper.GetHashedName("utilitysetups.inventory.saurient.io", c.parentLabels, objToCreate.GetName())
+		objToCreate.Name = hashedName
+	}
+	return c.client.Inventory().CreateUtilitySetupByName(ctx, objToCreate)
+}
 
-			if parent == nil {
-				hashedName := helper.GetHashedName("inventories.inventory.saurient.io", nc.Labels, nc.Labels["inventories.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadInventoryByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
+// DeleteUtilitySetups calculates hashed name of the child to delete based on displayName
+// and parents names and deletes it.
+func (c *tenantInventorySaurientV1Chainer) DeleteUtilitySetups(ctx context.Context, name string) (err error) {
+	if c.parentLabels == nil {
+		c.parentLabels = map[string]string{}
+	}
+	c.parentLabels[common.IsNameHashedLabel] = "true"
+	hashedName := helper.GetHashedName("utilitysetups.inventory.saurient.io", c.parentLabels, name)
+	return c.client.Inventory().DeleteUtilitySetupByName(ctx, hashedName)
+}
 
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-			if c.client.children.IsChildExists("inventories.inventory.saurient.io", parent.Name, "tenants.inventory.saurient.io", nc.Name) {
-				c.client.children.RemoveChild("inventories.inventory.saurient.io", parent.Name, "tenants.inventory.saurient.io", nc.Name)
-			}
+func (c *tenantInventorySaurientV1Chainer) FacilityAssets(name string) *facilityassetInventorySaurientV1Chainer {
+	parentLabels := c.parentLabels
+	parentLabels["facilityassets.inventory.saurient.io"] = name
+	return &facilityassetInventorySaurientV1Chainer{
+		client:       c.client,
+		name:         name,
+		parentLabels: parentLabels,
+	}
+}
 
-			cbfn(nc)
-		},
-	})
+// GetFacilityAssets calculates hashed name of the object based on displayName and it's parents and returns the object
+func (c *tenantInventorySaurientV1Chainer) GetFacilityAssets(ctx context.Context, displayName string) (result *InventoryFacilityAsset, err error) {
+	hashedName := helper.GetHashedName("facilityassets.inventory.saurient.io", c.parentLabels, displayName)
+	logger.Debugf("[GetFacilityAssets] using chainer for name %s, displayName %s, labels %#v", hashedName, displayName, c.parentLabels)
+	return c.client.Inventory().GetFacilityAssetByName(ctx, hashedName)
+}
 
-	return registrationId, err
+// AddFacilityAssets calculates hashed name of the child to create based on objToCreate.Name
+// and parents names and creates it. objToCreate.Name is changed to the hashed name. Original name is preserved in
+// nexus/display_name label and can be obtained using DisplayName() method.
+func (c *tenantInventorySaurientV1Chainer) AddFacilityAssets(ctx context.Context,
+	objToCreate *baseinventorysaurientiov1.FacilityAsset) (result *InventoryFacilityAsset, err error) {
+	if objToCreate.Labels == nil {
+		objToCreate.Labels = map[string]string{}
+	}
+	for k, v := range c.parentLabels {
+		objToCreate.Labels[k] = v
+	}
+	if objToCreate.Labels[common.IsNameHashedLabel] != "true" {
+		objToCreate.Labels[common.DisplayNameLabel] = objToCreate.GetName()
+		objToCreate.Labels[common.IsNameHashedLabel] = "true"
+		hashedName := helper.GetHashedName("facilityassets.inventory.saurient.io", c.parentLabels, objToCreate.GetName())
+		objToCreate.Name = hashedName
+	}
+	return c.client.Inventory().CreateFacilityAssetByName(ctx, objToCreate)
+}
+
+// DeleteFacilityAssets calculates hashed name of the child to delete based on displayName
+// and parents names and deletes it.
+func (c *tenantInventorySaurientV1Chainer) DeleteFacilityAssets(ctx context.Context, name string) (err error) {
+	if c.parentLabels == nil {
+		c.parentLabels = map[string]string{}
+	}
+	c.parentLabels[common.IsNameHashedLabel] = "true"
+	hashedName := helper.GetHashedName("facilityassets.inventory.saurient.io", c.parentLabels, name)
+	return c.client.Inventory().DeleteFacilityAssetByName(ctx, hashedName)
+}
+
+func (c *tenantInventorySaurientV1Chainer) MeterBindings(name string) *meterbindingInventorySaurientV1Chainer {
+	parentLabels := c.parentLabels
+	parentLabels["meterbindings.inventory.saurient.io"] = name
+	return &meterbindingInventorySaurientV1Chainer{
+		client:       c.client,
+		name:         name,
+		parentLabels: parentLabels,
+	}
+}
+
+// GetMeterBindings calculates hashed name of the object based on displayName and it's parents and returns the object
+func (c *tenantInventorySaurientV1Chainer) GetMeterBindings(ctx context.Context, displayName string) (result *InventoryMeterBinding, err error) {
+	hashedName := helper.GetHashedName("meterbindings.inventory.saurient.io", c.parentLabels, displayName)
+	logger.Debugf("[GetMeterBindings] using chainer for name %s, displayName %s, labels %#v", hashedName, displayName, c.parentLabels)
+	return c.client.Inventory().GetMeterBindingByName(ctx, hashedName)
+}
+
+// AddMeterBindings calculates hashed name of the child to create based on objToCreate.Name
+// and parents names and creates it. objToCreate.Name is changed to the hashed name. Original name is preserved in
+// nexus/display_name label and can be obtained using DisplayName() method.
+func (c *tenantInventorySaurientV1Chainer) AddMeterBindings(ctx context.Context,
+	objToCreate *baseinventorysaurientiov1.MeterBinding) (result *InventoryMeterBinding, err error) {
+	if objToCreate.Labels == nil {
+		objToCreate.Labels = map[string]string{}
+	}
+	for k, v := range c.parentLabels {
+		objToCreate.Labels[k] = v
+	}
+	if objToCreate.Labels[common.IsNameHashedLabel] != "true" {
+		objToCreate.Labels[common.DisplayNameLabel] = objToCreate.GetName()
+		objToCreate.Labels[common.IsNameHashedLabel] = "true"
+		hashedName := helper.GetHashedName("meterbindings.inventory.saurient.io", c.parentLabels, objToCreate.GetName())
+		objToCreate.Name = hashedName
+	}
+	return c.client.Inventory().CreateMeterBindingByName(ctx, objToCreate)
+}
+
+// DeleteMeterBindings calculates hashed name of the child to delete based on displayName
+// and parents names and deletes it.
+func (c *tenantInventorySaurientV1Chainer) DeleteMeterBindings(ctx context.Context, name string) (err error) {
+	if c.parentLabels == nil {
+		c.parentLabels = map[string]string{}
+	}
+	c.parentLabels[common.IsNameHashedLabel] = "true"
+	hashedName := helper.GetHashedName("meterbindings.inventory.saurient.io", c.parentLabels, name)
+	return c.client.Inventory().DeleteMeterBindingByName(ctx, hashedName)
+}
+
+func (c *tenantInventorySaurientV1Chainer) MappingRevisions(name string) *mappingrevisionInventorySaurientV1Chainer {
+	parentLabels := c.parentLabels
+	parentLabels["mappingrevisions.inventory.saurient.io"] = name
+	return &mappingrevisionInventorySaurientV1Chainer{
+		client:       c.client,
+		name:         name,
+		parentLabels: parentLabels,
+	}
+}
+
+// GetMappingRevisions calculates hashed name of the object based on displayName and it's parents and returns the object
+func (c *tenantInventorySaurientV1Chainer) GetMappingRevisions(ctx context.Context, displayName string) (result *InventoryMappingRevision, err error) {
+	hashedName := helper.GetHashedName("mappingrevisions.inventory.saurient.io", c.parentLabels, displayName)
+	logger.Debugf("[GetMappingRevisions] using chainer for name %s, displayName %s, labels %#v", hashedName, displayName, c.parentLabels)
+	return c.client.Inventory().GetMappingRevisionByName(ctx, hashedName)
+}
+
+// AddMappingRevisions calculates hashed name of the child to create based on objToCreate.Name
+// and parents names and creates it. objToCreate.Name is changed to the hashed name. Original name is preserved in
+// nexus/display_name label and can be obtained using DisplayName() method.
+func (c *tenantInventorySaurientV1Chainer) AddMappingRevisions(ctx context.Context,
+	objToCreate *baseinventorysaurientiov1.MappingRevision) (result *InventoryMappingRevision, err error) {
+	if objToCreate.Labels == nil {
+		objToCreate.Labels = map[string]string{}
+	}
+	for k, v := range c.parentLabels {
+		objToCreate.Labels[k] = v
+	}
+	if objToCreate.Labels[common.IsNameHashedLabel] != "true" {
+		objToCreate.Labels[common.DisplayNameLabel] = objToCreate.GetName()
+		objToCreate.Labels[common.IsNameHashedLabel] = "true"
+		hashedName := helper.GetHashedName("mappingrevisions.inventory.saurient.io", c.parentLabels, objToCreate.GetName())
+		objToCreate.Name = hashedName
+	}
+	return c.client.Inventory().CreateMappingRevisionByName(ctx, objToCreate)
+}
+
+// DeleteMappingRevisions calculates hashed name of the child to delete based on displayName
+// and parents names and deletes it.
+func (c *tenantInventorySaurientV1Chainer) DeleteMappingRevisions(ctx context.Context, name string) (err error) {
+	if c.parentLabels == nil {
+		c.parentLabels = map[string]string{}
+	}
+	c.parentLabels[common.IsNameHashedLabel] = "true"
+	hashedName := helper.GetHashedName("mappingrevisions.inventory.saurient.io", c.parentLabels, name)
+	return c.client.Inventory().DeleteMappingRevisionByName(ctx, hashedName)
 }
 
 func (c *tenantInventorySaurientV1Chainer) Facilities(name string) *facilityInventorySaurientV1Chainer {
@@ -12482,7 +11468,7 @@ func (group *InventorySaurientV1) UpdateUserByName(ctx context.Context,
 func (group *InventorySaurientV1) ListUsers(ctx context.Context,
 	opts metav1.ListOptions) (result []*InventoryUser, err error) {
 	key := "users.inventory.saurient.io"
-	if s, ok := group.client.subscriptions.Load(key); ok {
+	if s, ok := group.client.subscriptions.Load(key); ok && s.(*subscription).informer.HasSynced() {
 		items := s.(*subscription).informer.GetStore().List()
 		result = make([]*InventoryUser, len(items))
 		for k, v := range items {
@@ -12547,15 +11533,31 @@ type userInventorySaurientV1Chainer struct {
 	parentLabels map[string]string
 }
 
+// informer shares one watch and one set of hierarchy handlers per client/resource.
+func (c *userInventorySaurientV1Chainer) informer() (cache.SharedIndexInformer, error) {
+	var internal cache.ResourceEventHandler
+
+	internal = cache.ResourceEventHandlerFuncs{
+		AddFunc: func(obj interface{}) {
+			if resource := c.eventResource(obj); resource != nil {
+				c.addCallback(resource)
+			}
+		},
+		DeleteFunc: func(obj interface{}) {
+			if resource := c.eventResource(obj); resource != nil {
+				c.deleteCallback(resource)
+			}
+		},
+	}
+
+	return c.client.subscribe("users.inventory.saurient.io", func() cache.SharedIndexInformer {
+		return informerinventorysaurientiov1.NewUserInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
+	}, internal)
+}
+
 func (c *userInventorySaurientV1Chainer) Subscribe() {
-	key := "users.inventory.saurient.io"
-	if _, ok := c.client.subscriptions.Load(key); !ok {
-		informer := informerinventorysaurientiov1.NewUserInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
+	if _, err := c.informer(); err != nil {
+		logger.Errorf("Subscribe users.inventory.saurient.io: %v", err)
 	}
 }
 
@@ -12564,319 +11566,102 @@ func (c *userInventorySaurientV1Chainer) Unsubscribe() {
 }
 
 func (c *userInventorySaurientV1Chainer) IsSubscribed() bool {
-	key := "users.inventory.saurient.io"
-	_, ok := c.client.subscriptions.Load(key)
+	_, ok := c.client.subscriptions.Load("users.inventory.saurient.io")
 	return ok
 }
 
-func (c *userInventorySaurientV1Chainer) addCallback(obj *InventoryUser) {
+func (c *userInventorySaurientV1Chainer) addCallback(obj *baseinventorysaurientiov1.User) {
 	parentDisplayName := helper.DefaultKey
 	if value, ok := obj.Labels["tenants.inventory.saurient.io"]; ok {
 		parentDisplayName = value
 	}
 	parentHashName := helper.GetHashedName("tenants.inventory.saurient.io", obj.Labels, parentDisplayName)
-	logger.Debugf("[addCallback] received for users.inventory.saurient.io name %s displayName %s parent tenants.inventory.saurient.io name %s parentDisplayName %s", obj.Name, obj.DisplayName(), parentHashName, parentDisplayName)
+	logger.Debugf("[addCallback] received for users.inventory.saurient.io name %s parent tenants.inventory.saurient.io name %s parentDisplayName %s", obj.Name, parentHashName, parentDisplayName)
 
 	c.client.children.AddChild("tenants.inventory.saurient.io", parentHashName, "users.inventory.saurient.io", obj.Name)
 }
 
-func (c *userInventorySaurientV1Chainer) deleteCallback(obj *InventoryUser) {
+func (c *userInventorySaurientV1Chainer) deleteCallback(obj *baseinventorysaurientiov1.User) {
 	parentDisplayName := helper.DefaultKey
 	if value, ok := obj.Labels["tenants.inventory.saurient.io"]; ok {
 		parentDisplayName = value
 	}
 	parentHashName := helper.GetHashedName("tenants.inventory.saurient.io", obj.Labels, parentDisplayName)
-	logger.Debugf("[deleteCallback] received for users.inventory.saurient.io name %s displayName %s parent tenants.inventory.saurient.io name %s parentDisplayName %s", obj.Name, obj.DisplayName(), parentHashName, parentDisplayName)
+	logger.Debugf("[deleteCallback] received for users.inventory.saurient.io name %s parent tenants.inventory.saurient.io name %s parentDisplayName %s", obj.Name, parentHashName, parentDisplayName)
 
 	c.client.children.RemoveChild("tenants.inventory.saurient.io", parentHashName, "users.inventory.saurient.io", obj.Name)
 }
 
-func (c *userInventorySaurientV1Chainer) RegisterEventHandler(addCB func(obj *InventoryUser), updateCB func(oldObj, newObj *InventoryUser), deleteCB func(obj *InventoryUser)) (cache.ResourceEventHandlerRegistration, error) {
-	fmt.Println("RegisterEventHandler for InventoryUser")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-	key := "users.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryUser")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryUser, so creating a new one")
-		informer = informerinventorysaurientiov1.NewUserInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
+// eventResource unwraps deletion tombstones without copying. Internal hierarchy
+// bookkeeping only reads these objects; application callbacks use eventObject.
+func (c *userInventorySaurientV1Chainer) eventResource(obj interface{}) *baseinventorysaurientiov1.User {
+	resource, ok := subscriptionObject(obj).(*baseinventorysaurientiov1.User)
+	if !ok || resource == nil {
+		logger.Errorf("Ignoring invalid users.inventory.saurient.io notification: %T", obj)
+		return nil
 	}
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		AddFunc: func(obj interface{}) {
-			nc := &InventoryUser{
-				client: c.client,
-				User:   obj.(*baseinventorysaurientiov1.User).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler AddFunc] Got Add event for users.inventory.saurient.io name %s", nc.User.Name)
+	return resource
+}
 
-			var parent *InventoryTenant
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("tenants.inventory.saurient.io", nc.Labels, nc.Labels["tenants.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadTenantByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-			if !c.client.children.IsChildExists("tenants.inventory.saurient.io", parent.Name, "users.inventory.saurient.io", nc.Name) {
-				c.client.children.AddChild("tenants.inventory.saurient.io", parent.Name, "users.inventory.saurient.io", nc.Name)
-			}
+// Every application callback receives its own copy of the cached object.
+func (c *userInventorySaurientV1Chainer) eventObject(obj interface{}) *InventoryUser {
+	resource := c.eventResource(obj)
+	if resource == nil {
+		return nil
+	}
+	return &InventoryUser{
+		client: c.client,
+		User:   resource.DeepCopy(),
+	}
+}
 
-			addCB(nc)
-		},
+// Only the internal handler maintains hierarchy state, in informer event order.
+// A delayed application callback must never reapply an old hierarchy change.
+func (c *userInventorySaurientV1Chainer) eventHandlers(addCB func(*InventoryUser), updateCB func(*InventoryUser, *InventoryUser), deleteCB func(*InventoryUser)) cache.ResourceEventHandlerFuncs {
+	handler := cache.ResourceEventHandlerFuncs{}
+	if addCB != nil {
+		handler.AddFunc = func(obj interface{}) {
+			if node := c.eventObject(obj); node != nil {
+				addCB(node)
+			}
+		}
+	}
+	if updateCB != nil {
+		handler.UpdateFunc = func(oldObj, newObj interface{}) {
+			oldNode, newNode := c.eventObject(oldObj), c.eventObject(newObj)
+			if oldNode != nil && newNode != nil {
+				updateCB(oldNode, newNode)
+			}
+		}
+	}
+	if deleteCB != nil {
+		handler.DeleteFunc = func(obj interface{}) {
+			if node := c.eventObject(obj); node != nil {
+				deleteCB(node)
+			}
+		}
+	}
+	return handler
+}
 
-		UpdateFunc: func(oldObj, newObj interface{}) {
-			oldData := &InventoryUser{
-				client: c.client,
-				User:   oldObj.(*baseinventorysaurientiov1.User).DeepCopy(),
-			}
-			newData := &InventoryUser{
-				client: c.client,
-				User:   newObj.(*baseinventorysaurientiov1.User).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler UpdateFunc] Got Update event for users.inventory.saurient.io name %s old version %s new version %s", oldData.User.Name, oldData.ResourceVersion, newData.ResourceVersion)
-			updateCB(oldData, newData)
-		},
-
-		DeleteFunc: func(obj interface{}) {
-			nc := &InventoryUser{
-				client: c.client,
-				User:   obj.(*baseinventorysaurientiov1.User).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler DeleteFunc] Got Delete event for users.inventory.saurient.io name %s", nc.User.Name)
-
-			var parent *InventoryTenant
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if errors.IsNotFound(err) {
-					break
-				} else if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("tenants.inventory.saurient.io", nc.Labels, nc.Labels["tenants.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadTenantByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-
-			if c.client.children.IsChildExists("tenants.inventory.saurient.io", parent.Name, "users.inventory.saurient.io", nc.Name) {
-				c.client.children.RemoveChild("tenants.inventory.saurient.io", parent.Name, "users.inventory.saurient.io", nc.Name)
-			}
-
-			deleteCB(nc)
-		},
-	})
-	return registrationId, err
+func (c *userInventorySaurientV1Chainer) RegisterEventHandler(addCB func(obj *InventoryUser), updateCB func(oldObj, newObj *InventoryUser), deleteCB func(obj *InventoryUser)) (cache.ResourceEventHandlerRegistration, error) {
+	informer, err := c.informer()
+	if err != nil {
+		return nil, err
+	}
+	return informer.AddEventHandler(c.eventHandlers(addCB, updateCB, deleteCB))
 }
 
 func (c *userInventorySaurientV1Chainer) RegisterAddCallback(cbfn func(obj *InventoryUser)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterAddCallback] Received for InventoryUser")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "users.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryUser")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryUser, so creating a new one")
-		informer = informerinventorysaurientiov1.NewUserInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		AddFunc: func(obj interface{}) {
-			nc := &InventoryUser{
-				client: c.client,
-				User:   obj.(*baseinventorysaurientiov1.User).DeepCopy(),
-			}
-			logger.Debugf("[RegisterAddCallback] Got Add event for users.inventory.saurient.io name %s", nc.User.Name)
-
-			var parent *InventoryTenant
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("tenants.inventory.saurient.io", nc.Labels, nc.Labels["tenants.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadTenantByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-
-			if !c.client.children.IsChildExists("tenants.inventory.saurient.io", parent.Name, "users.inventory.saurient.io", nc.Name) {
-				c.client.children.AddChild("tenants.inventory.saurient.io", parent.Name, "users.inventory.saurient.io", nc.Name)
-			}
-
-			cbfn(nc)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(cbfn, nil, nil)
 }
 
 func (c *userInventorySaurientV1Chainer) RegisterUpdateCallback(cbfn func(oldObj, newObj *InventoryUser)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterUpdateCallback] Received for InventoryUser")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "users.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryUser")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryUser, so creating a new one")
-		informer = informerinventorysaurientiov1.NewUserInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		UpdateFunc: func(oldObj, newObj interface{}) {
-			oldData := &InventoryUser{
-				client: c.client,
-				User:   oldObj.(*baseinventorysaurientiov1.User).DeepCopy(),
-			}
-			newData := &InventoryUser{
-				client: c.client,
-				User:   newObj.(*baseinventorysaurientiov1.User).DeepCopy(),
-			}
-			logger.Debugf("[RegisterUpdateCallback] Got Update event for users.inventory.saurient.io name %s old version %s new version %s", oldData.User.Name, oldData.ResourceVersion, newData.ResourceVersion)
-			cbfn(oldData, newData)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(nil, cbfn, nil)
 }
 
 func (c *userInventorySaurientV1Chainer) RegisterDeleteCallback(cbfn func(obj *InventoryUser)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterDeleteCallback] Received for InventoryUser")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "users.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryUser")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryUser, so creating a new one")
-		informer = informerinventorysaurientiov1.NewUserInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		DeleteFunc: func(obj interface{}) {
-			nc := &InventoryUser{
-				client: c.client,
-				User:   obj.(*baseinventorysaurientiov1.User).DeepCopy(),
-			}
-			logger.Debugf("[RegisterDeleteCallback] Got Delete event for users.inventory.saurient.io name %s", nc.User.Name)
-
-			var parent *InventoryTenant
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if errors.IsNotFound(err) {
-					break
-				} else if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-
-			if parent == nil {
-				hashedName := helper.GetHashedName("tenants.inventory.saurient.io", nc.Labels, nc.Labels["tenants.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadTenantByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-			if c.client.children.IsChildExists("tenants.inventory.saurient.io", parent.Name, "users.inventory.saurient.io", nc.Name) {
-				c.client.children.RemoveChild("tenants.inventory.saurient.io", parent.Name, "users.inventory.saurient.io", nc.Name)
-			}
-
-			cbfn(nc)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(nil, nil, cbfn)
 }
 
 func (group *InventorySaurientV1) GetFacilityChildrenMap() map[string]baseinventorysaurientiov1.Child {
@@ -13379,7 +12164,7 @@ func (group *InventorySaurientV1) UpdateFacilityByName(ctx context.Context,
 func (group *InventorySaurientV1) ListFacilities(ctx context.Context,
 	opts metav1.ListOptions) (result []*InventoryFacility, err error) {
 	key := "facilities.inventory.saurient.io"
-	if s, ok := group.client.subscriptions.Load(key); ok {
+	if s, ok := group.client.subscriptions.Load(key); ok && s.(*subscription).informer.HasSynced() {
 		items := s.(*subscription).informer.GetStore().List()
 		result = make([]*InventoryFacility, len(items))
 		for k, v := range items {
@@ -13575,15 +12360,31 @@ type facilityInventorySaurientV1Chainer struct {
 	parentLabels map[string]string
 }
 
+// informer shares one watch and one set of hierarchy handlers per client/resource.
+func (c *facilityInventorySaurientV1Chainer) informer() (cache.SharedIndexInformer, error) {
+	var internal cache.ResourceEventHandler
+
+	internal = cache.ResourceEventHandlerFuncs{
+		AddFunc: func(obj interface{}) {
+			if resource := c.eventResource(obj); resource != nil {
+				c.addCallback(resource)
+			}
+		},
+		DeleteFunc: func(obj interface{}) {
+			if resource := c.eventResource(obj); resource != nil {
+				c.deleteCallback(resource)
+			}
+		},
+	}
+
+	return c.client.subscribe("facilities.inventory.saurient.io", func() cache.SharedIndexInformer {
+		return informerinventorysaurientiov1.NewFacilityInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
+	}, internal)
+}
+
 func (c *facilityInventorySaurientV1Chainer) Subscribe() {
-	key := "facilities.inventory.saurient.io"
-	if _, ok := c.client.subscriptions.Load(key); !ok {
-		informer := informerinventorysaurientiov1.NewFacilityInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
+	if _, err := c.informer(); err != nil {
+		logger.Errorf("Subscribe facilities.inventory.saurient.io: %v", err)
 	}
 }
 
@@ -13592,319 +12393,102 @@ func (c *facilityInventorySaurientV1Chainer) Unsubscribe() {
 }
 
 func (c *facilityInventorySaurientV1Chainer) IsSubscribed() bool {
-	key := "facilities.inventory.saurient.io"
-	_, ok := c.client.subscriptions.Load(key)
+	_, ok := c.client.subscriptions.Load("facilities.inventory.saurient.io")
 	return ok
 }
 
-func (c *facilityInventorySaurientV1Chainer) addCallback(obj *InventoryFacility) {
+func (c *facilityInventorySaurientV1Chainer) addCallback(obj *baseinventorysaurientiov1.Facility) {
 	parentDisplayName := helper.DefaultKey
 	if value, ok := obj.Labels["tenants.inventory.saurient.io"]; ok {
 		parentDisplayName = value
 	}
 	parentHashName := helper.GetHashedName("tenants.inventory.saurient.io", obj.Labels, parentDisplayName)
-	logger.Debugf("[addCallback] received for facilities.inventory.saurient.io name %s displayName %s parent tenants.inventory.saurient.io name %s parentDisplayName %s", obj.Name, obj.DisplayName(), parentHashName, parentDisplayName)
+	logger.Debugf("[addCallback] received for facilities.inventory.saurient.io name %s parent tenants.inventory.saurient.io name %s parentDisplayName %s", obj.Name, parentHashName, parentDisplayName)
 
 	c.client.children.AddChild("tenants.inventory.saurient.io", parentHashName, "facilities.inventory.saurient.io", obj.Name)
 }
 
-func (c *facilityInventorySaurientV1Chainer) deleteCallback(obj *InventoryFacility) {
+func (c *facilityInventorySaurientV1Chainer) deleteCallback(obj *baseinventorysaurientiov1.Facility) {
 	parentDisplayName := helper.DefaultKey
 	if value, ok := obj.Labels["tenants.inventory.saurient.io"]; ok {
 		parentDisplayName = value
 	}
 	parentHashName := helper.GetHashedName("tenants.inventory.saurient.io", obj.Labels, parentDisplayName)
-	logger.Debugf("[deleteCallback] received for facilities.inventory.saurient.io name %s displayName %s parent tenants.inventory.saurient.io name %s parentDisplayName %s", obj.Name, obj.DisplayName(), parentHashName, parentDisplayName)
+	logger.Debugf("[deleteCallback] received for facilities.inventory.saurient.io name %s parent tenants.inventory.saurient.io name %s parentDisplayName %s", obj.Name, parentHashName, parentDisplayName)
 
 	c.client.children.RemoveChild("tenants.inventory.saurient.io", parentHashName, "facilities.inventory.saurient.io", obj.Name)
 }
 
-func (c *facilityInventorySaurientV1Chainer) RegisterEventHandler(addCB func(obj *InventoryFacility), updateCB func(oldObj, newObj *InventoryFacility), deleteCB func(obj *InventoryFacility)) (cache.ResourceEventHandlerRegistration, error) {
-	fmt.Println("RegisterEventHandler for InventoryFacility")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-	key := "facilities.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryFacility")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryFacility, so creating a new one")
-		informer = informerinventorysaurientiov1.NewFacilityInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
+// eventResource unwraps deletion tombstones without copying. Internal hierarchy
+// bookkeeping only reads these objects; application callbacks use eventObject.
+func (c *facilityInventorySaurientV1Chainer) eventResource(obj interface{}) *baseinventorysaurientiov1.Facility {
+	resource, ok := subscriptionObject(obj).(*baseinventorysaurientiov1.Facility)
+	if !ok || resource == nil {
+		logger.Errorf("Ignoring invalid facilities.inventory.saurient.io notification: %T", obj)
+		return nil
 	}
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		AddFunc: func(obj interface{}) {
-			nc := &InventoryFacility{
-				client:   c.client,
-				Facility: obj.(*baseinventorysaurientiov1.Facility).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler AddFunc] Got Add event for facilities.inventory.saurient.io name %s", nc.Facility.Name)
+	return resource
+}
 
-			var parent *InventoryTenant
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("tenants.inventory.saurient.io", nc.Labels, nc.Labels["tenants.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadTenantByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-			if !c.client.children.IsChildExists("tenants.inventory.saurient.io", parent.Name, "facilities.inventory.saurient.io", nc.Name) {
-				c.client.children.AddChild("tenants.inventory.saurient.io", parent.Name, "facilities.inventory.saurient.io", nc.Name)
-			}
+// Every application callback receives its own copy of the cached object.
+func (c *facilityInventorySaurientV1Chainer) eventObject(obj interface{}) *InventoryFacility {
+	resource := c.eventResource(obj)
+	if resource == nil {
+		return nil
+	}
+	return &InventoryFacility{
+		client:   c.client,
+		Facility: resource.DeepCopy(),
+	}
+}
 
-			addCB(nc)
-		},
+// Only the internal handler maintains hierarchy state, in informer event order.
+// A delayed application callback must never reapply an old hierarchy change.
+func (c *facilityInventorySaurientV1Chainer) eventHandlers(addCB func(*InventoryFacility), updateCB func(*InventoryFacility, *InventoryFacility), deleteCB func(*InventoryFacility)) cache.ResourceEventHandlerFuncs {
+	handler := cache.ResourceEventHandlerFuncs{}
+	if addCB != nil {
+		handler.AddFunc = func(obj interface{}) {
+			if node := c.eventObject(obj); node != nil {
+				addCB(node)
+			}
+		}
+	}
+	if updateCB != nil {
+		handler.UpdateFunc = func(oldObj, newObj interface{}) {
+			oldNode, newNode := c.eventObject(oldObj), c.eventObject(newObj)
+			if oldNode != nil && newNode != nil {
+				updateCB(oldNode, newNode)
+			}
+		}
+	}
+	if deleteCB != nil {
+		handler.DeleteFunc = func(obj interface{}) {
+			if node := c.eventObject(obj); node != nil {
+				deleteCB(node)
+			}
+		}
+	}
+	return handler
+}
 
-		UpdateFunc: func(oldObj, newObj interface{}) {
-			oldData := &InventoryFacility{
-				client:   c.client,
-				Facility: oldObj.(*baseinventorysaurientiov1.Facility).DeepCopy(),
-			}
-			newData := &InventoryFacility{
-				client:   c.client,
-				Facility: newObj.(*baseinventorysaurientiov1.Facility).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler UpdateFunc] Got Update event for facilities.inventory.saurient.io name %s old version %s new version %s", oldData.Facility.Name, oldData.ResourceVersion, newData.ResourceVersion)
-			updateCB(oldData, newData)
-		},
-
-		DeleteFunc: func(obj interface{}) {
-			nc := &InventoryFacility{
-				client:   c.client,
-				Facility: obj.(*baseinventorysaurientiov1.Facility).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler DeleteFunc] Got Delete event for facilities.inventory.saurient.io name %s", nc.Facility.Name)
-
-			var parent *InventoryTenant
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if errors.IsNotFound(err) {
-					break
-				} else if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("tenants.inventory.saurient.io", nc.Labels, nc.Labels["tenants.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadTenantByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-
-			if c.client.children.IsChildExists("tenants.inventory.saurient.io", parent.Name, "facilities.inventory.saurient.io", nc.Name) {
-				c.client.children.RemoveChild("tenants.inventory.saurient.io", parent.Name, "facilities.inventory.saurient.io", nc.Name)
-			}
-
-			deleteCB(nc)
-		},
-	})
-	return registrationId, err
+func (c *facilityInventorySaurientV1Chainer) RegisterEventHandler(addCB func(obj *InventoryFacility), updateCB func(oldObj, newObj *InventoryFacility), deleteCB func(obj *InventoryFacility)) (cache.ResourceEventHandlerRegistration, error) {
+	informer, err := c.informer()
+	if err != nil {
+		return nil, err
+	}
+	return informer.AddEventHandler(c.eventHandlers(addCB, updateCB, deleteCB))
 }
 
 func (c *facilityInventorySaurientV1Chainer) RegisterAddCallback(cbfn func(obj *InventoryFacility)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterAddCallback] Received for InventoryFacility")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "facilities.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryFacility")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryFacility, so creating a new one")
-		informer = informerinventorysaurientiov1.NewFacilityInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		AddFunc: func(obj interface{}) {
-			nc := &InventoryFacility{
-				client:   c.client,
-				Facility: obj.(*baseinventorysaurientiov1.Facility).DeepCopy(),
-			}
-			logger.Debugf("[RegisterAddCallback] Got Add event for facilities.inventory.saurient.io name %s", nc.Facility.Name)
-
-			var parent *InventoryTenant
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("tenants.inventory.saurient.io", nc.Labels, nc.Labels["tenants.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadTenantByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-
-			if !c.client.children.IsChildExists("tenants.inventory.saurient.io", parent.Name, "facilities.inventory.saurient.io", nc.Name) {
-				c.client.children.AddChild("tenants.inventory.saurient.io", parent.Name, "facilities.inventory.saurient.io", nc.Name)
-			}
-
-			cbfn(nc)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(cbfn, nil, nil)
 }
 
 func (c *facilityInventorySaurientV1Chainer) RegisterUpdateCallback(cbfn func(oldObj, newObj *InventoryFacility)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterUpdateCallback] Received for InventoryFacility")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "facilities.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryFacility")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryFacility, so creating a new one")
-		informer = informerinventorysaurientiov1.NewFacilityInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		UpdateFunc: func(oldObj, newObj interface{}) {
-			oldData := &InventoryFacility{
-				client:   c.client,
-				Facility: oldObj.(*baseinventorysaurientiov1.Facility).DeepCopy(),
-			}
-			newData := &InventoryFacility{
-				client:   c.client,
-				Facility: newObj.(*baseinventorysaurientiov1.Facility).DeepCopy(),
-			}
-			logger.Debugf("[RegisterUpdateCallback] Got Update event for facilities.inventory.saurient.io name %s old version %s new version %s", oldData.Facility.Name, oldData.ResourceVersion, newData.ResourceVersion)
-			cbfn(oldData, newData)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(nil, cbfn, nil)
 }
 
 func (c *facilityInventorySaurientV1Chainer) RegisterDeleteCallback(cbfn func(obj *InventoryFacility)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterDeleteCallback] Received for InventoryFacility")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "facilities.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryFacility")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryFacility, so creating a new one")
-		informer = informerinventorysaurientiov1.NewFacilityInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		DeleteFunc: func(obj interface{}) {
-			nc := &InventoryFacility{
-				client:   c.client,
-				Facility: obj.(*baseinventorysaurientiov1.Facility).DeepCopy(),
-			}
-			logger.Debugf("[RegisterDeleteCallback] Got Delete event for facilities.inventory.saurient.io name %s", nc.Facility.Name)
-
-			var parent *InventoryTenant
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if errors.IsNotFound(err) {
-					break
-				} else if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-
-			if parent == nil {
-				hashedName := helper.GetHashedName("tenants.inventory.saurient.io", nc.Labels, nc.Labels["tenants.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadTenantByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-			if c.client.children.IsChildExists("tenants.inventory.saurient.io", parent.Name, "facilities.inventory.saurient.io", nc.Name) {
-				c.client.children.RemoveChild("tenants.inventory.saurient.io", parent.Name, "facilities.inventory.saurient.io", nc.Name)
-			}
-
-			cbfn(nc)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(nil, nil, cbfn)
 }
 
 func (c *facilityInventorySaurientV1Chainer) Meters(name string) *meterInventorySaurientV1Chainer {
@@ -14424,7 +13008,7 @@ func (group *InventorySaurientV1) UpdateMeterByName(ctx context.Context,
 func (group *InventorySaurientV1) ListMeters(ctx context.Context,
 	opts metav1.ListOptions) (result []*InventoryMeter, err error) {
 	key := "meters.inventory.saurient.io"
-	if s, ok := group.client.subscriptions.Load(key); ok {
+	if s, ok := group.client.subscriptions.Load(key); ok && s.(*subscription).informer.HasSynced() {
 		items := s.(*subscription).informer.GetStore().List()
 		result = make([]*InventoryMeter, len(items))
 		for k, v := range items {
@@ -14489,15 +13073,31 @@ type meterInventorySaurientV1Chainer struct {
 	parentLabels map[string]string
 }
 
+// informer shares one watch and one set of hierarchy handlers per client/resource.
+func (c *meterInventorySaurientV1Chainer) informer() (cache.SharedIndexInformer, error) {
+	var internal cache.ResourceEventHandler
+
+	internal = cache.ResourceEventHandlerFuncs{
+		AddFunc: func(obj interface{}) {
+			if resource := c.eventResource(obj); resource != nil {
+				c.addCallback(resource)
+			}
+		},
+		DeleteFunc: func(obj interface{}) {
+			if resource := c.eventResource(obj); resource != nil {
+				c.deleteCallback(resource)
+			}
+		},
+	}
+
+	return c.client.subscribe("meters.inventory.saurient.io", func() cache.SharedIndexInformer {
+		return informerinventorysaurientiov1.NewMeterInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
+	}, internal)
+}
+
 func (c *meterInventorySaurientV1Chainer) Subscribe() {
-	key := "meters.inventory.saurient.io"
-	if _, ok := c.client.subscriptions.Load(key); !ok {
-		informer := informerinventorysaurientiov1.NewMeterInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
+	if _, err := c.informer(); err != nil {
+		logger.Errorf("Subscribe meters.inventory.saurient.io: %v", err)
 	}
 }
 
@@ -14506,319 +13106,102 @@ func (c *meterInventorySaurientV1Chainer) Unsubscribe() {
 }
 
 func (c *meterInventorySaurientV1Chainer) IsSubscribed() bool {
-	key := "meters.inventory.saurient.io"
-	_, ok := c.client.subscriptions.Load(key)
+	_, ok := c.client.subscriptions.Load("meters.inventory.saurient.io")
 	return ok
 }
 
-func (c *meterInventorySaurientV1Chainer) addCallback(obj *InventoryMeter) {
+func (c *meterInventorySaurientV1Chainer) addCallback(obj *baseinventorysaurientiov1.Meter) {
 	parentDisplayName := helper.DefaultKey
 	if value, ok := obj.Labels["facilities.inventory.saurient.io"]; ok {
 		parentDisplayName = value
 	}
 	parentHashName := helper.GetHashedName("facilities.inventory.saurient.io", obj.Labels, parentDisplayName)
-	logger.Debugf("[addCallback] received for meters.inventory.saurient.io name %s displayName %s parent facilities.inventory.saurient.io name %s parentDisplayName %s", obj.Name, obj.DisplayName(), parentHashName, parentDisplayName)
+	logger.Debugf("[addCallback] received for meters.inventory.saurient.io name %s parent facilities.inventory.saurient.io name %s parentDisplayName %s", obj.Name, parentHashName, parentDisplayName)
 
 	c.client.children.AddChild("facilities.inventory.saurient.io", parentHashName, "meters.inventory.saurient.io", obj.Name)
 }
 
-func (c *meterInventorySaurientV1Chainer) deleteCallback(obj *InventoryMeter) {
+func (c *meterInventorySaurientV1Chainer) deleteCallback(obj *baseinventorysaurientiov1.Meter) {
 	parentDisplayName := helper.DefaultKey
 	if value, ok := obj.Labels["facilities.inventory.saurient.io"]; ok {
 		parentDisplayName = value
 	}
 	parentHashName := helper.GetHashedName("facilities.inventory.saurient.io", obj.Labels, parentDisplayName)
-	logger.Debugf("[deleteCallback] received for meters.inventory.saurient.io name %s displayName %s parent facilities.inventory.saurient.io name %s parentDisplayName %s", obj.Name, obj.DisplayName(), parentHashName, parentDisplayName)
+	logger.Debugf("[deleteCallback] received for meters.inventory.saurient.io name %s parent facilities.inventory.saurient.io name %s parentDisplayName %s", obj.Name, parentHashName, parentDisplayName)
 
 	c.client.children.RemoveChild("facilities.inventory.saurient.io", parentHashName, "meters.inventory.saurient.io", obj.Name)
 }
 
-func (c *meterInventorySaurientV1Chainer) RegisterEventHandler(addCB func(obj *InventoryMeter), updateCB func(oldObj, newObj *InventoryMeter), deleteCB func(obj *InventoryMeter)) (cache.ResourceEventHandlerRegistration, error) {
-	fmt.Println("RegisterEventHandler for InventoryMeter")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-	key := "meters.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryMeter")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryMeter, so creating a new one")
-		informer = informerinventorysaurientiov1.NewMeterInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
+// eventResource unwraps deletion tombstones without copying. Internal hierarchy
+// bookkeeping only reads these objects; application callbacks use eventObject.
+func (c *meterInventorySaurientV1Chainer) eventResource(obj interface{}) *baseinventorysaurientiov1.Meter {
+	resource, ok := subscriptionObject(obj).(*baseinventorysaurientiov1.Meter)
+	if !ok || resource == nil {
+		logger.Errorf("Ignoring invalid meters.inventory.saurient.io notification: %T", obj)
+		return nil
 	}
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		AddFunc: func(obj interface{}) {
-			nc := &InventoryMeter{
-				client: c.client,
-				Meter:  obj.(*baseinventorysaurientiov1.Meter).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler AddFunc] Got Add event for meters.inventory.saurient.io name %s", nc.Meter.Name)
+	return resource
+}
 
-			var parent *InventoryFacility
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("facilities.inventory.saurient.io", nc.Labels, nc.Labels["facilities.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadFacilityByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-			if !c.client.children.IsChildExists("facilities.inventory.saurient.io", parent.Name, "meters.inventory.saurient.io", nc.Name) {
-				c.client.children.AddChild("facilities.inventory.saurient.io", parent.Name, "meters.inventory.saurient.io", nc.Name)
-			}
+// Every application callback receives its own copy of the cached object.
+func (c *meterInventorySaurientV1Chainer) eventObject(obj interface{}) *InventoryMeter {
+	resource := c.eventResource(obj)
+	if resource == nil {
+		return nil
+	}
+	return &InventoryMeter{
+		client: c.client,
+		Meter:  resource.DeepCopy(),
+	}
+}
 
-			addCB(nc)
-		},
+// Only the internal handler maintains hierarchy state, in informer event order.
+// A delayed application callback must never reapply an old hierarchy change.
+func (c *meterInventorySaurientV1Chainer) eventHandlers(addCB func(*InventoryMeter), updateCB func(*InventoryMeter, *InventoryMeter), deleteCB func(*InventoryMeter)) cache.ResourceEventHandlerFuncs {
+	handler := cache.ResourceEventHandlerFuncs{}
+	if addCB != nil {
+		handler.AddFunc = func(obj interface{}) {
+			if node := c.eventObject(obj); node != nil {
+				addCB(node)
+			}
+		}
+	}
+	if updateCB != nil {
+		handler.UpdateFunc = func(oldObj, newObj interface{}) {
+			oldNode, newNode := c.eventObject(oldObj), c.eventObject(newObj)
+			if oldNode != nil && newNode != nil {
+				updateCB(oldNode, newNode)
+			}
+		}
+	}
+	if deleteCB != nil {
+		handler.DeleteFunc = func(obj interface{}) {
+			if node := c.eventObject(obj); node != nil {
+				deleteCB(node)
+			}
+		}
+	}
+	return handler
+}
 
-		UpdateFunc: func(oldObj, newObj interface{}) {
-			oldData := &InventoryMeter{
-				client: c.client,
-				Meter:  oldObj.(*baseinventorysaurientiov1.Meter).DeepCopy(),
-			}
-			newData := &InventoryMeter{
-				client: c.client,
-				Meter:  newObj.(*baseinventorysaurientiov1.Meter).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler UpdateFunc] Got Update event for meters.inventory.saurient.io name %s old version %s new version %s", oldData.Meter.Name, oldData.ResourceVersion, newData.ResourceVersion)
-			updateCB(oldData, newData)
-		},
-
-		DeleteFunc: func(obj interface{}) {
-			nc := &InventoryMeter{
-				client: c.client,
-				Meter:  obj.(*baseinventorysaurientiov1.Meter).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler DeleteFunc] Got Delete event for meters.inventory.saurient.io name %s", nc.Meter.Name)
-
-			var parent *InventoryFacility
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if errors.IsNotFound(err) {
-					break
-				} else if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("facilities.inventory.saurient.io", nc.Labels, nc.Labels["facilities.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadFacilityByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-
-			if c.client.children.IsChildExists("facilities.inventory.saurient.io", parent.Name, "meters.inventory.saurient.io", nc.Name) {
-				c.client.children.RemoveChild("facilities.inventory.saurient.io", parent.Name, "meters.inventory.saurient.io", nc.Name)
-			}
-
-			deleteCB(nc)
-		},
-	})
-	return registrationId, err
+func (c *meterInventorySaurientV1Chainer) RegisterEventHandler(addCB func(obj *InventoryMeter), updateCB func(oldObj, newObj *InventoryMeter), deleteCB func(obj *InventoryMeter)) (cache.ResourceEventHandlerRegistration, error) {
+	informer, err := c.informer()
+	if err != nil {
+		return nil, err
+	}
+	return informer.AddEventHandler(c.eventHandlers(addCB, updateCB, deleteCB))
 }
 
 func (c *meterInventorySaurientV1Chainer) RegisterAddCallback(cbfn func(obj *InventoryMeter)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterAddCallback] Received for InventoryMeter")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "meters.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryMeter")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryMeter, so creating a new one")
-		informer = informerinventorysaurientiov1.NewMeterInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		AddFunc: func(obj interface{}) {
-			nc := &InventoryMeter{
-				client: c.client,
-				Meter:  obj.(*baseinventorysaurientiov1.Meter).DeepCopy(),
-			}
-			logger.Debugf("[RegisterAddCallback] Got Add event for meters.inventory.saurient.io name %s", nc.Meter.Name)
-
-			var parent *InventoryFacility
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("facilities.inventory.saurient.io", nc.Labels, nc.Labels["facilities.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadFacilityByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-
-			if !c.client.children.IsChildExists("facilities.inventory.saurient.io", parent.Name, "meters.inventory.saurient.io", nc.Name) {
-				c.client.children.AddChild("facilities.inventory.saurient.io", parent.Name, "meters.inventory.saurient.io", nc.Name)
-			}
-
-			cbfn(nc)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(cbfn, nil, nil)
 }
 
 func (c *meterInventorySaurientV1Chainer) RegisterUpdateCallback(cbfn func(oldObj, newObj *InventoryMeter)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterUpdateCallback] Received for InventoryMeter")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "meters.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryMeter")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryMeter, so creating a new one")
-		informer = informerinventorysaurientiov1.NewMeterInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		UpdateFunc: func(oldObj, newObj interface{}) {
-			oldData := &InventoryMeter{
-				client: c.client,
-				Meter:  oldObj.(*baseinventorysaurientiov1.Meter).DeepCopy(),
-			}
-			newData := &InventoryMeter{
-				client: c.client,
-				Meter:  newObj.(*baseinventorysaurientiov1.Meter).DeepCopy(),
-			}
-			logger.Debugf("[RegisterUpdateCallback] Got Update event for meters.inventory.saurient.io name %s old version %s new version %s", oldData.Meter.Name, oldData.ResourceVersion, newData.ResourceVersion)
-			cbfn(oldData, newData)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(nil, cbfn, nil)
 }
 
 func (c *meterInventorySaurientV1Chainer) RegisterDeleteCallback(cbfn func(obj *InventoryMeter)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterDeleteCallback] Received for InventoryMeter")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "meters.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryMeter")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryMeter, so creating a new one")
-		informer = informerinventorysaurientiov1.NewMeterInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		DeleteFunc: func(obj interface{}) {
-			nc := &InventoryMeter{
-				client: c.client,
-				Meter:  obj.(*baseinventorysaurientiov1.Meter).DeepCopy(),
-			}
-			logger.Debugf("[RegisterDeleteCallback] Got Delete event for meters.inventory.saurient.io name %s", nc.Meter.Name)
-
-			var parent *InventoryFacility
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if errors.IsNotFound(err) {
-					break
-				} else if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-
-			if parent == nil {
-				hashedName := helper.GetHashedName("facilities.inventory.saurient.io", nc.Labels, nc.Labels["facilities.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadFacilityByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-			if c.client.children.IsChildExists("facilities.inventory.saurient.io", parent.Name, "meters.inventory.saurient.io", nc.Name) {
-				c.client.children.RemoveChild("facilities.inventory.saurient.io", parent.Name, "meters.inventory.saurient.io", nc.Name)
-			}
-
-			cbfn(nc)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(nil, nil, cbfn)
 }
 
 func (group *InventorySaurientV1) GetProductChildrenMap() map[string]baseinventorysaurientiov1.Child {
@@ -15573,7 +13956,7 @@ func (group *InventorySaurientV1) UpdateProductByName(ctx context.Context,
 func (group *InventorySaurientV1) ListProducts(ctx context.Context,
 	opts metav1.ListOptions) (result []*InventoryProduct, err error) {
 	key := "products.inventory.saurient.io"
-	if s, ok := group.client.subscriptions.Load(key); ok {
+	if s, ok := group.client.subscriptions.Load(key); ok && s.(*subscription).informer.HasSynced() {
 		items := s.(*subscription).informer.GetStore().List()
 		result = make([]*InventoryProduct, len(items))
 		for k, v := range items {
@@ -15769,15 +14152,31 @@ type productInventorySaurientV1Chainer struct {
 	parentLabels map[string]string
 }
 
+// informer shares one watch and one set of hierarchy handlers per client/resource.
+func (c *productInventorySaurientV1Chainer) informer() (cache.SharedIndexInformer, error) {
+	var internal cache.ResourceEventHandler
+
+	internal = cache.ResourceEventHandlerFuncs{
+		AddFunc: func(obj interface{}) {
+			if resource := c.eventResource(obj); resource != nil {
+				c.addCallback(resource)
+			}
+		},
+		DeleteFunc: func(obj interface{}) {
+			if resource := c.eventResource(obj); resource != nil {
+				c.deleteCallback(resource)
+			}
+		},
+	}
+
+	return c.client.subscribe("products.inventory.saurient.io", func() cache.SharedIndexInformer {
+		return informerinventorysaurientiov1.NewProductInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
+	}, internal)
+}
+
 func (c *productInventorySaurientV1Chainer) Subscribe() {
-	key := "products.inventory.saurient.io"
-	if _, ok := c.client.subscriptions.Load(key); !ok {
-		informer := informerinventorysaurientiov1.NewProductInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
+	if _, err := c.informer(); err != nil {
+		logger.Errorf("Subscribe products.inventory.saurient.io: %v", err)
 	}
 }
 
@@ -15786,319 +14185,102 @@ func (c *productInventorySaurientV1Chainer) Unsubscribe() {
 }
 
 func (c *productInventorySaurientV1Chainer) IsSubscribed() bool {
-	key := "products.inventory.saurient.io"
-	_, ok := c.client.subscriptions.Load(key)
+	_, ok := c.client.subscriptions.Load("products.inventory.saurient.io")
 	return ok
 }
 
-func (c *productInventorySaurientV1Chainer) addCallback(obj *InventoryProduct) {
+func (c *productInventorySaurientV1Chainer) addCallback(obj *baseinventorysaurientiov1.Product) {
 	parentDisplayName := helper.DefaultKey
 	if value, ok := obj.Labels["tenants.inventory.saurient.io"]; ok {
 		parentDisplayName = value
 	}
 	parentHashName := helper.GetHashedName("tenants.inventory.saurient.io", obj.Labels, parentDisplayName)
-	logger.Debugf("[addCallback] received for products.inventory.saurient.io name %s displayName %s parent tenants.inventory.saurient.io name %s parentDisplayName %s", obj.Name, obj.DisplayName(), parentHashName, parentDisplayName)
+	logger.Debugf("[addCallback] received for products.inventory.saurient.io name %s parent tenants.inventory.saurient.io name %s parentDisplayName %s", obj.Name, parentHashName, parentDisplayName)
 
 	c.client.children.AddChild("tenants.inventory.saurient.io", parentHashName, "products.inventory.saurient.io", obj.Name)
 }
 
-func (c *productInventorySaurientV1Chainer) deleteCallback(obj *InventoryProduct) {
+func (c *productInventorySaurientV1Chainer) deleteCallback(obj *baseinventorysaurientiov1.Product) {
 	parentDisplayName := helper.DefaultKey
 	if value, ok := obj.Labels["tenants.inventory.saurient.io"]; ok {
 		parentDisplayName = value
 	}
 	parentHashName := helper.GetHashedName("tenants.inventory.saurient.io", obj.Labels, parentDisplayName)
-	logger.Debugf("[deleteCallback] received for products.inventory.saurient.io name %s displayName %s parent tenants.inventory.saurient.io name %s parentDisplayName %s", obj.Name, obj.DisplayName(), parentHashName, parentDisplayName)
+	logger.Debugf("[deleteCallback] received for products.inventory.saurient.io name %s parent tenants.inventory.saurient.io name %s parentDisplayName %s", obj.Name, parentHashName, parentDisplayName)
 
 	c.client.children.RemoveChild("tenants.inventory.saurient.io", parentHashName, "products.inventory.saurient.io", obj.Name)
 }
 
-func (c *productInventorySaurientV1Chainer) RegisterEventHandler(addCB func(obj *InventoryProduct), updateCB func(oldObj, newObj *InventoryProduct), deleteCB func(obj *InventoryProduct)) (cache.ResourceEventHandlerRegistration, error) {
-	fmt.Println("RegisterEventHandler for InventoryProduct")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-	key := "products.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryProduct")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryProduct, so creating a new one")
-		informer = informerinventorysaurientiov1.NewProductInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
+// eventResource unwraps deletion tombstones without copying. Internal hierarchy
+// bookkeeping only reads these objects; application callbacks use eventObject.
+func (c *productInventorySaurientV1Chainer) eventResource(obj interface{}) *baseinventorysaurientiov1.Product {
+	resource, ok := subscriptionObject(obj).(*baseinventorysaurientiov1.Product)
+	if !ok || resource == nil {
+		logger.Errorf("Ignoring invalid products.inventory.saurient.io notification: %T", obj)
+		return nil
 	}
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		AddFunc: func(obj interface{}) {
-			nc := &InventoryProduct{
-				client:  c.client,
-				Product: obj.(*baseinventorysaurientiov1.Product).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler AddFunc] Got Add event for products.inventory.saurient.io name %s", nc.Product.Name)
+	return resource
+}
 
-			var parent *InventoryTenant
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("tenants.inventory.saurient.io", nc.Labels, nc.Labels["tenants.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadTenantByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-			if !c.client.children.IsChildExists("tenants.inventory.saurient.io", parent.Name, "products.inventory.saurient.io", nc.Name) {
-				c.client.children.AddChild("tenants.inventory.saurient.io", parent.Name, "products.inventory.saurient.io", nc.Name)
-			}
+// Every application callback receives its own copy of the cached object.
+func (c *productInventorySaurientV1Chainer) eventObject(obj interface{}) *InventoryProduct {
+	resource := c.eventResource(obj)
+	if resource == nil {
+		return nil
+	}
+	return &InventoryProduct{
+		client:  c.client,
+		Product: resource.DeepCopy(),
+	}
+}
 
-			addCB(nc)
-		},
+// Only the internal handler maintains hierarchy state, in informer event order.
+// A delayed application callback must never reapply an old hierarchy change.
+func (c *productInventorySaurientV1Chainer) eventHandlers(addCB func(*InventoryProduct), updateCB func(*InventoryProduct, *InventoryProduct), deleteCB func(*InventoryProduct)) cache.ResourceEventHandlerFuncs {
+	handler := cache.ResourceEventHandlerFuncs{}
+	if addCB != nil {
+		handler.AddFunc = func(obj interface{}) {
+			if node := c.eventObject(obj); node != nil {
+				addCB(node)
+			}
+		}
+	}
+	if updateCB != nil {
+		handler.UpdateFunc = func(oldObj, newObj interface{}) {
+			oldNode, newNode := c.eventObject(oldObj), c.eventObject(newObj)
+			if oldNode != nil && newNode != nil {
+				updateCB(oldNode, newNode)
+			}
+		}
+	}
+	if deleteCB != nil {
+		handler.DeleteFunc = func(obj interface{}) {
+			if node := c.eventObject(obj); node != nil {
+				deleteCB(node)
+			}
+		}
+	}
+	return handler
+}
 
-		UpdateFunc: func(oldObj, newObj interface{}) {
-			oldData := &InventoryProduct{
-				client:  c.client,
-				Product: oldObj.(*baseinventorysaurientiov1.Product).DeepCopy(),
-			}
-			newData := &InventoryProduct{
-				client:  c.client,
-				Product: newObj.(*baseinventorysaurientiov1.Product).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler UpdateFunc] Got Update event for products.inventory.saurient.io name %s old version %s new version %s", oldData.Product.Name, oldData.ResourceVersion, newData.ResourceVersion)
-			updateCB(oldData, newData)
-		},
-
-		DeleteFunc: func(obj interface{}) {
-			nc := &InventoryProduct{
-				client:  c.client,
-				Product: obj.(*baseinventorysaurientiov1.Product).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler DeleteFunc] Got Delete event for products.inventory.saurient.io name %s", nc.Product.Name)
-
-			var parent *InventoryTenant
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if errors.IsNotFound(err) {
-					break
-				} else if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("tenants.inventory.saurient.io", nc.Labels, nc.Labels["tenants.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadTenantByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-
-			if c.client.children.IsChildExists("tenants.inventory.saurient.io", parent.Name, "products.inventory.saurient.io", nc.Name) {
-				c.client.children.RemoveChild("tenants.inventory.saurient.io", parent.Name, "products.inventory.saurient.io", nc.Name)
-			}
-
-			deleteCB(nc)
-		},
-	})
-	return registrationId, err
+func (c *productInventorySaurientV1Chainer) RegisterEventHandler(addCB func(obj *InventoryProduct), updateCB func(oldObj, newObj *InventoryProduct), deleteCB func(obj *InventoryProduct)) (cache.ResourceEventHandlerRegistration, error) {
+	informer, err := c.informer()
+	if err != nil {
+		return nil, err
+	}
+	return informer.AddEventHandler(c.eventHandlers(addCB, updateCB, deleteCB))
 }
 
 func (c *productInventorySaurientV1Chainer) RegisterAddCallback(cbfn func(obj *InventoryProduct)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterAddCallback] Received for InventoryProduct")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "products.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryProduct")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryProduct, so creating a new one")
-		informer = informerinventorysaurientiov1.NewProductInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		AddFunc: func(obj interface{}) {
-			nc := &InventoryProduct{
-				client:  c.client,
-				Product: obj.(*baseinventorysaurientiov1.Product).DeepCopy(),
-			}
-			logger.Debugf("[RegisterAddCallback] Got Add event for products.inventory.saurient.io name %s", nc.Product.Name)
-
-			var parent *InventoryTenant
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("tenants.inventory.saurient.io", nc.Labels, nc.Labels["tenants.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadTenantByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-
-			if !c.client.children.IsChildExists("tenants.inventory.saurient.io", parent.Name, "products.inventory.saurient.io", nc.Name) {
-				c.client.children.AddChild("tenants.inventory.saurient.io", parent.Name, "products.inventory.saurient.io", nc.Name)
-			}
-
-			cbfn(nc)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(cbfn, nil, nil)
 }
 
 func (c *productInventorySaurientV1Chainer) RegisterUpdateCallback(cbfn func(oldObj, newObj *InventoryProduct)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterUpdateCallback] Received for InventoryProduct")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "products.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryProduct")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryProduct, so creating a new one")
-		informer = informerinventorysaurientiov1.NewProductInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		UpdateFunc: func(oldObj, newObj interface{}) {
-			oldData := &InventoryProduct{
-				client:  c.client,
-				Product: oldObj.(*baseinventorysaurientiov1.Product).DeepCopy(),
-			}
-			newData := &InventoryProduct{
-				client:  c.client,
-				Product: newObj.(*baseinventorysaurientiov1.Product).DeepCopy(),
-			}
-			logger.Debugf("[RegisterUpdateCallback] Got Update event for products.inventory.saurient.io name %s old version %s new version %s", oldData.Product.Name, oldData.ResourceVersion, newData.ResourceVersion)
-			cbfn(oldData, newData)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(nil, cbfn, nil)
 }
 
 func (c *productInventorySaurientV1Chainer) RegisterDeleteCallback(cbfn func(obj *InventoryProduct)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterDeleteCallback] Received for InventoryProduct")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "products.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryProduct")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryProduct, so creating a new one")
-		informer = informerinventorysaurientiov1.NewProductInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		DeleteFunc: func(obj interface{}) {
-			nc := &InventoryProduct{
-				client:  c.client,
-				Product: obj.(*baseinventorysaurientiov1.Product).DeepCopy(),
-			}
-			logger.Debugf("[RegisterDeleteCallback] Got Delete event for products.inventory.saurient.io name %s", nc.Product.Name)
-
-			var parent *InventoryTenant
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if errors.IsNotFound(err) {
-					break
-				} else if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-
-			if parent == nil {
-				hashedName := helper.GetHashedName("tenants.inventory.saurient.io", nc.Labels, nc.Labels["tenants.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadTenantByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-			if c.client.children.IsChildExists("tenants.inventory.saurient.io", parent.Name, "products.inventory.saurient.io", nc.Name) {
-				c.client.children.RemoveChild("tenants.inventory.saurient.io", parent.Name, "products.inventory.saurient.io", nc.Name)
-			}
-
-			cbfn(nc)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(nil, nil, cbfn)
 }
 
 func (c *productInventorySaurientV1Chainer) LogisticsLegs(name string) *logisticslegInventorySaurientV1Chainer {
@@ -16702,7 +14884,7 @@ func (group *InventorySaurientV1) UpdateLogisticsLegByName(ctx context.Context,
 func (group *InventorySaurientV1) ListLogisticsLegs(ctx context.Context,
 	opts metav1.ListOptions) (result []*InventoryLogisticsLeg, err error) {
 	key := "logisticslegs.inventory.saurient.io"
-	if s, ok := group.client.subscriptions.Load(key); ok {
+	if s, ok := group.client.subscriptions.Load(key); ok && s.(*subscription).informer.HasSynced() {
 		items := s.(*subscription).informer.GetStore().List()
 		result = make([]*InventoryLogisticsLeg, len(items))
 		for k, v := range items {
@@ -16767,15 +14949,31 @@ type logisticslegInventorySaurientV1Chainer struct {
 	parentLabels map[string]string
 }
 
+// informer shares one watch and one set of hierarchy handlers per client/resource.
+func (c *logisticslegInventorySaurientV1Chainer) informer() (cache.SharedIndexInformer, error) {
+	var internal cache.ResourceEventHandler
+
+	internal = cache.ResourceEventHandlerFuncs{
+		AddFunc: func(obj interface{}) {
+			if resource := c.eventResource(obj); resource != nil {
+				c.addCallback(resource)
+			}
+		},
+		DeleteFunc: func(obj interface{}) {
+			if resource := c.eventResource(obj); resource != nil {
+				c.deleteCallback(resource)
+			}
+		},
+	}
+
+	return c.client.subscribe("logisticslegs.inventory.saurient.io", func() cache.SharedIndexInformer {
+		return informerinventorysaurientiov1.NewLogisticsLegInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
+	}, internal)
+}
+
 func (c *logisticslegInventorySaurientV1Chainer) Subscribe() {
-	key := "logisticslegs.inventory.saurient.io"
-	if _, ok := c.client.subscriptions.Load(key); !ok {
-		informer := informerinventorysaurientiov1.NewLogisticsLegInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
+	if _, err := c.informer(); err != nil {
+		logger.Errorf("Subscribe logisticslegs.inventory.saurient.io: %v", err)
 	}
 }
 
@@ -16784,319 +14982,102 @@ func (c *logisticslegInventorySaurientV1Chainer) Unsubscribe() {
 }
 
 func (c *logisticslegInventorySaurientV1Chainer) IsSubscribed() bool {
-	key := "logisticslegs.inventory.saurient.io"
-	_, ok := c.client.subscriptions.Load(key)
+	_, ok := c.client.subscriptions.Load("logisticslegs.inventory.saurient.io")
 	return ok
 }
 
-func (c *logisticslegInventorySaurientV1Chainer) addCallback(obj *InventoryLogisticsLeg) {
+func (c *logisticslegInventorySaurientV1Chainer) addCallback(obj *baseinventorysaurientiov1.LogisticsLeg) {
 	parentDisplayName := helper.DefaultKey
 	if value, ok := obj.Labels["products.inventory.saurient.io"]; ok {
 		parentDisplayName = value
 	}
 	parentHashName := helper.GetHashedName("products.inventory.saurient.io", obj.Labels, parentDisplayName)
-	logger.Debugf("[addCallback] received for logisticslegs.inventory.saurient.io name %s displayName %s parent products.inventory.saurient.io name %s parentDisplayName %s", obj.Name, obj.DisplayName(), parentHashName, parentDisplayName)
+	logger.Debugf("[addCallback] received for logisticslegs.inventory.saurient.io name %s parent products.inventory.saurient.io name %s parentDisplayName %s", obj.Name, parentHashName, parentDisplayName)
 
 	c.client.children.AddChild("products.inventory.saurient.io", parentHashName, "logisticslegs.inventory.saurient.io", obj.Name)
 }
 
-func (c *logisticslegInventorySaurientV1Chainer) deleteCallback(obj *InventoryLogisticsLeg) {
+func (c *logisticslegInventorySaurientV1Chainer) deleteCallback(obj *baseinventorysaurientiov1.LogisticsLeg) {
 	parentDisplayName := helper.DefaultKey
 	if value, ok := obj.Labels["products.inventory.saurient.io"]; ok {
 		parentDisplayName = value
 	}
 	parentHashName := helper.GetHashedName("products.inventory.saurient.io", obj.Labels, parentDisplayName)
-	logger.Debugf("[deleteCallback] received for logisticslegs.inventory.saurient.io name %s displayName %s parent products.inventory.saurient.io name %s parentDisplayName %s", obj.Name, obj.DisplayName(), parentHashName, parentDisplayName)
+	logger.Debugf("[deleteCallback] received for logisticslegs.inventory.saurient.io name %s parent products.inventory.saurient.io name %s parentDisplayName %s", obj.Name, parentHashName, parentDisplayName)
 
 	c.client.children.RemoveChild("products.inventory.saurient.io", parentHashName, "logisticslegs.inventory.saurient.io", obj.Name)
 }
 
-func (c *logisticslegInventorySaurientV1Chainer) RegisterEventHandler(addCB func(obj *InventoryLogisticsLeg), updateCB func(oldObj, newObj *InventoryLogisticsLeg), deleteCB func(obj *InventoryLogisticsLeg)) (cache.ResourceEventHandlerRegistration, error) {
-	fmt.Println("RegisterEventHandler for InventoryLogisticsLeg")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-	key := "logisticslegs.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryLogisticsLeg")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryLogisticsLeg, so creating a new one")
-		informer = informerinventorysaurientiov1.NewLogisticsLegInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
+// eventResource unwraps deletion tombstones without copying. Internal hierarchy
+// bookkeeping only reads these objects; application callbacks use eventObject.
+func (c *logisticslegInventorySaurientV1Chainer) eventResource(obj interface{}) *baseinventorysaurientiov1.LogisticsLeg {
+	resource, ok := subscriptionObject(obj).(*baseinventorysaurientiov1.LogisticsLeg)
+	if !ok || resource == nil {
+		logger.Errorf("Ignoring invalid logisticslegs.inventory.saurient.io notification: %T", obj)
+		return nil
 	}
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		AddFunc: func(obj interface{}) {
-			nc := &InventoryLogisticsLeg{
-				client:       c.client,
-				LogisticsLeg: obj.(*baseinventorysaurientiov1.LogisticsLeg).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler AddFunc] Got Add event for logisticslegs.inventory.saurient.io name %s", nc.LogisticsLeg.Name)
+	return resource
+}
 
-			var parent *InventoryProduct
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("products.inventory.saurient.io", nc.Labels, nc.Labels["products.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadProductByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-			if !c.client.children.IsChildExists("products.inventory.saurient.io", parent.Name, "logisticslegs.inventory.saurient.io", nc.Name) {
-				c.client.children.AddChild("products.inventory.saurient.io", parent.Name, "logisticslegs.inventory.saurient.io", nc.Name)
-			}
+// Every application callback receives its own copy of the cached object.
+func (c *logisticslegInventorySaurientV1Chainer) eventObject(obj interface{}) *InventoryLogisticsLeg {
+	resource := c.eventResource(obj)
+	if resource == nil {
+		return nil
+	}
+	return &InventoryLogisticsLeg{
+		client:       c.client,
+		LogisticsLeg: resource.DeepCopy(),
+	}
+}
 
-			addCB(nc)
-		},
+// Only the internal handler maintains hierarchy state, in informer event order.
+// A delayed application callback must never reapply an old hierarchy change.
+func (c *logisticslegInventorySaurientV1Chainer) eventHandlers(addCB func(*InventoryLogisticsLeg), updateCB func(*InventoryLogisticsLeg, *InventoryLogisticsLeg), deleteCB func(*InventoryLogisticsLeg)) cache.ResourceEventHandlerFuncs {
+	handler := cache.ResourceEventHandlerFuncs{}
+	if addCB != nil {
+		handler.AddFunc = func(obj interface{}) {
+			if node := c.eventObject(obj); node != nil {
+				addCB(node)
+			}
+		}
+	}
+	if updateCB != nil {
+		handler.UpdateFunc = func(oldObj, newObj interface{}) {
+			oldNode, newNode := c.eventObject(oldObj), c.eventObject(newObj)
+			if oldNode != nil && newNode != nil {
+				updateCB(oldNode, newNode)
+			}
+		}
+	}
+	if deleteCB != nil {
+		handler.DeleteFunc = func(obj interface{}) {
+			if node := c.eventObject(obj); node != nil {
+				deleteCB(node)
+			}
+		}
+	}
+	return handler
+}
 
-		UpdateFunc: func(oldObj, newObj interface{}) {
-			oldData := &InventoryLogisticsLeg{
-				client:       c.client,
-				LogisticsLeg: oldObj.(*baseinventorysaurientiov1.LogisticsLeg).DeepCopy(),
-			}
-			newData := &InventoryLogisticsLeg{
-				client:       c.client,
-				LogisticsLeg: newObj.(*baseinventorysaurientiov1.LogisticsLeg).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler UpdateFunc] Got Update event for logisticslegs.inventory.saurient.io name %s old version %s new version %s", oldData.LogisticsLeg.Name, oldData.ResourceVersion, newData.ResourceVersion)
-			updateCB(oldData, newData)
-		},
-
-		DeleteFunc: func(obj interface{}) {
-			nc := &InventoryLogisticsLeg{
-				client:       c.client,
-				LogisticsLeg: obj.(*baseinventorysaurientiov1.LogisticsLeg).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler DeleteFunc] Got Delete event for logisticslegs.inventory.saurient.io name %s", nc.LogisticsLeg.Name)
-
-			var parent *InventoryProduct
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if errors.IsNotFound(err) {
-					break
-				} else if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("products.inventory.saurient.io", nc.Labels, nc.Labels["products.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadProductByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-
-			if c.client.children.IsChildExists("products.inventory.saurient.io", parent.Name, "logisticslegs.inventory.saurient.io", nc.Name) {
-				c.client.children.RemoveChild("products.inventory.saurient.io", parent.Name, "logisticslegs.inventory.saurient.io", nc.Name)
-			}
-
-			deleteCB(nc)
-		},
-	})
-	return registrationId, err
+func (c *logisticslegInventorySaurientV1Chainer) RegisterEventHandler(addCB func(obj *InventoryLogisticsLeg), updateCB func(oldObj, newObj *InventoryLogisticsLeg), deleteCB func(obj *InventoryLogisticsLeg)) (cache.ResourceEventHandlerRegistration, error) {
+	informer, err := c.informer()
+	if err != nil {
+		return nil, err
+	}
+	return informer.AddEventHandler(c.eventHandlers(addCB, updateCB, deleteCB))
 }
 
 func (c *logisticslegInventorySaurientV1Chainer) RegisterAddCallback(cbfn func(obj *InventoryLogisticsLeg)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterAddCallback] Received for InventoryLogisticsLeg")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "logisticslegs.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryLogisticsLeg")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryLogisticsLeg, so creating a new one")
-		informer = informerinventorysaurientiov1.NewLogisticsLegInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		AddFunc: func(obj interface{}) {
-			nc := &InventoryLogisticsLeg{
-				client:       c.client,
-				LogisticsLeg: obj.(*baseinventorysaurientiov1.LogisticsLeg).DeepCopy(),
-			}
-			logger.Debugf("[RegisterAddCallback] Got Add event for logisticslegs.inventory.saurient.io name %s", nc.LogisticsLeg.Name)
-
-			var parent *InventoryProduct
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("products.inventory.saurient.io", nc.Labels, nc.Labels["products.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadProductByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-
-			if !c.client.children.IsChildExists("products.inventory.saurient.io", parent.Name, "logisticslegs.inventory.saurient.io", nc.Name) {
-				c.client.children.AddChild("products.inventory.saurient.io", parent.Name, "logisticslegs.inventory.saurient.io", nc.Name)
-			}
-
-			cbfn(nc)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(cbfn, nil, nil)
 }
 
 func (c *logisticslegInventorySaurientV1Chainer) RegisterUpdateCallback(cbfn func(oldObj, newObj *InventoryLogisticsLeg)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterUpdateCallback] Received for InventoryLogisticsLeg")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "logisticslegs.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryLogisticsLeg")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryLogisticsLeg, so creating a new one")
-		informer = informerinventorysaurientiov1.NewLogisticsLegInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		UpdateFunc: func(oldObj, newObj interface{}) {
-			oldData := &InventoryLogisticsLeg{
-				client:       c.client,
-				LogisticsLeg: oldObj.(*baseinventorysaurientiov1.LogisticsLeg).DeepCopy(),
-			}
-			newData := &InventoryLogisticsLeg{
-				client:       c.client,
-				LogisticsLeg: newObj.(*baseinventorysaurientiov1.LogisticsLeg).DeepCopy(),
-			}
-			logger.Debugf("[RegisterUpdateCallback] Got Update event for logisticslegs.inventory.saurient.io name %s old version %s new version %s", oldData.LogisticsLeg.Name, oldData.ResourceVersion, newData.ResourceVersion)
-			cbfn(oldData, newData)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(nil, cbfn, nil)
 }
 
 func (c *logisticslegInventorySaurientV1Chainer) RegisterDeleteCallback(cbfn func(obj *InventoryLogisticsLeg)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterDeleteCallback] Received for InventoryLogisticsLeg")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "logisticslegs.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryLogisticsLeg")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryLogisticsLeg, so creating a new one")
-		informer = informerinventorysaurientiov1.NewLogisticsLegInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		DeleteFunc: func(obj interface{}) {
-			nc := &InventoryLogisticsLeg{
-				client:       c.client,
-				LogisticsLeg: obj.(*baseinventorysaurientiov1.LogisticsLeg).DeepCopy(),
-			}
-			logger.Debugf("[RegisterDeleteCallback] Got Delete event for logisticslegs.inventory.saurient.io name %s", nc.LogisticsLeg.Name)
-
-			var parent *InventoryProduct
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if errors.IsNotFound(err) {
-					break
-				} else if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-
-			if parent == nil {
-				hashedName := helper.GetHashedName("products.inventory.saurient.io", nc.Labels, nc.Labels["products.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadProductByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-			if c.client.children.IsChildExists("products.inventory.saurient.io", parent.Name, "logisticslegs.inventory.saurient.io", nc.Name) {
-				c.client.children.RemoveChild("products.inventory.saurient.io", parent.Name, "logisticslegs.inventory.saurient.io", nc.Name)
-			}
-
-			cbfn(nc)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(nil, nil, cbfn)
 }
 
 func (group *InventorySaurientV1) GetSupplierChildrenMap() map[string]baseinventorysaurientiov1.Child {
@@ -17599,7 +15580,7 @@ func (group *InventorySaurientV1) UpdateSupplierByName(ctx context.Context,
 func (group *InventorySaurientV1) ListSuppliers(ctx context.Context,
 	opts metav1.ListOptions) (result []*InventorySupplier, err error) {
 	key := "suppliers.inventory.saurient.io"
-	if s, ok := group.client.subscriptions.Load(key); ok {
+	if s, ok := group.client.subscriptions.Load(key); ok && s.(*subscription).informer.HasSynced() {
 		items := s.(*subscription).informer.GetStore().List()
 		result = make([]*InventorySupplier, len(items))
 		for k, v := range items {
@@ -17795,15 +15776,31 @@ type supplierInventorySaurientV1Chainer struct {
 	parentLabels map[string]string
 }
 
+// informer shares one watch and one set of hierarchy handlers per client/resource.
+func (c *supplierInventorySaurientV1Chainer) informer() (cache.SharedIndexInformer, error) {
+	var internal cache.ResourceEventHandler
+
+	internal = cache.ResourceEventHandlerFuncs{
+		AddFunc: func(obj interface{}) {
+			if resource := c.eventResource(obj); resource != nil {
+				c.addCallback(resource)
+			}
+		},
+		DeleteFunc: func(obj interface{}) {
+			if resource := c.eventResource(obj); resource != nil {
+				c.deleteCallback(resource)
+			}
+		},
+	}
+
+	return c.client.subscribe("suppliers.inventory.saurient.io", func() cache.SharedIndexInformer {
+		return informerinventorysaurientiov1.NewSupplierInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
+	}, internal)
+}
+
 func (c *supplierInventorySaurientV1Chainer) Subscribe() {
-	key := "suppliers.inventory.saurient.io"
-	if _, ok := c.client.subscriptions.Load(key); !ok {
-		informer := informerinventorysaurientiov1.NewSupplierInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
+	if _, err := c.informer(); err != nil {
+		logger.Errorf("Subscribe suppliers.inventory.saurient.io: %v", err)
 	}
 }
 
@@ -17812,319 +15809,102 @@ func (c *supplierInventorySaurientV1Chainer) Unsubscribe() {
 }
 
 func (c *supplierInventorySaurientV1Chainer) IsSubscribed() bool {
-	key := "suppliers.inventory.saurient.io"
-	_, ok := c.client.subscriptions.Load(key)
+	_, ok := c.client.subscriptions.Load("suppliers.inventory.saurient.io")
 	return ok
 }
 
-func (c *supplierInventorySaurientV1Chainer) addCallback(obj *InventorySupplier) {
+func (c *supplierInventorySaurientV1Chainer) addCallback(obj *baseinventorysaurientiov1.Supplier) {
 	parentDisplayName := helper.DefaultKey
 	if value, ok := obj.Labels["inventories.inventory.saurient.io"]; ok {
 		parentDisplayName = value
 	}
 	parentHashName := helper.GetHashedName("inventories.inventory.saurient.io", obj.Labels, parentDisplayName)
-	logger.Debugf("[addCallback] received for suppliers.inventory.saurient.io name %s displayName %s parent inventories.inventory.saurient.io name %s parentDisplayName %s", obj.Name, obj.DisplayName(), parentHashName, parentDisplayName)
+	logger.Debugf("[addCallback] received for suppliers.inventory.saurient.io name %s parent inventories.inventory.saurient.io name %s parentDisplayName %s", obj.Name, parentHashName, parentDisplayName)
 
 	c.client.children.AddChild("inventories.inventory.saurient.io", parentHashName, "suppliers.inventory.saurient.io", obj.Name)
 }
 
-func (c *supplierInventorySaurientV1Chainer) deleteCallback(obj *InventorySupplier) {
+func (c *supplierInventorySaurientV1Chainer) deleteCallback(obj *baseinventorysaurientiov1.Supplier) {
 	parentDisplayName := helper.DefaultKey
 	if value, ok := obj.Labels["inventories.inventory.saurient.io"]; ok {
 		parentDisplayName = value
 	}
 	parentHashName := helper.GetHashedName("inventories.inventory.saurient.io", obj.Labels, parentDisplayName)
-	logger.Debugf("[deleteCallback] received for suppliers.inventory.saurient.io name %s displayName %s parent inventories.inventory.saurient.io name %s parentDisplayName %s", obj.Name, obj.DisplayName(), parentHashName, parentDisplayName)
+	logger.Debugf("[deleteCallback] received for suppliers.inventory.saurient.io name %s parent inventories.inventory.saurient.io name %s parentDisplayName %s", obj.Name, parentHashName, parentDisplayName)
 
 	c.client.children.RemoveChild("inventories.inventory.saurient.io", parentHashName, "suppliers.inventory.saurient.io", obj.Name)
 }
 
-func (c *supplierInventorySaurientV1Chainer) RegisterEventHandler(addCB func(obj *InventorySupplier), updateCB func(oldObj, newObj *InventorySupplier), deleteCB func(obj *InventorySupplier)) (cache.ResourceEventHandlerRegistration, error) {
-	fmt.Println("RegisterEventHandler for InventorySupplier")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-	key := "suppliers.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventorySupplier")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventorySupplier, so creating a new one")
-		informer = informerinventorysaurientiov1.NewSupplierInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
+// eventResource unwraps deletion tombstones without copying. Internal hierarchy
+// bookkeeping only reads these objects; application callbacks use eventObject.
+func (c *supplierInventorySaurientV1Chainer) eventResource(obj interface{}) *baseinventorysaurientiov1.Supplier {
+	resource, ok := subscriptionObject(obj).(*baseinventorysaurientiov1.Supplier)
+	if !ok || resource == nil {
+		logger.Errorf("Ignoring invalid suppliers.inventory.saurient.io notification: %T", obj)
+		return nil
 	}
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		AddFunc: func(obj interface{}) {
-			nc := &InventorySupplier{
-				client:   c.client,
-				Supplier: obj.(*baseinventorysaurientiov1.Supplier).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler AddFunc] Got Add event for suppliers.inventory.saurient.io name %s", nc.Supplier.Name)
+	return resource
+}
 
-			var parent *InventoryInventory
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("inventories.inventory.saurient.io", nc.Labels, nc.Labels["inventories.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadInventoryByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-			if !c.client.children.IsChildExists("inventories.inventory.saurient.io", parent.Name, "suppliers.inventory.saurient.io", nc.Name) {
-				c.client.children.AddChild("inventories.inventory.saurient.io", parent.Name, "suppliers.inventory.saurient.io", nc.Name)
-			}
+// Every application callback receives its own copy of the cached object.
+func (c *supplierInventorySaurientV1Chainer) eventObject(obj interface{}) *InventorySupplier {
+	resource := c.eventResource(obj)
+	if resource == nil {
+		return nil
+	}
+	return &InventorySupplier{
+		client:   c.client,
+		Supplier: resource.DeepCopy(),
+	}
+}
 
-			addCB(nc)
-		},
+// Only the internal handler maintains hierarchy state, in informer event order.
+// A delayed application callback must never reapply an old hierarchy change.
+func (c *supplierInventorySaurientV1Chainer) eventHandlers(addCB func(*InventorySupplier), updateCB func(*InventorySupplier, *InventorySupplier), deleteCB func(*InventorySupplier)) cache.ResourceEventHandlerFuncs {
+	handler := cache.ResourceEventHandlerFuncs{}
+	if addCB != nil {
+		handler.AddFunc = func(obj interface{}) {
+			if node := c.eventObject(obj); node != nil {
+				addCB(node)
+			}
+		}
+	}
+	if updateCB != nil {
+		handler.UpdateFunc = func(oldObj, newObj interface{}) {
+			oldNode, newNode := c.eventObject(oldObj), c.eventObject(newObj)
+			if oldNode != nil && newNode != nil {
+				updateCB(oldNode, newNode)
+			}
+		}
+	}
+	if deleteCB != nil {
+		handler.DeleteFunc = func(obj interface{}) {
+			if node := c.eventObject(obj); node != nil {
+				deleteCB(node)
+			}
+		}
+	}
+	return handler
+}
 
-		UpdateFunc: func(oldObj, newObj interface{}) {
-			oldData := &InventorySupplier{
-				client:   c.client,
-				Supplier: oldObj.(*baseinventorysaurientiov1.Supplier).DeepCopy(),
-			}
-			newData := &InventorySupplier{
-				client:   c.client,
-				Supplier: newObj.(*baseinventorysaurientiov1.Supplier).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler UpdateFunc] Got Update event for suppliers.inventory.saurient.io name %s old version %s new version %s", oldData.Supplier.Name, oldData.ResourceVersion, newData.ResourceVersion)
-			updateCB(oldData, newData)
-		},
-
-		DeleteFunc: func(obj interface{}) {
-			nc := &InventorySupplier{
-				client:   c.client,
-				Supplier: obj.(*baseinventorysaurientiov1.Supplier).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler DeleteFunc] Got Delete event for suppliers.inventory.saurient.io name %s", nc.Supplier.Name)
-
-			var parent *InventoryInventory
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if errors.IsNotFound(err) {
-					break
-				} else if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("inventories.inventory.saurient.io", nc.Labels, nc.Labels["inventories.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadInventoryByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-
-			if c.client.children.IsChildExists("inventories.inventory.saurient.io", parent.Name, "suppliers.inventory.saurient.io", nc.Name) {
-				c.client.children.RemoveChild("inventories.inventory.saurient.io", parent.Name, "suppliers.inventory.saurient.io", nc.Name)
-			}
-
-			deleteCB(nc)
-		},
-	})
-	return registrationId, err
+func (c *supplierInventorySaurientV1Chainer) RegisterEventHandler(addCB func(obj *InventorySupplier), updateCB func(oldObj, newObj *InventorySupplier), deleteCB func(obj *InventorySupplier)) (cache.ResourceEventHandlerRegistration, error) {
+	informer, err := c.informer()
+	if err != nil {
+		return nil, err
+	}
+	return informer.AddEventHandler(c.eventHandlers(addCB, updateCB, deleteCB))
 }
 
 func (c *supplierInventorySaurientV1Chainer) RegisterAddCallback(cbfn func(obj *InventorySupplier)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterAddCallback] Received for InventorySupplier")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "suppliers.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventorySupplier")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventorySupplier, so creating a new one")
-		informer = informerinventorysaurientiov1.NewSupplierInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		AddFunc: func(obj interface{}) {
-			nc := &InventorySupplier{
-				client:   c.client,
-				Supplier: obj.(*baseinventorysaurientiov1.Supplier).DeepCopy(),
-			}
-			logger.Debugf("[RegisterAddCallback] Got Add event for suppliers.inventory.saurient.io name %s", nc.Supplier.Name)
-
-			var parent *InventoryInventory
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("inventories.inventory.saurient.io", nc.Labels, nc.Labels["inventories.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadInventoryByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-
-			if !c.client.children.IsChildExists("inventories.inventory.saurient.io", parent.Name, "suppliers.inventory.saurient.io", nc.Name) {
-				c.client.children.AddChild("inventories.inventory.saurient.io", parent.Name, "suppliers.inventory.saurient.io", nc.Name)
-			}
-
-			cbfn(nc)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(cbfn, nil, nil)
 }
 
 func (c *supplierInventorySaurientV1Chainer) RegisterUpdateCallback(cbfn func(oldObj, newObj *InventorySupplier)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterUpdateCallback] Received for InventorySupplier")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "suppliers.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventorySupplier")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventorySupplier, so creating a new one")
-		informer = informerinventorysaurientiov1.NewSupplierInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		UpdateFunc: func(oldObj, newObj interface{}) {
-			oldData := &InventorySupplier{
-				client:   c.client,
-				Supplier: oldObj.(*baseinventorysaurientiov1.Supplier).DeepCopy(),
-			}
-			newData := &InventorySupplier{
-				client:   c.client,
-				Supplier: newObj.(*baseinventorysaurientiov1.Supplier).DeepCopy(),
-			}
-			logger.Debugf("[RegisterUpdateCallback] Got Update event for suppliers.inventory.saurient.io name %s old version %s new version %s", oldData.Supplier.Name, oldData.ResourceVersion, newData.ResourceVersion)
-			cbfn(oldData, newData)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(nil, cbfn, nil)
 }
 
 func (c *supplierInventorySaurientV1Chainer) RegisterDeleteCallback(cbfn func(obj *InventorySupplier)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterDeleteCallback] Received for InventorySupplier")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "suppliers.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventorySupplier")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventorySupplier, so creating a new one")
-		informer = informerinventorysaurientiov1.NewSupplierInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		DeleteFunc: func(obj interface{}) {
-			nc := &InventorySupplier{
-				client:   c.client,
-				Supplier: obj.(*baseinventorysaurientiov1.Supplier).DeepCopy(),
-			}
-			logger.Debugf("[RegisterDeleteCallback] Got Delete event for suppliers.inventory.saurient.io name %s", nc.Supplier.Name)
-
-			var parent *InventoryInventory
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if errors.IsNotFound(err) {
-					break
-				} else if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-
-			if parent == nil {
-				hashedName := helper.GetHashedName("inventories.inventory.saurient.io", nc.Labels, nc.Labels["inventories.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadInventoryByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-			if c.client.children.IsChildExists("inventories.inventory.saurient.io", parent.Name, "suppliers.inventory.saurient.io", nc.Name) {
-				c.client.children.RemoveChild("inventories.inventory.saurient.io", parent.Name, "suppliers.inventory.saurient.io", nc.Name)
-			}
-
-			cbfn(nc)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(nil, nil, cbfn)
 }
 
 func (c *supplierInventorySaurientV1Chainer) Declarations(name string) *declarationInventorySaurientV1Chainer {
@@ -18686,7 +16466,7 @@ func (group *InventorySaurientV1) UpdateDeclarationByName(ctx context.Context,
 func (group *InventorySaurientV1) ListDeclarations(ctx context.Context,
 	opts metav1.ListOptions) (result []*InventoryDeclaration, err error) {
 	key := "declarations.inventory.saurient.io"
-	if s, ok := group.client.subscriptions.Load(key); ok {
+	if s, ok := group.client.subscriptions.Load(key); ok && s.(*subscription).informer.HasSynced() {
 		items := s.(*subscription).informer.GetStore().List()
 		result = make([]*InventoryDeclaration, len(items))
 		for k, v := range items {
@@ -18751,15 +16531,31 @@ type declarationInventorySaurientV1Chainer struct {
 	parentLabels map[string]string
 }
 
+// informer shares one watch and one set of hierarchy handlers per client/resource.
+func (c *declarationInventorySaurientV1Chainer) informer() (cache.SharedIndexInformer, error) {
+	var internal cache.ResourceEventHandler
+
+	internal = cache.ResourceEventHandlerFuncs{
+		AddFunc: func(obj interface{}) {
+			if resource := c.eventResource(obj); resource != nil {
+				c.addCallback(resource)
+			}
+		},
+		DeleteFunc: func(obj interface{}) {
+			if resource := c.eventResource(obj); resource != nil {
+				c.deleteCallback(resource)
+			}
+		},
+	}
+
+	return c.client.subscribe("declarations.inventory.saurient.io", func() cache.SharedIndexInformer {
+		return informerinventorysaurientiov1.NewDeclarationInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
+	}, internal)
+}
+
 func (c *declarationInventorySaurientV1Chainer) Subscribe() {
-	key := "declarations.inventory.saurient.io"
-	if _, ok := c.client.subscriptions.Load(key); !ok {
-		informer := informerinventorysaurientiov1.NewDeclarationInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
+	if _, err := c.informer(); err != nil {
+		logger.Errorf("Subscribe declarations.inventory.saurient.io: %v", err)
 	}
 }
 
@@ -18768,319 +16564,3350 @@ func (c *declarationInventorySaurientV1Chainer) Unsubscribe() {
 }
 
 func (c *declarationInventorySaurientV1Chainer) IsSubscribed() bool {
-	key := "declarations.inventory.saurient.io"
-	_, ok := c.client.subscriptions.Load(key)
+	_, ok := c.client.subscriptions.Load("declarations.inventory.saurient.io")
 	return ok
 }
 
-func (c *declarationInventorySaurientV1Chainer) addCallback(obj *InventoryDeclaration) {
+func (c *declarationInventorySaurientV1Chainer) addCallback(obj *baseinventorysaurientiov1.Declaration) {
 	parentDisplayName := helper.DefaultKey
 	if value, ok := obj.Labels["suppliers.inventory.saurient.io"]; ok {
 		parentDisplayName = value
 	}
 	parentHashName := helper.GetHashedName("suppliers.inventory.saurient.io", obj.Labels, parentDisplayName)
-	logger.Debugf("[addCallback] received for declarations.inventory.saurient.io name %s displayName %s parent suppliers.inventory.saurient.io name %s parentDisplayName %s", obj.Name, obj.DisplayName(), parentHashName, parentDisplayName)
+	logger.Debugf("[addCallback] received for declarations.inventory.saurient.io name %s parent suppliers.inventory.saurient.io name %s parentDisplayName %s", obj.Name, parentHashName, parentDisplayName)
 
 	c.client.children.AddChild("suppliers.inventory.saurient.io", parentHashName, "declarations.inventory.saurient.io", obj.Name)
 }
 
-func (c *declarationInventorySaurientV1Chainer) deleteCallback(obj *InventoryDeclaration) {
+func (c *declarationInventorySaurientV1Chainer) deleteCallback(obj *baseinventorysaurientiov1.Declaration) {
 	parentDisplayName := helper.DefaultKey
 	if value, ok := obj.Labels["suppliers.inventory.saurient.io"]; ok {
 		parentDisplayName = value
 	}
 	parentHashName := helper.GetHashedName("suppliers.inventory.saurient.io", obj.Labels, parentDisplayName)
-	logger.Debugf("[deleteCallback] received for declarations.inventory.saurient.io name %s displayName %s parent suppliers.inventory.saurient.io name %s parentDisplayName %s", obj.Name, obj.DisplayName(), parentHashName, parentDisplayName)
+	logger.Debugf("[deleteCallback] received for declarations.inventory.saurient.io name %s parent suppliers.inventory.saurient.io name %s parentDisplayName %s", obj.Name, parentHashName, parentDisplayName)
 
 	c.client.children.RemoveChild("suppliers.inventory.saurient.io", parentHashName, "declarations.inventory.saurient.io", obj.Name)
 }
 
-func (c *declarationInventorySaurientV1Chainer) RegisterEventHandler(addCB func(obj *InventoryDeclaration), updateCB func(oldObj, newObj *InventoryDeclaration), deleteCB func(obj *InventoryDeclaration)) (cache.ResourceEventHandlerRegistration, error) {
-	fmt.Println("RegisterEventHandler for InventoryDeclaration")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-	key := "declarations.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryDeclaration")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryDeclaration, so creating a new one")
-		informer = informerinventorysaurientiov1.NewDeclarationInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
+// eventResource unwraps deletion tombstones without copying. Internal hierarchy
+// bookkeeping only reads these objects; application callbacks use eventObject.
+func (c *declarationInventorySaurientV1Chainer) eventResource(obj interface{}) *baseinventorysaurientiov1.Declaration {
+	resource, ok := subscriptionObject(obj).(*baseinventorysaurientiov1.Declaration)
+	if !ok || resource == nil {
+		logger.Errorf("Ignoring invalid declarations.inventory.saurient.io notification: %T", obj)
+		return nil
 	}
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		AddFunc: func(obj interface{}) {
-			nc := &InventoryDeclaration{
-				client:      c.client,
-				Declaration: obj.(*baseinventorysaurientiov1.Declaration).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler AddFunc] Got Add event for declarations.inventory.saurient.io name %s", nc.Declaration.Name)
+	return resource
+}
 
-			var parent *InventorySupplier
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("suppliers.inventory.saurient.io", nc.Labels, nc.Labels["suppliers.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadSupplierByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-			if !c.client.children.IsChildExists("suppliers.inventory.saurient.io", parent.Name, "declarations.inventory.saurient.io", nc.Name) {
-				c.client.children.AddChild("suppliers.inventory.saurient.io", parent.Name, "declarations.inventory.saurient.io", nc.Name)
-			}
+// Every application callback receives its own copy of the cached object.
+func (c *declarationInventorySaurientV1Chainer) eventObject(obj interface{}) *InventoryDeclaration {
+	resource := c.eventResource(obj)
+	if resource == nil {
+		return nil
+	}
+	return &InventoryDeclaration{
+		client:      c.client,
+		Declaration: resource.DeepCopy(),
+	}
+}
 
-			addCB(nc)
-		},
+// Only the internal handler maintains hierarchy state, in informer event order.
+// A delayed application callback must never reapply an old hierarchy change.
+func (c *declarationInventorySaurientV1Chainer) eventHandlers(addCB func(*InventoryDeclaration), updateCB func(*InventoryDeclaration, *InventoryDeclaration), deleteCB func(*InventoryDeclaration)) cache.ResourceEventHandlerFuncs {
+	handler := cache.ResourceEventHandlerFuncs{}
+	if addCB != nil {
+		handler.AddFunc = func(obj interface{}) {
+			if node := c.eventObject(obj); node != nil {
+				addCB(node)
+			}
+		}
+	}
+	if updateCB != nil {
+		handler.UpdateFunc = func(oldObj, newObj interface{}) {
+			oldNode, newNode := c.eventObject(oldObj), c.eventObject(newObj)
+			if oldNode != nil && newNode != nil {
+				updateCB(oldNode, newNode)
+			}
+		}
+	}
+	if deleteCB != nil {
+		handler.DeleteFunc = func(obj interface{}) {
+			if node := c.eventObject(obj); node != nil {
+				deleteCB(node)
+			}
+		}
+	}
+	return handler
+}
 
-		UpdateFunc: func(oldObj, newObj interface{}) {
-			oldData := &InventoryDeclaration{
-				client:      c.client,
-				Declaration: oldObj.(*baseinventorysaurientiov1.Declaration).DeepCopy(),
-			}
-			newData := &InventoryDeclaration{
-				client:      c.client,
-				Declaration: newObj.(*baseinventorysaurientiov1.Declaration).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler UpdateFunc] Got Update event for declarations.inventory.saurient.io name %s old version %s new version %s", oldData.Declaration.Name, oldData.ResourceVersion, newData.ResourceVersion)
-			updateCB(oldData, newData)
-		},
-
-		DeleteFunc: func(obj interface{}) {
-			nc := &InventoryDeclaration{
-				client:      c.client,
-				Declaration: obj.(*baseinventorysaurientiov1.Declaration).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler DeleteFunc] Got Delete event for declarations.inventory.saurient.io name %s", nc.Declaration.Name)
-
-			var parent *InventorySupplier
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if errors.IsNotFound(err) {
-					break
-				} else if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("suppliers.inventory.saurient.io", nc.Labels, nc.Labels["suppliers.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadSupplierByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-
-			if c.client.children.IsChildExists("suppliers.inventory.saurient.io", parent.Name, "declarations.inventory.saurient.io", nc.Name) {
-				c.client.children.RemoveChild("suppliers.inventory.saurient.io", parent.Name, "declarations.inventory.saurient.io", nc.Name)
-			}
-
-			deleteCB(nc)
-		},
-	})
-	return registrationId, err
+func (c *declarationInventorySaurientV1Chainer) RegisterEventHandler(addCB func(obj *InventoryDeclaration), updateCB func(oldObj, newObj *InventoryDeclaration), deleteCB func(obj *InventoryDeclaration)) (cache.ResourceEventHandlerRegistration, error) {
+	informer, err := c.informer()
+	if err != nil {
+		return nil, err
+	}
+	return informer.AddEventHandler(c.eventHandlers(addCB, updateCB, deleteCB))
 }
 
 func (c *declarationInventorySaurientV1Chainer) RegisterAddCallback(cbfn func(obj *InventoryDeclaration)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterAddCallback] Received for InventoryDeclaration")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "declarations.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryDeclaration")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryDeclaration, so creating a new one")
-		informer = informerinventorysaurientiov1.NewDeclarationInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		AddFunc: func(obj interface{}) {
-			nc := &InventoryDeclaration{
-				client:      c.client,
-				Declaration: obj.(*baseinventorysaurientiov1.Declaration).DeepCopy(),
-			}
-			logger.Debugf("[RegisterAddCallback] Got Add event for declarations.inventory.saurient.io name %s", nc.Declaration.Name)
-
-			var parent *InventorySupplier
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("suppliers.inventory.saurient.io", nc.Labels, nc.Labels["suppliers.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadSupplierByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-
-			if !c.client.children.IsChildExists("suppliers.inventory.saurient.io", parent.Name, "declarations.inventory.saurient.io", nc.Name) {
-				c.client.children.AddChild("suppliers.inventory.saurient.io", parent.Name, "declarations.inventory.saurient.io", nc.Name)
-			}
-
-			cbfn(nc)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(cbfn, nil, nil)
 }
 
 func (c *declarationInventorySaurientV1Chainer) RegisterUpdateCallback(cbfn func(oldObj, newObj *InventoryDeclaration)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterUpdateCallback] Received for InventoryDeclaration")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "declarations.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryDeclaration")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryDeclaration, so creating a new one")
-		informer = informerinventorysaurientiov1.NewDeclarationInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		UpdateFunc: func(oldObj, newObj interface{}) {
-			oldData := &InventoryDeclaration{
-				client:      c.client,
-				Declaration: oldObj.(*baseinventorysaurientiov1.Declaration).DeepCopy(),
-			}
-			newData := &InventoryDeclaration{
-				client:      c.client,
-				Declaration: newObj.(*baseinventorysaurientiov1.Declaration).DeepCopy(),
-			}
-			logger.Debugf("[RegisterUpdateCallback] Got Update event for declarations.inventory.saurient.io name %s old version %s new version %s", oldData.Declaration.Name, oldData.ResourceVersion, newData.ResourceVersion)
-			cbfn(oldData, newData)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(nil, cbfn, nil)
 }
 
 func (c *declarationInventorySaurientV1Chainer) RegisterDeleteCallback(cbfn func(obj *InventoryDeclaration)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterDeleteCallback] Received for InventoryDeclaration")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
+	return c.RegisterEventHandler(nil, nil, cbfn)
+}
 
-	key := "declarations.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryDeclaration")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryDeclaration, so creating a new one")
-		informer = informerinventorysaurientiov1.NewDeclarationInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
+func (group *InventorySaurientV1) GetUtilitySetupChildrenMap() map[string]baseinventorysaurientiov1.Child {
+	return map[string]baseinventorysaurientiov1.Child{}
+}
 
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
+func (group *InventorySaurientV1) GetUtilitySetupChild(grp, kind, name string) baseinventorysaurientiov1.Child {
+	return baseinventorysaurientiov1.Child{
+		Group: grp,
+		Kind:  kind,
+		Name:  name,
+	}
+}
 
+// GetUtilitySetupByName returns object stored in the database under the hashedName which is a hash of display
+// name and parents names. Use it when you know hashed name of object.
+func (group *InventorySaurientV1) GetUtilitySetupByName(ctx context.Context, hashedName string) (*InventoryUtilitySetup, error) {
+	key := "utilitysetups.inventory.saurient.io"
+	if s, ok := group.client.subscriptions.Load(key); ok {
+		// Check if the object is in write cache.
+		resWrCache, inWrCache := s.(*subscription).WriteCacheObjects.Load(hashedName)
+		item, exists, _ := s.(*subscription).informer.GetStore().GetByKey(hashedName)
+		if exists {
+			logger.Debugf("[GetUtilitySetupByName] Object: %s exists in cache", hashedName)
+			resultCache, _ := item.(*baseinventorysaurientiov1.UtilitySetup)
+			subsCacheVersion, subsCacheVersionErr := strconv.Atoi(resultCache.ResourceVersion)
+			if subsCacheVersionErr != nil {
+				logger.Debugf("[GetUtilitySetupByName] Getting version of Object: %s failed with error %v", hashedName, subsCacheVersionErr)
+			}
+
+			writeCacheVersion := 0
+			var writeCacheVersionErr error
+			if inWrCache {
+				writeCacheVersion, writeCacheVersionErr = strconv.Atoi(resWrCache.(*baseinventorysaurientiov1.UtilitySetup).ResourceVersion)
+				if writeCacheVersionErr != nil {
+					logger.Debugf("[GetUtilitySetupByName] Getting version of Object: %s in write cache failed with error %v", hashedName, writeCacheVersionErr)
+				}
+			}
+
+			if !inWrCache || subsCacheVersion >= writeCacheVersion {
+				if inWrCache {
+					s.(*subscription).WriteCacheObjects.Delete(hashedName)
+				}
+				return &InventoryUtilitySetup{
+					client:       group.client,
+					UtilitySetup: resultCache.DeepCopy(),
+				}, nil
+			}
+		}
+		if inWrCache {
+			return &InventoryUtilitySetup{
+				client:       group.client,
+				UtilitySetup: resWrCache.(*baseinventorysaurientiov1.UtilitySetup).DeepCopy(),
+			}, nil
+		}
 	}
 
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		DeleteFunc: func(obj interface{}) {
-			nc := &InventoryDeclaration{
-				client:      c.client,
-				Declaration: obj.(*baseinventorysaurientiov1.Declaration).DeepCopy(),
-			}
-			logger.Debugf("[RegisterDeleteCallback] Got Delete event for declarations.inventory.saurient.io name %s", nc.Declaration.Name)
-
-			var parent *InventorySupplier
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if errors.IsNotFound(err) {
-					break
-				} else if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
+	retryCount := 0
+	for {
+		result, err := group.client.baseClient.
+			InventorySaurientV1().
+			UtilitySetups().Get(ctx, hashedName, metav1.GetOptions{})
+		if err == nil {
+			return &InventoryUtilitySetup{
+				client:       group.client,
+				UtilitySetup: result,
+			}, nil
+		} else if errors.IsNotFound(err) {
+			logger.Debugf("[GetUtilitySetupByName]: object %v not found", hashedName)
+			return nil, err
+		} else {
+			if errors.IsTimeout(err) || customerrors.Is(err, context.DeadlineExceeded) {
+				logger.Debugf("[Retry count: (%d) obj: %s ] %+v", retryCount, hashedName, err)
+				if retryCount == maxRetryCount {
+					logger.Errorf("Max retry exceed on Get UtilitySetups: %s", hashedName)
+					return nil, err
 				}
-				parent = p
+				retryCount += 1
+				time.Sleep(sleepTime * time.Second)
+			} else if customerrors.Is(err, context.Canceled) {
+				logger.Errorf("[GetUtilitySetupByName]: %+v", err)
+				return nil, context.Canceled
+			} else {
+				logger.Errorf("[GetUtilitySetupByName]: %+v", err)
+				return nil, err
+			}
+		}
+	}
+}
+
+// ForceReadUtilitySetupByName read object directly from the database under the hashedName which is a hash of display
+// name and parents names. Use it when you know hashed name of object.
+func (group *InventorySaurientV1) ForceReadUtilitySetupByName(ctx context.Context, hashedName string) (*InventoryUtilitySetup, error) {
+	logger.Debugf("[ForceReadUtilitySetupByName] Received object :%s to read from DB", hashedName)
+	retryCount := 0
+	for {
+		result, err := group.client.baseClient.
+			InventorySaurientV1().
+			UtilitySetups().Get(ctx, hashedName, metav1.GetOptions{})
+		if err != nil {
+			logger.Errorf("[ForceReadUtilitySetupByName] Failed to Get UtilitySetups: %+v", err)
+			if errors.IsTimeout(err) || customerrors.Is(err, context.DeadlineExceeded) {
+				logger.Errorf("[Retry Count: %d ] %+v", retryCount, err)
+				if retryCount == maxRetryCount {
+					logger.Errorf("Max Retry exceed on Get UtilitySetups: %s", hashedName)
+					return nil, err
+				}
+				retryCount += 1
+				time.Sleep(sleepTime * time.Second)
+			} else if customerrors.Is(err, context.Canceled) {
+				logger.Errorf("[ForceReadUtilitySetupByName]: %+v", err)
+				return nil, context.Canceled
+			} else {
+				logger.Errorf("[ForceReadUtilitySetupByName]: %+v", err)
+				return nil, err
+			}
+		} else {
+			logger.Debugf("[ForceReadUtilitySetupByName] Executed Successfully :%s", hashedName)
+			return &InventoryUtilitySetup{
+				client:       group.client,
+				UtilitySetup: result,
+			}, nil
+		}
+	}
+}
+
+// DeleteUtilitySetupByName deletes object stored in the database under the hashedName which is a hash of
+// display name and parents names. Use it when you know hashed name of object.
+func (group *InventorySaurientV1) DeleteUtilitySetupByName(ctx context.Context, hashedName string) (err error) {
+	logger.Debugf("[DeleteUtilitySetupByName] Received objectToDelete: %s", hashedName)
+	var (
+		retryCount int
+		result     *baseinventorysaurientiov1.UtilitySetup
+	)
+
+	retryCount = 0
+	for {
+		result, err = group.client.baseClient.
+			InventorySaurientV1().
+			UtilitySetups().Get(ctx, hashedName, metav1.GetOptions{})
+		if err != nil {
+			logger.Errorf("[DeleteUtilitySetupByName] Failed to get UtilitySetups: %+v", err)
+			if errors.IsTimeout(err) || customerrors.Is(err, context.DeadlineExceeded) {
+				logger.Debugf("[Retry count: (%d) obj: %s ] %+v", retryCount, hashedName, err)
+				if retryCount == maxRetryCount {
+					logger.Errorf("Max retry exceed on get UtilitySetups: %s", hashedName)
+					return err
+				}
+				retryCount += 1
+				time.Sleep(sleepTime * time.Second)
+			} else if customerrors.Is(err, context.Canceled) {
+				logger.Errorf("[DeleteUtilitySetupByName] context canceled: %s", hashedName)
+				return context.Canceled
+			} else if errors.IsNotFound(err) {
+				logger.Errorf("[DeleteUtilitySetupByName] Object: %s not found", hashedName)
 				break
+			} else {
+				logger.Errorf("[DeleteUtilitySetupByName] Object: %s unexpected error: %+v", hashedName, err)
+				return err
 			}
+		} else {
+			break
+		}
+	}
 
-			if parent == nil {
-				hashedName := helper.GetHashedName("suppliers.inventory.saurient.io", nc.Labels, nc.Labels["suppliers.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadSupplierByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
+	if result == nil {
+		return err
+	}
 
-					panic("error occurred while fetching parent " + err.Error())
+	retryCount = 0
+	for {
+		err = group.client.baseClient.
+			InventorySaurientV1().
+			UtilitySetups().Delete(ctx, hashedName, metav1.DeleteOptions{})
+		if err != nil {
+			logger.Errorf("[DeleteUtilitySetupByName] failed to delete UtilitySetups: %+v", err)
+			if errors.IsTimeout(err) || customerrors.Is(err, context.DeadlineExceeded) {
+				logger.Debugf("[Retry count: (%d) obj: %s ] %+v", retryCount, hashedName, err)
+				if retryCount == maxRetryCount {
+					logger.Errorf("Max retry exceed on delete UtilitySetups: %s", hashedName)
+					return err
 				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
+				retryCount += 1
+				time.Sleep(sleepTime * time.Second)
+			} else if customerrors.Is(err, context.Canceled) {
+				logger.Errorf("[DeleteUtilitySetupByName]: context canceled: %s", hashedName)
+				return context.Canceled
+			} else if errors.IsNotFound(err) {
+				logger.Errorf("[DeleteUtilitySetupByName] Object: %s not found", hashedName)
+				break
+			} else {
+				logger.Errorf("[DeleteUtilitySetupByName] Object: %s unexpected error: %+v", hashedName, err)
+				return err
 			}
-			if c.client.children.IsChildExists("suppliers.inventory.saurient.io", parent.Name, "declarations.inventory.saurient.io", nc.Name) {
-				c.client.children.RemoveChild("suppliers.inventory.saurient.io", parent.Name, "declarations.inventory.saurient.io", nc.Name)
+		} else {
+			if s, ok := group.client.subscriptions.Load("utilitysetups.inventory.saurient.io"); ok {
+				s.(*subscription).WriteCacheObjects.Delete(hashedName)
 			}
+			break
+		}
+	}
+	// Get Parent Node and check if gvk present before patch
 
-			cbfn(nc)
+	logger.Debugf("[DeleteUtilitySetupByName] Get parent details for object: %s", hashedName)
+	// var patch Patch
+	parents := result.GetLabels()
+	if parents == nil {
+		parents = make(map[string]string)
+	}
+	parentName, ok := parents["tenants.inventory.saurient.io"]
+	if !ok {
+		parentName = helper.DefaultKey
+	}
+	if result.GetLabels() != nil {
+		if parents[common.IsNameHashedLabel] == "true" {
+			parentName = helper.GetHashedName("tenants.inventory.saurient.io", parents, parentName)
+		}
+	} else {
+		parentName = helper.GetHashedName("tenants.inventory.saurient.io", parents, parentName)
+	}
+	group.client.children.RemoveChild("tenants.inventory.saurient.io", parentName, "utilitysetups.inventory.saurient.io", hashedName)
+
+	return nil
+}
+
+// CreateUtilitySetupByName creates object in the database without hashing the name.
+// Use it directly ONLY when objToCreate.Name is hashed name of the object.
+func (group *InventorySaurientV1) CreateUtilitySetupByName(ctx context.Context,
+	objToCreate *baseinventorysaurientiov1.UtilitySetup) (*InventoryUtilitySetup, error) {
+	logger.Debugf("[CreateUtilitySetupByName] Received objToCreate: %s", objToCreate.GetName())
+	if objToCreate.GetLabels() == nil {
+		objToCreate.Labels = make(map[string]string)
+	}
+	if _, ok := objToCreate.Labels[common.DisplayNameLabel]; !ok {
+		objToCreate.Labels[common.DisplayNameLabel] = objToCreate.GetName()
+	}
+
+	var (
+		retryCount int
+		result     *baseinventorysaurientiov1.UtilitySetup
+		err        error
+	)
+	retryCount = 0
+	for {
+		result, err = group.client.baseClient.
+			InventorySaurientV1().
+			UtilitySetups().Create(ctx, objToCreate, metav1.CreateOptions{})
+		if err != nil {
+			logger.Errorf("[CreateUtilitySetupByName] Failed to create UtilitySetup: %s, error: %+v", objToCreate.GetName(), err)
+			if errors.IsTimeout(err) || customerrors.Is(err, context.DeadlineExceeded) {
+				logger.Debugf("[Retry count: (%d) obj: %s ] %+v", retryCount, objToCreate.GetName(), err)
+				if retryCount == maxRetryCount {
+					logger.Errorf("Max retry exceed on create UtilitySetup: %s", objToCreate.GetName())
+					return nil, err
+				}
+				retryCount += 1
+				time.Sleep(sleepTime * time.Second)
+			} else if customerrors.Is(err, context.Canceled) {
+				logger.Errorf("[CreateUtilitySetupByName] context canceled while creating UtilitySetup: %s", objToCreate.GetName())
+				return nil, context.Canceled
+			} else if errors.IsAlreadyExists(err) {
+				logger.Debugf("[CreateUtilitySetupByName] UtilitySetup: %s already exists, error: %+v", objToCreate.GetName(), err)
+				result, err = group.client.baseClient.InventorySaurientV1().UtilitySetups().Get(ctx, objToCreate.GetName(), metav1.GetOptions{})
+				if err != nil {
+					logger.Fatalf("[CreateUtilitySetupByName] Unable to Get UtilitySetup %s after it was flagged as already exists, error: %+v", objToCreate.GetName(), err)
+				}
+				break
+			} else {
+				logger.Errorf("[CreateUtilitySetupByName] found unexpected error while creating UtilitySetup: %s, error: %+v", objToCreate.GetName(), err)
+				return nil, err
+			}
+		} else {
+			logger.Debugf("[CreateUtilitySetupByName] UtilitySetup: %s created successfully", objToCreate.GetName())
+			if s, ok := group.client.subscriptions.Load("utilitysetups.inventory.saurient.io"); ok {
+				logger.Debugf("[CreateUtilitySetupByName] UtilitySetup: %s stored in wr-cache", objToCreate.GetName())
+				s.(*subscription).WriteCacheObjects.Store(objToCreate.GetName(), result)
+			}
+			break
+		}
+	}
+
+	parentName, ok := objToCreate.GetLabels()["tenants.inventory.saurient.io"]
+	if !ok {
+		parentName = helper.DefaultKey
+	}
+	parentHashedName := helper.GetHashedName("tenants.inventory.saurient.io", objToCreate.GetLabels(), parentName)
+
+	group.client.children.AddChild("tenants.inventory.saurient.io", parentHashedName, "utilitysetups.inventory.saurient.io", objToCreate.Name)
+
+	logger.Debugf("[CreateUtilitySetupByName] Executed Successfully: %s", objToCreate.GetName())
+	return &InventoryUtilitySetup{
+		client:       group.client,
+		UtilitySetup: result,
+	}, nil
+}
+
+// UpdateUtilitySetupByName updates object stored in the database under the hashedName which is a hash of
+// display name and parents names.
+func (group *InventorySaurientV1) UpdateUtilitySetupByName(ctx context.Context,
+	objToUpdate *baseinventorysaurientiov1.UtilitySetup) (*InventoryUtilitySetup, error) {
+	logger.Debugf("[UpdateUtilitySetupByName] Received objToUpdate: %s", objToUpdate.GetName())
+
+	var patch Patch
+
+	if objToUpdate.Annotations != nil || objToUpdate.Labels != nil {
+		current, err := group.client.Inventory().GetUtilitySetupByName(ctx, objToUpdate.Name)
+		if err != nil {
+			return nil, err
+		}
+
+		if objToUpdate.Annotations != nil {
+			if current.Annotations[ownershipAnnotation] != "" {
+				objToUpdate.Annotations[ownershipAnnotation] = current.Annotations[ownershipAnnotation]
+			}
+			patch = append(patch, PatchOp{
+				Op:    "replace",
+				Path:  "/metadata/annotations",
+				Value: objToUpdate.Annotations,
+			})
+		}
+
+		if objToUpdate.Labels != nil {
+			parentsList := helper.GetCRDParentsMap()["utilitysetups.inventory.saurient.io"]
+			for _, k := range parentsList {
+				objToUpdate.Labels[k] = current.Labels[k]
+			}
+			objToUpdate.Labels[common.IsNameHashedLabel] = current.Labels[common.IsNameHashedLabel]
+			objToUpdate.Labels[common.DisplayNameLabel] = current.Labels[common.DisplayNameLabel]
+			patch = append(patch, PatchOp{
+				Op:    "replace",
+				Path:  "/metadata/labels",
+				Value: objToUpdate.Labels,
+			})
+		}
+		patch = append(patch, PatchOp{
+			Op:    "replace",
+			Path:  "/metadata/finalizers",
+			Value: objToUpdate.Finalizers,
+		})
+	}
+
+	var rt reflect.Type
+
+	rt = reflect.TypeOf(objToUpdate.Spec.RecordID)
+	if rt.Kind() == reflect.Slice || rt.Kind() == reflect.Array || rt.Kind() == reflect.Map {
+		if !reflect.ValueOf(objToUpdate.Spec.RecordID).IsNil() {
+			patchValueRecordID := objToUpdate.Spec.RecordID
+			patchOpRecordID := PatchOp{
+				Op:    "replace",
+				Path:  "/spec/recordID",
+				Value: patchValueRecordID,
+			}
+			patch = append(patch, patchOpRecordID)
+		}
+	} else {
+		patchValueRecordID := objToUpdate.Spec.RecordID
+		patchOpRecordID := PatchOp{
+			Op:    "replace",
+			Path:  "/spec/recordID",
+			Value: patchValueRecordID,
+		}
+		patch = append(patch, patchOpRecordID)
+	}
+
+	rt = reflect.TypeOf(objToUpdate.Spec.TenantID)
+	if rt.Kind() == reflect.Slice || rt.Kind() == reflect.Array || rt.Kind() == reflect.Map {
+		if !reflect.ValueOf(objToUpdate.Spec.TenantID).IsNil() {
+			patchValueTenantID := objToUpdate.Spec.TenantID
+			patchOpTenantID := PatchOp{
+				Op:    "replace",
+				Path:  "/spec/tenant_id",
+				Value: patchValueTenantID,
+			}
+			patch = append(patch, patchOpTenantID)
+		}
+	} else {
+		patchValueTenantID := objToUpdate.Spec.TenantID
+		patchOpTenantID := PatchOp{
+			Op:    "replace",
+			Path:  "/spec/tenant_id",
+			Value: patchValueTenantID,
+		}
+		patch = append(patch, patchOpTenantID)
+	}
+
+	rt = reflect.TypeOf(objToUpdate.Spec.FacilityID)
+	if rt.Kind() == reflect.Slice || rt.Kind() == reflect.Array || rt.Kind() == reflect.Map {
+		if !reflect.ValueOf(objToUpdate.Spec.FacilityID).IsNil() {
+			patchValueFacilityID := objToUpdate.Spec.FacilityID
+			patchOpFacilityID := PatchOp{
+				Op:    "replace",
+				Path:  "/spec/facility_id",
+				Value: patchValueFacilityID,
+			}
+			patch = append(patch, patchOpFacilityID)
+		}
+	} else {
+		patchValueFacilityID := objToUpdate.Spec.FacilityID
+		patchOpFacilityID := PatchOp{
+			Op:    "replace",
+			Path:  "/spec/facility_id",
+			Value: patchValueFacilityID,
+		}
+		patch = append(patch, patchOpFacilityID)
+	}
+
+	rt = reflect.TypeOf(objToUpdate.Spec.Revision)
+	if rt.Kind() == reflect.Slice || rt.Kind() == reflect.Array || rt.Kind() == reflect.Map {
+		if !reflect.ValueOf(objToUpdate.Spec.Revision).IsNil() {
+			patchValueRevision := objToUpdate.Spec.Revision
+			patchOpRevision := PatchOp{
+				Op:    "replace",
+				Path:  "/spec/revision",
+				Value: patchValueRevision,
+			}
+			patch = append(patch, patchOpRevision)
+		}
+	} else {
+		patchValueRevision := objToUpdate.Spec.Revision
+		patchOpRevision := PatchOp{
+			Op:    "replace",
+			Path:  "/spec/revision",
+			Value: patchValueRevision,
+		}
+		patch = append(patch, patchOpRevision)
+	}
+
+	rt = reflect.TypeOf(objToUpdate.Spec.UpdatedBy)
+	if rt.Kind() == reflect.Slice || rt.Kind() == reflect.Array || rt.Kind() == reflect.Map {
+		if !reflect.ValueOf(objToUpdate.Spec.UpdatedBy).IsNil() {
+			patchValueUpdatedBy := objToUpdate.Spec.UpdatedBy
+			patchOpUpdatedBy := PatchOp{
+				Op:    "replace",
+				Path:  "/spec/updated_by",
+				Value: patchValueUpdatedBy,
+			}
+			patch = append(patch, patchOpUpdatedBy)
+		}
+	} else {
+		patchValueUpdatedBy := objToUpdate.Spec.UpdatedBy
+		patchOpUpdatedBy := PatchOp{
+			Op:    "replace",
+			Path:  "/spec/updated_by",
+			Value: patchValueUpdatedBy,
+		}
+		patch = append(patch, patchOpUpdatedBy)
+	}
+
+	rt = reflect.TypeOf(objToUpdate.Spec.UpdatedAt)
+	if rt.Kind() == reflect.Slice || rt.Kind() == reflect.Array || rt.Kind() == reflect.Map {
+		if !reflect.ValueOf(objToUpdate.Spec.UpdatedAt).IsNil() {
+			patchValueUpdatedAt := objToUpdate.Spec.UpdatedAt
+			patchOpUpdatedAt := PatchOp{
+				Op:    "replace",
+				Path:  "/spec/updated_at",
+				Value: patchValueUpdatedAt,
+			}
+			patch = append(patch, patchOpUpdatedAt)
+		}
+	} else {
+		patchValueUpdatedAt := objToUpdate.Spec.UpdatedAt
+		patchOpUpdatedAt := PatchOp{
+			Op:    "replace",
+			Path:  "/spec/updated_at",
+			Value: patchValueUpdatedAt,
+		}
+		patch = append(patch, patchOpUpdatedAt)
+	}
+
+	rt = reflect.TypeOf(objToUpdate.Spec.Industry)
+	if rt.Kind() == reflect.Slice || rt.Kind() == reflect.Array || rt.Kind() == reflect.Map {
+		if !reflect.ValueOf(objToUpdate.Spec.Industry).IsNil() {
+			patchValueIndustry := objToUpdate.Spec.Industry
+			patchOpIndustry := PatchOp{
+				Op:    "replace",
+				Path:  "/spec/industry",
+				Value: patchValueIndustry,
+			}
+			patch = append(patch, patchOpIndustry)
+		}
+	} else {
+		patchValueIndustry := objToUpdate.Spec.Industry
+		patchOpIndustry := PatchOp{
+			Op:    "replace",
+			Path:  "/spec/industry",
+			Value: patchValueIndustry,
+		}
+		patch = append(patch, patchOpIndustry)
+	}
+
+	rt = reflect.TypeOf(objToUpdate.Spec.Utilities)
+	if rt.Kind() == reflect.Slice || rt.Kind() == reflect.Array || rt.Kind() == reflect.Map {
+		if !reflect.ValueOf(objToUpdate.Spec.Utilities).IsNil() {
+			patchValueUtilities := objToUpdate.Spec.Utilities
+			patchOpUtilities := PatchOp{
+				Op:    "replace",
+				Path:  "/spec/utilities",
+				Value: patchValueUtilities,
+			}
+			patch = append(patch, patchOpUtilities)
+		}
+	} else {
+		patchValueUtilities := objToUpdate.Spec.Utilities
+		patchOpUtilities := PatchOp{
+			Op:    "replace",
+			Path:  "/spec/utilities",
+			Value: patchValueUtilities,
+		}
+		patch = append(patch, patchOpUtilities)
+	}
+
+	marshaled, err := patch.Marshal()
+	if err != nil {
+		return nil, err
+	}
+
+	var (
+		result *baseinventorysaurientiov1.UtilitySetup
+	)
+	newCtx := context.TODO()
+	retryCount := 0
+	for {
+		result, err = group.client.baseClient.
+			InventorySaurientV1().
+			UtilitySetups().Patch(newCtx, objToUpdate.GetName(), types.JSONPatchType, marshaled, metav1.PatchOptions{}, "")
+		if err != nil {
+			logger.Errorf("[UpdateUtilitySetupByName] Failed to patch UtilitySetup %s with error: %+v", objToUpdate.GetName(), err)
+			if errors.IsTimeout(err) || customerrors.Is(err, context.DeadlineExceeded) {
+				logger.Debugf("[Retry count: (%d) obj: %s ] %+v", retryCount, objToUpdate.GetName(), err)
+				if retryCount == maxRetryCount {
+					logger.Errorf("Max retry exceed on patching: %s", objToUpdate.GetName())
+					logger.Debugf("Trigger UtilitySetup Delete: %s", objToUpdate.GetName())
+					delErr := group.DeleteUtilitySetupByName(newCtx, objToUpdate.GetName())
+					if delErr != nil {
+						logger.Debugf("Error occur while deleting UtilitySetup: %s", objToUpdate.GetName())
+						return nil, delErr
+					}
+					logger.Debugf("UtilitySetup deleted: %s", objToUpdate.GetName())
+					return nil, err
+				}
+				retryCount += 1
+				time.Sleep(sleepTime * time.Second)
+			} else if customerrors.Is(err, context.Canceled) {
+				logger.Errorf("[UpdateUtilitySetupByName]: context canceled: %s", objToUpdate.GetName())
+				return nil, context.Canceled
+			} else {
+				logger.Errorf("[UpdateUtilitySetupByName] Object: %s unexpected error: %+v", objToUpdate.GetName(), err)
+				logger.Debugf("Trigger UtilitySetup Delete: %s", objToUpdate.GetName())
+				delErr := group.DeleteUtilitySetupByName(newCtx, objToUpdate.GetName())
+				if delErr != nil {
+					logger.Debugf("Error occur while deleting UtilitySetup: %+v", objToUpdate.GetName())
+					return nil, delErr
+				}
+				logger.Debugf("UtilitySetup Deleted: %s", objToUpdate.GetName())
+				return nil, err
+			}
+		} else {
+			logger.Debugf("[UpdateUtilitySetupByName] Patch UtilitySetup Success :%s", objToUpdate.GetName())
+			if s, ok := group.client.subscriptions.Load("utilitysetups.inventory.saurient.io"); ok {
+				logger.Debugf("[UpdateUtilitySetupByName] %s stored in wr-cache", objToUpdate.GetName())
+				s.(*subscription).WriteCacheObjects.Store(objToUpdate.GetName(), result)
+			}
+			break
+		}
+	}
+	logger.Debugf("[UpdateUtilitySetupByName] Executed Successfully %s", objToUpdate.GetName())
+	return &InventoryUtilitySetup{
+		client:       group.client,
+		UtilitySetup: result,
+	}, nil
+}
+
+// ListUtilitySetups returns slice of all existing objects of this type. Selectors can be provided in opts parameter.
+func (group *InventorySaurientV1) ListUtilitySetups(ctx context.Context,
+	opts metav1.ListOptions) (result []*InventoryUtilitySetup, err error) {
+	key := "utilitysetups.inventory.saurient.io"
+	if s, ok := group.client.subscriptions.Load(key); ok && s.(*subscription).informer.HasSynced() {
+		items := s.(*subscription).informer.GetStore().List()
+		result = make([]*InventoryUtilitySetup, len(items))
+		for k, v := range items {
+			item, _ := v.(*baseinventorysaurientiov1.UtilitySetup)
+			result[k] = &InventoryUtilitySetup{
+				client:       group.client,
+				UtilitySetup: item.DeepCopy(),
+			}
+		}
+	} else {
+		list, err := group.client.baseClient.InventorySaurientV1().
+			UtilitySetups().List(ctx, opts)
+		if err != nil {
+			return nil, err
+		}
+		result = make([]*InventoryUtilitySetup, len(list.Items))
+		for k, v := range list.Items {
+			item := v
+			result[k] = &InventoryUtilitySetup{
+				client:       group.client,
+				UtilitySetup: &item,
+			}
+		}
+	}
+	return
+}
+
+type InventoryUtilitySetup struct {
+	client *Clientset
+	*baseinventorysaurientiov1.UtilitySetup
+}
+
+// Delete removes obj and all it's children from the database.
+func (obj *InventoryUtilitySetup) Delete(ctx context.Context) error {
+	err := obj.client.Inventory().DeleteUtilitySetupByName(ctx, obj.GetName())
+	if err != nil {
+		return err
+	}
+	obj.UtilitySetup = nil
+	return nil
+}
+
+// Update updates spec of object in database. Children and Link can not be updated using this function.
+func (obj *InventoryUtilitySetup) Update(ctx context.Context) error {
+	result, err := obj.client.Inventory().UpdateUtilitySetupByName(ctx, obj.UtilitySetup)
+	if err != nil {
+		return err
+	}
+	obj.UtilitySetup = result.UtilitySetup
+	return nil
+}
+
+func (obj *InventoryUtilitySetup) GetParent(ctx context.Context) (result *InventoryTenant, err error) {
+	hashedName := helper.GetHashedName("tenants.inventory.saurient.io", obj.Labels, obj.Labels["tenants.inventory.saurient.io"])
+	logger.Debugf("[GetParent] Get parent of InventoryUtilitySetup name %s [labels %#v] of parent type tenants.inventory.saurient.io and name %s", obj.Name, obj.Labels, hashedName)
+	return obj.client.Inventory().GetTenantByName(ctx, hashedName)
+}
+
+type utilitysetupInventorySaurientV1Chainer struct {
+	client       *Clientset
+	name         string
+	parentLabels map[string]string
+}
+
+// informer shares one watch and one set of hierarchy handlers per client/resource.
+func (c *utilitysetupInventorySaurientV1Chainer) informer() (cache.SharedIndexInformer, error) {
+	var internal cache.ResourceEventHandler
+
+	internal = cache.ResourceEventHandlerFuncs{
+		AddFunc: func(obj interface{}) {
+			if resource := c.eventResource(obj); resource != nil {
+				c.addCallback(resource)
+			}
 		},
-	})
+		DeleteFunc: func(obj interface{}) {
+			if resource := c.eventResource(obj); resource != nil {
+				c.deleteCallback(resource)
+			}
+		},
+	}
 
-	return registrationId, err
+	return c.client.subscribe("utilitysetups.inventory.saurient.io", func() cache.SharedIndexInformer {
+		return informerinventorysaurientiov1.NewUtilitySetupInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
+	}, internal)
+}
+
+func (c *utilitysetupInventorySaurientV1Chainer) Subscribe() {
+	if _, err := c.informer(); err != nil {
+		logger.Errorf("Subscribe utilitysetups.inventory.saurient.io: %v", err)
+	}
+}
+
+func (c *utilitysetupInventorySaurientV1Chainer) Unsubscribe() {
+	c.client.unsubscribe("utilitysetups.inventory.saurient.io")
+}
+
+func (c *utilitysetupInventorySaurientV1Chainer) IsSubscribed() bool {
+	_, ok := c.client.subscriptions.Load("utilitysetups.inventory.saurient.io")
+	return ok
+}
+
+func (c *utilitysetupInventorySaurientV1Chainer) addCallback(obj *baseinventorysaurientiov1.UtilitySetup) {
+	parentDisplayName := helper.DefaultKey
+	if value, ok := obj.Labels["tenants.inventory.saurient.io"]; ok {
+		parentDisplayName = value
+	}
+	parentHashName := helper.GetHashedName("tenants.inventory.saurient.io", obj.Labels, parentDisplayName)
+	logger.Debugf("[addCallback] received for utilitysetups.inventory.saurient.io name %s parent tenants.inventory.saurient.io name %s parentDisplayName %s", obj.Name, parentHashName, parentDisplayName)
+
+	c.client.children.AddChild("tenants.inventory.saurient.io", parentHashName, "utilitysetups.inventory.saurient.io", obj.Name)
+}
+
+func (c *utilitysetupInventorySaurientV1Chainer) deleteCallback(obj *baseinventorysaurientiov1.UtilitySetup) {
+	parentDisplayName := helper.DefaultKey
+	if value, ok := obj.Labels["tenants.inventory.saurient.io"]; ok {
+		parentDisplayName = value
+	}
+	parentHashName := helper.GetHashedName("tenants.inventory.saurient.io", obj.Labels, parentDisplayName)
+	logger.Debugf("[deleteCallback] received for utilitysetups.inventory.saurient.io name %s parent tenants.inventory.saurient.io name %s parentDisplayName %s", obj.Name, parentHashName, parentDisplayName)
+
+	c.client.children.RemoveChild("tenants.inventory.saurient.io", parentHashName, "utilitysetups.inventory.saurient.io", obj.Name)
+}
+
+// eventResource unwraps deletion tombstones without copying. Internal hierarchy
+// bookkeeping only reads these objects; application callbacks use eventObject.
+func (c *utilitysetupInventorySaurientV1Chainer) eventResource(obj interface{}) *baseinventorysaurientiov1.UtilitySetup {
+	resource, ok := subscriptionObject(obj).(*baseinventorysaurientiov1.UtilitySetup)
+	if !ok || resource == nil {
+		logger.Errorf("Ignoring invalid utilitysetups.inventory.saurient.io notification: %T", obj)
+		return nil
+	}
+	return resource
+}
+
+// Every application callback receives its own copy of the cached object.
+func (c *utilitysetupInventorySaurientV1Chainer) eventObject(obj interface{}) *InventoryUtilitySetup {
+	resource := c.eventResource(obj)
+	if resource == nil {
+		return nil
+	}
+	return &InventoryUtilitySetup{
+		client:       c.client,
+		UtilitySetup: resource.DeepCopy(),
+	}
+}
+
+// Only the internal handler maintains hierarchy state, in informer event order.
+// A delayed application callback must never reapply an old hierarchy change.
+func (c *utilitysetupInventorySaurientV1Chainer) eventHandlers(addCB func(*InventoryUtilitySetup), updateCB func(*InventoryUtilitySetup, *InventoryUtilitySetup), deleteCB func(*InventoryUtilitySetup)) cache.ResourceEventHandlerFuncs {
+	handler := cache.ResourceEventHandlerFuncs{}
+	if addCB != nil {
+		handler.AddFunc = func(obj interface{}) {
+			if node := c.eventObject(obj); node != nil {
+				addCB(node)
+			}
+		}
+	}
+	if updateCB != nil {
+		handler.UpdateFunc = func(oldObj, newObj interface{}) {
+			oldNode, newNode := c.eventObject(oldObj), c.eventObject(newObj)
+			if oldNode != nil && newNode != nil {
+				updateCB(oldNode, newNode)
+			}
+		}
+	}
+	if deleteCB != nil {
+		handler.DeleteFunc = func(obj interface{}) {
+			if node := c.eventObject(obj); node != nil {
+				deleteCB(node)
+			}
+		}
+	}
+	return handler
+}
+
+func (c *utilitysetupInventorySaurientV1Chainer) RegisterEventHandler(addCB func(obj *InventoryUtilitySetup), updateCB func(oldObj, newObj *InventoryUtilitySetup), deleteCB func(obj *InventoryUtilitySetup)) (cache.ResourceEventHandlerRegistration, error) {
+	informer, err := c.informer()
+	if err != nil {
+		return nil, err
+	}
+	return informer.AddEventHandler(c.eventHandlers(addCB, updateCB, deleteCB))
+}
+
+func (c *utilitysetupInventorySaurientV1Chainer) RegisterAddCallback(cbfn func(obj *InventoryUtilitySetup)) (cache.ResourceEventHandlerRegistration, error) {
+	return c.RegisterEventHandler(cbfn, nil, nil)
+}
+
+func (c *utilitysetupInventorySaurientV1Chainer) RegisterUpdateCallback(cbfn func(oldObj, newObj *InventoryUtilitySetup)) (cache.ResourceEventHandlerRegistration, error) {
+	return c.RegisterEventHandler(nil, cbfn, nil)
+}
+
+func (c *utilitysetupInventorySaurientV1Chainer) RegisterDeleteCallback(cbfn func(obj *InventoryUtilitySetup)) (cache.ResourceEventHandlerRegistration, error) {
+	return c.RegisterEventHandler(nil, nil, cbfn)
+}
+
+func (group *InventorySaurientV1) GetFacilityAssetChildrenMap() map[string]baseinventorysaurientiov1.Child {
+	return map[string]baseinventorysaurientiov1.Child{}
+}
+
+func (group *InventorySaurientV1) GetFacilityAssetChild(grp, kind, name string) baseinventorysaurientiov1.Child {
+	return baseinventorysaurientiov1.Child{
+		Group: grp,
+		Kind:  kind,
+		Name:  name,
+	}
+}
+
+// GetFacilityAssetByName returns object stored in the database under the hashedName which is a hash of display
+// name and parents names. Use it when you know hashed name of object.
+func (group *InventorySaurientV1) GetFacilityAssetByName(ctx context.Context, hashedName string) (*InventoryFacilityAsset, error) {
+	key := "facilityassets.inventory.saurient.io"
+	if s, ok := group.client.subscriptions.Load(key); ok {
+		// Check if the object is in write cache.
+		resWrCache, inWrCache := s.(*subscription).WriteCacheObjects.Load(hashedName)
+		item, exists, _ := s.(*subscription).informer.GetStore().GetByKey(hashedName)
+		if exists {
+			logger.Debugf("[GetFacilityAssetByName] Object: %s exists in cache", hashedName)
+			resultCache, _ := item.(*baseinventorysaurientiov1.FacilityAsset)
+			subsCacheVersion, subsCacheVersionErr := strconv.Atoi(resultCache.ResourceVersion)
+			if subsCacheVersionErr != nil {
+				logger.Debugf("[GetFacilityAssetByName] Getting version of Object: %s failed with error %v", hashedName, subsCacheVersionErr)
+			}
+
+			writeCacheVersion := 0
+			var writeCacheVersionErr error
+			if inWrCache {
+				writeCacheVersion, writeCacheVersionErr = strconv.Atoi(resWrCache.(*baseinventorysaurientiov1.FacilityAsset).ResourceVersion)
+				if writeCacheVersionErr != nil {
+					logger.Debugf("[GetFacilityAssetByName] Getting version of Object: %s in write cache failed with error %v", hashedName, writeCacheVersionErr)
+				}
+			}
+
+			if !inWrCache || subsCacheVersion >= writeCacheVersion {
+				if inWrCache {
+					s.(*subscription).WriteCacheObjects.Delete(hashedName)
+				}
+				return &InventoryFacilityAsset{
+					client:        group.client,
+					FacilityAsset: resultCache.DeepCopy(),
+				}, nil
+			}
+		}
+		if inWrCache {
+			return &InventoryFacilityAsset{
+				client:        group.client,
+				FacilityAsset: resWrCache.(*baseinventorysaurientiov1.FacilityAsset).DeepCopy(),
+			}, nil
+		}
+	}
+
+	retryCount := 0
+	for {
+		result, err := group.client.baseClient.
+			InventorySaurientV1().
+			FacilityAssets().Get(ctx, hashedName, metav1.GetOptions{})
+		if err == nil {
+			return &InventoryFacilityAsset{
+				client:        group.client,
+				FacilityAsset: result,
+			}, nil
+		} else if errors.IsNotFound(err) {
+			logger.Debugf("[GetFacilityAssetByName]: object %v not found", hashedName)
+			return nil, err
+		} else {
+			if errors.IsTimeout(err) || customerrors.Is(err, context.DeadlineExceeded) {
+				logger.Debugf("[Retry count: (%d) obj: %s ] %+v", retryCount, hashedName, err)
+				if retryCount == maxRetryCount {
+					logger.Errorf("Max retry exceed on Get FacilityAssets: %s", hashedName)
+					return nil, err
+				}
+				retryCount += 1
+				time.Sleep(sleepTime * time.Second)
+			} else if customerrors.Is(err, context.Canceled) {
+				logger.Errorf("[GetFacilityAssetByName]: %+v", err)
+				return nil, context.Canceled
+			} else {
+				logger.Errorf("[GetFacilityAssetByName]: %+v", err)
+				return nil, err
+			}
+		}
+	}
+}
+
+// ForceReadFacilityAssetByName read object directly from the database under the hashedName which is a hash of display
+// name and parents names. Use it when you know hashed name of object.
+func (group *InventorySaurientV1) ForceReadFacilityAssetByName(ctx context.Context, hashedName string) (*InventoryFacilityAsset, error) {
+	logger.Debugf("[ForceReadFacilityAssetByName] Received object :%s to read from DB", hashedName)
+	retryCount := 0
+	for {
+		result, err := group.client.baseClient.
+			InventorySaurientV1().
+			FacilityAssets().Get(ctx, hashedName, metav1.GetOptions{})
+		if err != nil {
+			logger.Errorf("[ForceReadFacilityAssetByName] Failed to Get FacilityAssets: %+v", err)
+			if errors.IsTimeout(err) || customerrors.Is(err, context.DeadlineExceeded) {
+				logger.Errorf("[Retry Count: %d ] %+v", retryCount, err)
+				if retryCount == maxRetryCount {
+					logger.Errorf("Max Retry exceed on Get FacilityAssets: %s", hashedName)
+					return nil, err
+				}
+				retryCount += 1
+				time.Sleep(sleepTime * time.Second)
+			} else if customerrors.Is(err, context.Canceled) {
+				logger.Errorf("[ForceReadFacilityAssetByName]: %+v", err)
+				return nil, context.Canceled
+			} else {
+				logger.Errorf("[ForceReadFacilityAssetByName]: %+v", err)
+				return nil, err
+			}
+		} else {
+			logger.Debugf("[ForceReadFacilityAssetByName] Executed Successfully :%s", hashedName)
+			return &InventoryFacilityAsset{
+				client:        group.client,
+				FacilityAsset: result,
+			}, nil
+		}
+	}
+}
+
+// DeleteFacilityAssetByName deletes object stored in the database under the hashedName which is a hash of
+// display name and parents names. Use it when you know hashed name of object.
+func (group *InventorySaurientV1) DeleteFacilityAssetByName(ctx context.Context, hashedName string) (err error) {
+	logger.Debugf("[DeleteFacilityAssetByName] Received objectToDelete: %s", hashedName)
+	var (
+		retryCount int
+		result     *baseinventorysaurientiov1.FacilityAsset
+	)
+
+	retryCount = 0
+	for {
+		result, err = group.client.baseClient.
+			InventorySaurientV1().
+			FacilityAssets().Get(ctx, hashedName, metav1.GetOptions{})
+		if err != nil {
+			logger.Errorf("[DeleteFacilityAssetByName] Failed to get FacilityAssets: %+v", err)
+			if errors.IsTimeout(err) || customerrors.Is(err, context.DeadlineExceeded) {
+				logger.Debugf("[Retry count: (%d) obj: %s ] %+v", retryCount, hashedName, err)
+				if retryCount == maxRetryCount {
+					logger.Errorf("Max retry exceed on get FacilityAssets: %s", hashedName)
+					return err
+				}
+				retryCount += 1
+				time.Sleep(sleepTime * time.Second)
+			} else if customerrors.Is(err, context.Canceled) {
+				logger.Errorf("[DeleteFacilityAssetByName] context canceled: %s", hashedName)
+				return context.Canceled
+			} else if errors.IsNotFound(err) {
+				logger.Errorf("[DeleteFacilityAssetByName] Object: %s not found", hashedName)
+				break
+			} else {
+				logger.Errorf("[DeleteFacilityAssetByName] Object: %s unexpected error: %+v", hashedName, err)
+				return err
+			}
+		} else {
+			break
+		}
+	}
+
+	if result == nil {
+		return err
+	}
+
+	retryCount = 0
+	for {
+		err = group.client.baseClient.
+			InventorySaurientV1().
+			FacilityAssets().Delete(ctx, hashedName, metav1.DeleteOptions{})
+		if err != nil {
+			logger.Errorf("[DeleteFacilityAssetByName] failed to delete FacilityAssets: %+v", err)
+			if errors.IsTimeout(err) || customerrors.Is(err, context.DeadlineExceeded) {
+				logger.Debugf("[Retry count: (%d) obj: %s ] %+v", retryCount, hashedName, err)
+				if retryCount == maxRetryCount {
+					logger.Errorf("Max retry exceed on delete FacilityAssets: %s", hashedName)
+					return err
+				}
+				retryCount += 1
+				time.Sleep(sleepTime * time.Second)
+			} else if customerrors.Is(err, context.Canceled) {
+				logger.Errorf("[DeleteFacilityAssetByName]: context canceled: %s", hashedName)
+				return context.Canceled
+			} else if errors.IsNotFound(err) {
+				logger.Errorf("[DeleteFacilityAssetByName] Object: %s not found", hashedName)
+				break
+			} else {
+				logger.Errorf("[DeleteFacilityAssetByName] Object: %s unexpected error: %+v", hashedName, err)
+				return err
+			}
+		} else {
+			if s, ok := group.client.subscriptions.Load("facilityassets.inventory.saurient.io"); ok {
+				s.(*subscription).WriteCacheObjects.Delete(hashedName)
+			}
+			break
+		}
+	}
+	// Get Parent Node and check if gvk present before patch
+
+	logger.Debugf("[DeleteFacilityAssetByName] Get parent details for object: %s", hashedName)
+	// var patch Patch
+	parents := result.GetLabels()
+	if parents == nil {
+		parents = make(map[string]string)
+	}
+	parentName, ok := parents["tenants.inventory.saurient.io"]
+	if !ok {
+		parentName = helper.DefaultKey
+	}
+	if result.GetLabels() != nil {
+		if parents[common.IsNameHashedLabel] == "true" {
+			parentName = helper.GetHashedName("tenants.inventory.saurient.io", parents, parentName)
+		}
+	} else {
+		parentName = helper.GetHashedName("tenants.inventory.saurient.io", parents, parentName)
+	}
+	group.client.children.RemoveChild("tenants.inventory.saurient.io", parentName, "facilityassets.inventory.saurient.io", hashedName)
+
+	return nil
+}
+
+// CreateFacilityAssetByName creates object in the database without hashing the name.
+// Use it directly ONLY when objToCreate.Name is hashed name of the object.
+func (group *InventorySaurientV1) CreateFacilityAssetByName(ctx context.Context,
+	objToCreate *baseinventorysaurientiov1.FacilityAsset) (*InventoryFacilityAsset, error) {
+	logger.Debugf("[CreateFacilityAssetByName] Received objToCreate: %s", objToCreate.GetName())
+	if objToCreate.GetLabels() == nil {
+		objToCreate.Labels = make(map[string]string)
+	}
+	if _, ok := objToCreate.Labels[common.DisplayNameLabel]; !ok {
+		objToCreate.Labels[common.DisplayNameLabel] = objToCreate.GetName()
+	}
+
+	var (
+		retryCount int
+		result     *baseinventorysaurientiov1.FacilityAsset
+		err        error
+	)
+	retryCount = 0
+	for {
+		result, err = group.client.baseClient.
+			InventorySaurientV1().
+			FacilityAssets().Create(ctx, objToCreate, metav1.CreateOptions{})
+		if err != nil {
+			logger.Errorf("[CreateFacilityAssetByName] Failed to create FacilityAsset: %s, error: %+v", objToCreate.GetName(), err)
+			if errors.IsTimeout(err) || customerrors.Is(err, context.DeadlineExceeded) {
+				logger.Debugf("[Retry count: (%d) obj: %s ] %+v", retryCount, objToCreate.GetName(), err)
+				if retryCount == maxRetryCount {
+					logger.Errorf("Max retry exceed on create FacilityAsset: %s", objToCreate.GetName())
+					return nil, err
+				}
+				retryCount += 1
+				time.Sleep(sleepTime * time.Second)
+			} else if customerrors.Is(err, context.Canceled) {
+				logger.Errorf("[CreateFacilityAssetByName] context canceled while creating FacilityAsset: %s", objToCreate.GetName())
+				return nil, context.Canceled
+			} else if errors.IsAlreadyExists(err) {
+				logger.Debugf("[CreateFacilityAssetByName] FacilityAsset: %s already exists, error: %+v", objToCreate.GetName(), err)
+				result, err = group.client.baseClient.InventorySaurientV1().FacilityAssets().Get(ctx, objToCreate.GetName(), metav1.GetOptions{})
+				if err != nil {
+					logger.Fatalf("[CreateFacilityAssetByName] Unable to Get FacilityAsset %s after it was flagged as already exists, error: %+v", objToCreate.GetName(), err)
+				}
+				break
+			} else {
+				logger.Errorf("[CreateFacilityAssetByName] found unexpected error while creating FacilityAsset: %s, error: %+v", objToCreate.GetName(), err)
+				return nil, err
+			}
+		} else {
+			logger.Debugf("[CreateFacilityAssetByName] FacilityAsset: %s created successfully", objToCreate.GetName())
+			if s, ok := group.client.subscriptions.Load("facilityassets.inventory.saurient.io"); ok {
+				logger.Debugf("[CreateFacilityAssetByName] FacilityAsset: %s stored in wr-cache", objToCreate.GetName())
+				s.(*subscription).WriteCacheObjects.Store(objToCreate.GetName(), result)
+			}
+			break
+		}
+	}
+
+	parentName, ok := objToCreate.GetLabels()["tenants.inventory.saurient.io"]
+	if !ok {
+		parentName = helper.DefaultKey
+	}
+	parentHashedName := helper.GetHashedName("tenants.inventory.saurient.io", objToCreate.GetLabels(), parentName)
+
+	group.client.children.AddChild("tenants.inventory.saurient.io", parentHashedName, "facilityassets.inventory.saurient.io", objToCreate.Name)
+
+	logger.Debugf("[CreateFacilityAssetByName] Executed Successfully: %s", objToCreate.GetName())
+	return &InventoryFacilityAsset{
+		client:        group.client,
+		FacilityAsset: result,
+	}, nil
+}
+
+// UpdateFacilityAssetByName updates object stored in the database under the hashedName which is a hash of
+// display name and parents names.
+func (group *InventorySaurientV1) UpdateFacilityAssetByName(ctx context.Context,
+	objToUpdate *baseinventorysaurientiov1.FacilityAsset) (*InventoryFacilityAsset, error) {
+	logger.Debugf("[UpdateFacilityAssetByName] Received objToUpdate: %s", objToUpdate.GetName())
+
+	var patch Patch
+
+	if objToUpdate.Annotations != nil || objToUpdate.Labels != nil {
+		current, err := group.client.Inventory().GetFacilityAssetByName(ctx, objToUpdate.Name)
+		if err != nil {
+			return nil, err
+		}
+
+		if objToUpdate.Annotations != nil {
+			if current.Annotations[ownershipAnnotation] != "" {
+				objToUpdate.Annotations[ownershipAnnotation] = current.Annotations[ownershipAnnotation]
+			}
+			patch = append(patch, PatchOp{
+				Op:    "replace",
+				Path:  "/metadata/annotations",
+				Value: objToUpdate.Annotations,
+			})
+		}
+
+		if objToUpdate.Labels != nil {
+			parentsList := helper.GetCRDParentsMap()["facilityassets.inventory.saurient.io"]
+			for _, k := range parentsList {
+				objToUpdate.Labels[k] = current.Labels[k]
+			}
+			objToUpdate.Labels[common.IsNameHashedLabel] = current.Labels[common.IsNameHashedLabel]
+			objToUpdate.Labels[common.DisplayNameLabel] = current.Labels[common.DisplayNameLabel]
+			patch = append(patch, PatchOp{
+				Op:    "replace",
+				Path:  "/metadata/labels",
+				Value: objToUpdate.Labels,
+			})
+		}
+		patch = append(patch, PatchOp{
+			Op:    "replace",
+			Path:  "/metadata/finalizers",
+			Value: objToUpdate.Finalizers,
+		})
+	}
+
+	var rt reflect.Type
+
+	rt = reflect.TypeOf(objToUpdate.Spec.RecordID)
+	if rt.Kind() == reflect.Slice || rt.Kind() == reflect.Array || rt.Kind() == reflect.Map {
+		if !reflect.ValueOf(objToUpdate.Spec.RecordID).IsNil() {
+			patchValueRecordID := objToUpdate.Spec.RecordID
+			patchOpRecordID := PatchOp{
+				Op:    "replace",
+				Path:  "/spec/recordID",
+				Value: patchValueRecordID,
+			}
+			patch = append(patch, patchOpRecordID)
+		}
+	} else {
+		patchValueRecordID := objToUpdate.Spec.RecordID
+		patchOpRecordID := PatchOp{
+			Op:    "replace",
+			Path:  "/spec/recordID",
+			Value: patchValueRecordID,
+		}
+		patch = append(patch, patchOpRecordID)
+	}
+
+	rt = reflect.TypeOf(objToUpdate.Spec.TenantID)
+	if rt.Kind() == reflect.Slice || rt.Kind() == reflect.Array || rt.Kind() == reflect.Map {
+		if !reflect.ValueOf(objToUpdate.Spec.TenantID).IsNil() {
+			patchValueTenantID := objToUpdate.Spec.TenantID
+			patchOpTenantID := PatchOp{
+				Op:    "replace",
+				Path:  "/spec/tenant_id",
+				Value: patchValueTenantID,
+			}
+			patch = append(patch, patchOpTenantID)
+		}
+	} else {
+		patchValueTenantID := objToUpdate.Spec.TenantID
+		patchOpTenantID := PatchOp{
+			Op:    "replace",
+			Path:  "/spec/tenant_id",
+			Value: patchValueTenantID,
+		}
+		patch = append(patch, patchOpTenantID)
+	}
+
+	rt = reflect.TypeOf(objToUpdate.Spec.FacilityID)
+	if rt.Kind() == reflect.Slice || rt.Kind() == reflect.Array || rt.Kind() == reflect.Map {
+		if !reflect.ValueOf(objToUpdate.Spec.FacilityID).IsNil() {
+			patchValueFacilityID := objToUpdate.Spec.FacilityID
+			patchOpFacilityID := PatchOp{
+				Op:    "replace",
+				Path:  "/spec/facility_id",
+				Value: patchValueFacilityID,
+			}
+			patch = append(patch, patchOpFacilityID)
+		}
+	} else {
+		patchValueFacilityID := objToUpdate.Spec.FacilityID
+		patchOpFacilityID := PatchOp{
+			Op:    "replace",
+			Path:  "/spec/facility_id",
+			Value: patchValueFacilityID,
+		}
+		patch = append(patch, patchOpFacilityID)
+	}
+
+	rt = reflect.TypeOf(objToUpdate.Spec.Revision)
+	if rt.Kind() == reflect.Slice || rt.Kind() == reflect.Array || rt.Kind() == reflect.Map {
+		if !reflect.ValueOf(objToUpdate.Spec.Revision).IsNil() {
+			patchValueRevision := objToUpdate.Spec.Revision
+			patchOpRevision := PatchOp{
+				Op:    "replace",
+				Path:  "/spec/revision",
+				Value: patchValueRevision,
+			}
+			patch = append(patch, patchOpRevision)
+		}
+	} else {
+		patchValueRevision := objToUpdate.Spec.Revision
+		patchOpRevision := PatchOp{
+			Op:    "replace",
+			Path:  "/spec/revision",
+			Value: patchValueRevision,
+		}
+		patch = append(patch, patchOpRevision)
+	}
+
+	rt = reflect.TypeOf(objToUpdate.Spec.UpdatedBy)
+	if rt.Kind() == reflect.Slice || rt.Kind() == reflect.Array || rt.Kind() == reflect.Map {
+		if !reflect.ValueOf(objToUpdate.Spec.UpdatedBy).IsNil() {
+			patchValueUpdatedBy := objToUpdate.Spec.UpdatedBy
+			patchOpUpdatedBy := PatchOp{
+				Op:    "replace",
+				Path:  "/spec/updated_by",
+				Value: patchValueUpdatedBy,
+			}
+			patch = append(patch, patchOpUpdatedBy)
+		}
+	} else {
+		patchValueUpdatedBy := objToUpdate.Spec.UpdatedBy
+		patchOpUpdatedBy := PatchOp{
+			Op:    "replace",
+			Path:  "/spec/updated_by",
+			Value: patchValueUpdatedBy,
+		}
+		patch = append(patch, patchOpUpdatedBy)
+	}
+
+	rt = reflect.TypeOf(objToUpdate.Spec.UpdatedAt)
+	if rt.Kind() == reflect.Slice || rt.Kind() == reflect.Array || rt.Kind() == reflect.Map {
+		if !reflect.ValueOf(objToUpdate.Spec.UpdatedAt).IsNil() {
+			patchValueUpdatedAt := objToUpdate.Spec.UpdatedAt
+			patchOpUpdatedAt := PatchOp{
+				Op:    "replace",
+				Path:  "/spec/updated_at",
+				Value: patchValueUpdatedAt,
+			}
+			patch = append(patch, patchOpUpdatedAt)
+		}
+	} else {
+		patchValueUpdatedAt := objToUpdate.Spec.UpdatedAt
+		patchOpUpdatedAt := PatchOp{
+			Op:    "replace",
+			Path:  "/spec/updated_at",
+			Value: patchValueUpdatedAt,
+		}
+		patch = append(patch, patchOpUpdatedAt)
+	}
+
+	rt = reflect.TypeOf(objToUpdate.Spec.Name)
+	if rt.Kind() == reflect.Slice || rt.Kind() == reflect.Array || rt.Kind() == reflect.Map {
+		if !reflect.ValueOf(objToUpdate.Spec.Name).IsNil() {
+			patchValueName := objToUpdate.Spec.Name
+			patchOpName := PatchOp{
+				Op:    "replace",
+				Path:  "/spec/name",
+				Value: patchValueName,
+			}
+			patch = append(patch, patchOpName)
+		}
+	} else {
+		patchValueName := objToUpdate.Spec.Name
+		patchOpName := PatchOp{
+			Op:    "replace",
+			Path:  "/spec/name",
+			Value: patchValueName,
+		}
+		patch = append(patch, patchOpName)
+	}
+
+	rt = reflect.TypeOf(objToUpdate.Spec.Utility)
+	if rt.Kind() == reflect.Slice || rt.Kind() == reflect.Array || rt.Kind() == reflect.Map {
+		if !reflect.ValueOf(objToUpdate.Spec.Utility).IsNil() {
+			patchValueUtility := objToUpdate.Spec.Utility
+			patchOpUtility := PatchOp{
+				Op:    "replace",
+				Path:  "/spec/utility",
+				Value: patchValueUtility,
+			}
+			patch = append(patch, patchOpUtility)
+		}
+	} else {
+		patchValueUtility := objToUpdate.Spec.Utility
+		patchOpUtility := PatchOp{
+			Op:    "replace",
+			Path:  "/spec/utility",
+			Value: patchValueUtility,
+		}
+		patch = append(patch, patchOpUtility)
+	}
+
+	rt = reflect.TypeOf(objToUpdate.Spec.Location)
+	if rt.Kind() == reflect.Slice || rt.Kind() == reflect.Array || rt.Kind() == reflect.Map {
+		if !reflect.ValueOf(objToUpdate.Spec.Location).IsNil() {
+			patchValueLocation := objToUpdate.Spec.Location
+			patchOpLocation := PatchOp{
+				Op:    "replace",
+				Path:  "/spec/location",
+				Value: patchValueLocation,
+			}
+			patch = append(patch, patchOpLocation)
+		}
+	} else {
+		patchValueLocation := objToUpdate.Spec.Location
+		patchOpLocation := PatchOp{
+			Op:    "replace",
+			Path:  "/spec/location",
+			Value: patchValueLocation,
+		}
+		patch = append(patch, patchOpLocation)
+	}
+
+	rt = reflect.TypeOf(objToUpdate.Spec.EquipmentType)
+	if rt.Kind() == reflect.Slice || rt.Kind() == reflect.Array || rt.Kind() == reflect.Map {
+		if !reflect.ValueOf(objToUpdate.Spec.EquipmentType).IsNil() {
+			patchValueEquipmentType := objToUpdate.Spec.EquipmentType
+			patchOpEquipmentType := PatchOp{
+				Op:    "replace",
+				Path:  "/spec/equipment_type",
+				Value: patchValueEquipmentType,
+			}
+			patch = append(patch, patchOpEquipmentType)
+		}
+	} else {
+		patchValueEquipmentType := objToUpdate.Spec.EquipmentType
+		patchOpEquipmentType := PatchOp{
+			Op:    "replace",
+			Path:  "/spec/equipment_type",
+			Value: patchValueEquipmentType,
+		}
+		patch = append(patch, patchOpEquipmentType)
+	}
+
+	rt = reflect.TypeOf(objToUpdate.Spec.Manufacturer)
+	if rt.Kind() == reflect.Slice || rt.Kind() == reflect.Array || rt.Kind() == reflect.Map {
+		if !reflect.ValueOf(objToUpdate.Spec.Manufacturer).IsNil() {
+			patchValueManufacturer := objToUpdate.Spec.Manufacturer
+			patchOpManufacturer := PatchOp{
+				Op:    "replace",
+				Path:  "/spec/manufacturer",
+				Value: patchValueManufacturer,
+			}
+			patch = append(patch, patchOpManufacturer)
+		}
+	} else {
+		patchValueManufacturer := objToUpdate.Spec.Manufacturer
+		patchOpManufacturer := PatchOp{
+			Op:    "replace",
+			Path:  "/spec/manufacturer",
+			Value: patchValueManufacturer,
+		}
+		patch = append(patch, patchOpManufacturer)
+	}
+
+	rt = reflect.TypeOf(objToUpdate.Spec.Model)
+	if rt.Kind() == reflect.Slice || rt.Kind() == reflect.Array || rt.Kind() == reflect.Map {
+		if !reflect.ValueOf(objToUpdate.Spec.Model).IsNil() {
+			patchValueModel := objToUpdate.Spec.Model
+			patchOpModel := PatchOp{
+				Op:    "replace",
+				Path:  "/spec/model",
+				Value: patchValueModel,
+			}
+			patch = append(patch, patchOpModel)
+		}
+	} else {
+		patchValueModel := objToUpdate.Spec.Model
+		patchOpModel := PatchOp{
+			Op:    "replace",
+			Path:  "/spec/model",
+			Value: patchValueModel,
+		}
+		patch = append(patch, patchOpModel)
+	}
+
+	rt = reflect.TypeOf(objToUpdate.Spec.Archived)
+	if rt.Kind() == reflect.Slice || rt.Kind() == reflect.Array || rt.Kind() == reflect.Map {
+		if !reflect.ValueOf(objToUpdate.Spec.Archived).IsNil() {
+			patchValueArchived := objToUpdate.Spec.Archived
+			patchOpArchived := PatchOp{
+				Op:    "replace",
+				Path:  "/spec/archived",
+				Value: patchValueArchived,
+			}
+			patch = append(patch, patchOpArchived)
+		}
+	} else {
+		patchValueArchived := objToUpdate.Spec.Archived
+		patchOpArchived := PatchOp{
+			Op:    "replace",
+			Path:  "/spec/archived",
+			Value: patchValueArchived,
+		}
+		patch = append(patch, patchOpArchived)
+	}
+
+	marshaled, err := patch.Marshal()
+	if err != nil {
+		return nil, err
+	}
+
+	var (
+		result *baseinventorysaurientiov1.FacilityAsset
+	)
+	newCtx := context.TODO()
+	retryCount := 0
+	for {
+		result, err = group.client.baseClient.
+			InventorySaurientV1().
+			FacilityAssets().Patch(newCtx, objToUpdate.GetName(), types.JSONPatchType, marshaled, metav1.PatchOptions{}, "")
+		if err != nil {
+			logger.Errorf("[UpdateFacilityAssetByName] Failed to patch FacilityAsset %s with error: %+v", objToUpdate.GetName(), err)
+			if errors.IsTimeout(err) || customerrors.Is(err, context.DeadlineExceeded) {
+				logger.Debugf("[Retry count: (%d) obj: %s ] %+v", retryCount, objToUpdate.GetName(), err)
+				if retryCount == maxRetryCount {
+					logger.Errorf("Max retry exceed on patching: %s", objToUpdate.GetName())
+					logger.Debugf("Trigger FacilityAsset Delete: %s", objToUpdate.GetName())
+					delErr := group.DeleteFacilityAssetByName(newCtx, objToUpdate.GetName())
+					if delErr != nil {
+						logger.Debugf("Error occur while deleting FacilityAsset: %s", objToUpdate.GetName())
+						return nil, delErr
+					}
+					logger.Debugf("FacilityAsset deleted: %s", objToUpdate.GetName())
+					return nil, err
+				}
+				retryCount += 1
+				time.Sleep(sleepTime * time.Second)
+			} else if customerrors.Is(err, context.Canceled) {
+				logger.Errorf("[UpdateFacilityAssetByName]: context canceled: %s", objToUpdate.GetName())
+				return nil, context.Canceled
+			} else {
+				logger.Errorf("[UpdateFacilityAssetByName] Object: %s unexpected error: %+v", objToUpdate.GetName(), err)
+				logger.Debugf("Trigger FacilityAsset Delete: %s", objToUpdate.GetName())
+				delErr := group.DeleteFacilityAssetByName(newCtx, objToUpdate.GetName())
+				if delErr != nil {
+					logger.Debugf("Error occur while deleting FacilityAsset: %+v", objToUpdate.GetName())
+					return nil, delErr
+				}
+				logger.Debugf("FacilityAsset Deleted: %s", objToUpdate.GetName())
+				return nil, err
+			}
+		} else {
+			logger.Debugf("[UpdateFacilityAssetByName] Patch FacilityAsset Success :%s", objToUpdate.GetName())
+			if s, ok := group.client.subscriptions.Load("facilityassets.inventory.saurient.io"); ok {
+				logger.Debugf("[UpdateFacilityAssetByName] %s stored in wr-cache", objToUpdate.GetName())
+				s.(*subscription).WriteCacheObjects.Store(objToUpdate.GetName(), result)
+			}
+			break
+		}
+	}
+	logger.Debugf("[UpdateFacilityAssetByName] Executed Successfully %s", objToUpdate.GetName())
+	return &InventoryFacilityAsset{
+		client:        group.client,
+		FacilityAsset: result,
+	}, nil
+}
+
+// ListFacilityAssets returns slice of all existing objects of this type. Selectors can be provided in opts parameter.
+func (group *InventorySaurientV1) ListFacilityAssets(ctx context.Context,
+	opts metav1.ListOptions) (result []*InventoryFacilityAsset, err error) {
+	key := "facilityassets.inventory.saurient.io"
+	if s, ok := group.client.subscriptions.Load(key); ok && s.(*subscription).informer.HasSynced() {
+		items := s.(*subscription).informer.GetStore().List()
+		result = make([]*InventoryFacilityAsset, len(items))
+		for k, v := range items {
+			item, _ := v.(*baseinventorysaurientiov1.FacilityAsset)
+			result[k] = &InventoryFacilityAsset{
+				client:        group.client,
+				FacilityAsset: item.DeepCopy(),
+			}
+		}
+	} else {
+		list, err := group.client.baseClient.InventorySaurientV1().
+			FacilityAssets().List(ctx, opts)
+		if err != nil {
+			return nil, err
+		}
+		result = make([]*InventoryFacilityAsset, len(list.Items))
+		for k, v := range list.Items {
+			item := v
+			result[k] = &InventoryFacilityAsset{
+				client:        group.client,
+				FacilityAsset: &item,
+			}
+		}
+	}
+	return
+}
+
+type InventoryFacilityAsset struct {
+	client *Clientset
+	*baseinventorysaurientiov1.FacilityAsset
+}
+
+// Delete removes obj and all it's children from the database.
+func (obj *InventoryFacilityAsset) Delete(ctx context.Context) error {
+	err := obj.client.Inventory().DeleteFacilityAssetByName(ctx, obj.GetName())
+	if err != nil {
+		return err
+	}
+	obj.FacilityAsset = nil
+	return nil
+}
+
+// Update updates spec of object in database. Children and Link can not be updated using this function.
+func (obj *InventoryFacilityAsset) Update(ctx context.Context) error {
+	result, err := obj.client.Inventory().UpdateFacilityAssetByName(ctx, obj.FacilityAsset)
+	if err != nil {
+		return err
+	}
+	obj.FacilityAsset = result.FacilityAsset
+	return nil
+}
+
+func (obj *InventoryFacilityAsset) GetParent(ctx context.Context) (result *InventoryTenant, err error) {
+	hashedName := helper.GetHashedName("tenants.inventory.saurient.io", obj.Labels, obj.Labels["tenants.inventory.saurient.io"])
+	logger.Debugf("[GetParent] Get parent of InventoryFacilityAsset name %s [labels %#v] of parent type tenants.inventory.saurient.io and name %s", obj.Name, obj.Labels, hashedName)
+	return obj.client.Inventory().GetTenantByName(ctx, hashedName)
+}
+
+type facilityassetInventorySaurientV1Chainer struct {
+	client       *Clientset
+	name         string
+	parentLabels map[string]string
+}
+
+// informer shares one watch and one set of hierarchy handlers per client/resource.
+func (c *facilityassetInventorySaurientV1Chainer) informer() (cache.SharedIndexInformer, error) {
+	var internal cache.ResourceEventHandler
+
+	internal = cache.ResourceEventHandlerFuncs{
+		AddFunc: func(obj interface{}) {
+			if resource := c.eventResource(obj); resource != nil {
+				c.addCallback(resource)
+			}
+		},
+		DeleteFunc: func(obj interface{}) {
+			if resource := c.eventResource(obj); resource != nil {
+				c.deleteCallback(resource)
+			}
+		},
+	}
+
+	return c.client.subscribe("facilityassets.inventory.saurient.io", func() cache.SharedIndexInformer {
+		return informerinventorysaurientiov1.NewFacilityAssetInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
+	}, internal)
+}
+
+func (c *facilityassetInventorySaurientV1Chainer) Subscribe() {
+	if _, err := c.informer(); err != nil {
+		logger.Errorf("Subscribe facilityassets.inventory.saurient.io: %v", err)
+	}
+}
+
+func (c *facilityassetInventorySaurientV1Chainer) Unsubscribe() {
+	c.client.unsubscribe("facilityassets.inventory.saurient.io")
+}
+
+func (c *facilityassetInventorySaurientV1Chainer) IsSubscribed() bool {
+	_, ok := c.client.subscriptions.Load("facilityassets.inventory.saurient.io")
+	return ok
+}
+
+func (c *facilityassetInventorySaurientV1Chainer) addCallback(obj *baseinventorysaurientiov1.FacilityAsset) {
+	parentDisplayName := helper.DefaultKey
+	if value, ok := obj.Labels["tenants.inventory.saurient.io"]; ok {
+		parentDisplayName = value
+	}
+	parentHashName := helper.GetHashedName("tenants.inventory.saurient.io", obj.Labels, parentDisplayName)
+	logger.Debugf("[addCallback] received for facilityassets.inventory.saurient.io name %s parent tenants.inventory.saurient.io name %s parentDisplayName %s", obj.Name, parentHashName, parentDisplayName)
+
+	c.client.children.AddChild("tenants.inventory.saurient.io", parentHashName, "facilityassets.inventory.saurient.io", obj.Name)
+}
+
+func (c *facilityassetInventorySaurientV1Chainer) deleteCallback(obj *baseinventorysaurientiov1.FacilityAsset) {
+	parentDisplayName := helper.DefaultKey
+	if value, ok := obj.Labels["tenants.inventory.saurient.io"]; ok {
+		parentDisplayName = value
+	}
+	parentHashName := helper.GetHashedName("tenants.inventory.saurient.io", obj.Labels, parentDisplayName)
+	logger.Debugf("[deleteCallback] received for facilityassets.inventory.saurient.io name %s parent tenants.inventory.saurient.io name %s parentDisplayName %s", obj.Name, parentHashName, parentDisplayName)
+
+	c.client.children.RemoveChild("tenants.inventory.saurient.io", parentHashName, "facilityassets.inventory.saurient.io", obj.Name)
+}
+
+// eventResource unwraps deletion tombstones without copying. Internal hierarchy
+// bookkeeping only reads these objects; application callbacks use eventObject.
+func (c *facilityassetInventorySaurientV1Chainer) eventResource(obj interface{}) *baseinventorysaurientiov1.FacilityAsset {
+	resource, ok := subscriptionObject(obj).(*baseinventorysaurientiov1.FacilityAsset)
+	if !ok || resource == nil {
+		logger.Errorf("Ignoring invalid facilityassets.inventory.saurient.io notification: %T", obj)
+		return nil
+	}
+	return resource
+}
+
+// Every application callback receives its own copy of the cached object.
+func (c *facilityassetInventorySaurientV1Chainer) eventObject(obj interface{}) *InventoryFacilityAsset {
+	resource := c.eventResource(obj)
+	if resource == nil {
+		return nil
+	}
+	return &InventoryFacilityAsset{
+		client:        c.client,
+		FacilityAsset: resource.DeepCopy(),
+	}
+}
+
+// Only the internal handler maintains hierarchy state, in informer event order.
+// A delayed application callback must never reapply an old hierarchy change.
+func (c *facilityassetInventorySaurientV1Chainer) eventHandlers(addCB func(*InventoryFacilityAsset), updateCB func(*InventoryFacilityAsset, *InventoryFacilityAsset), deleteCB func(*InventoryFacilityAsset)) cache.ResourceEventHandlerFuncs {
+	handler := cache.ResourceEventHandlerFuncs{}
+	if addCB != nil {
+		handler.AddFunc = func(obj interface{}) {
+			if node := c.eventObject(obj); node != nil {
+				addCB(node)
+			}
+		}
+	}
+	if updateCB != nil {
+		handler.UpdateFunc = func(oldObj, newObj interface{}) {
+			oldNode, newNode := c.eventObject(oldObj), c.eventObject(newObj)
+			if oldNode != nil && newNode != nil {
+				updateCB(oldNode, newNode)
+			}
+		}
+	}
+	if deleteCB != nil {
+		handler.DeleteFunc = func(obj interface{}) {
+			if node := c.eventObject(obj); node != nil {
+				deleteCB(node)
+			}
+		}
+	}
+	return handler
+}
+
+func (c *facilityassetInventorySaurientV1Chainer) RegisterEventHandler(addCB func(obj *InventoryFacilityAsset), updateCB func(oldObj, newObj *InventoryFacilityAsset), deleteCB func(obj *InventoryFacilityAsset)) (cache.ResourceEventHandlerRegistration, error) {
+	informer, err := c.informer()
+	if err != nil {
+		return nil, err
+	}
+	return informer.AddEventHandler(c.eventHandlers(addCB, updateCB, deleteCB))
+}
+
+func (c *facilityassetInventorySaurientV1Chainer) RegisterAddCallback(cbfn func(obj *InventoryFacilityAsset)) (cache.ResourceEventHandlerRegistration, error) {
+	return c.RegisterEventHandler(cbfn, nil, nil)
+}
+
+func (c *facilityassetInventorySaurientV1Chainer) RegisterUpdateCallback(cbfn func(oldObj, newObj *InventoryFacilityAsset)) (cache.ResourceEventHandlerRegistration, error) {
+	return c.RegisterEventHandler(nil, cbfn, nil)
+}
+
+func (c *facilityassetInventorySaurientV1Chainer) RegisterDeleteCallback(cbfn func(obj *InventoryFacilityAsset)) (cache.ResourceEventHandlerRegistration, error) {
+	return c.RegisterEventHandler(nil, nil, cbfn)
+}
+
+func (group *InventorySaurientV1) GetMeterBindingChildrenMap() map[string]baseinventorysaurientiov1.Child {
+	return map[string]baseinventorysaurientiov1.Child{}
+}
+
+func (group *InventorySaurientV1) GetMeterBindingChild(grp, kind, name string) baseinventorysaurientiov1.Child {
+	return baseinventorysaurientiov1.Child{
+		Group: grp,
+		Kind:  kind,
+		Name:  name,
+	}
+}
+
+// GetMeterBindingByName returns object stored in the database under the hashedName which is a hash of display
+// name and parents names. Use it when you know hashed name of object.
+func (group *InventorySaurientV1) GetMeterBindingByName(ctx context.Context, hashedName string) (*InventoryMeterBinding, error) {
+	key := "meterbindings.inventory.saurient.io"
+	if s, ok := group.client.subscriptions.Load(key); ok {
+		// Check if the object is in write cache.
+		resWrCache, inWrCache := s.(*subscription).WriteCacheObjects.Load(hashedName)
+		item, exists, _ := s.(*subscription).informer.GetStore().GetByKey(hashedName)
+		if exists {
+			logger.Debugf("[GetMeterBindingByName] Object: %s exists in cache", hashedName)
+			resultCache, _ := item.(*baseinventorysaurientiov1.MeterBinding)
+			subsCacheVersion, subsCacheVersionErr := strconv.Atoi(resultCache.ResourceVersion)
+			if subsCacheVersionErr != nil {
+				logger.Debugf("[GetMeterBindingByName] Getting version of Object: %s failed with error %v", hashedName, subsCacheVersionErr)
+			}
+
+			writeCacheVersion := 0
+			var writeCacheVersionErr error
+			if inWrCache {
+				writeCacheVersion, writeCacheVersionErr = strconv.Atoi(resWrCache.(*baseinventorysaurientiov1.MeterBinding).ResourceVersion)
+				if writeCacheVersionErr != nil {
+					logger.Debugf("[GetMeterBindingByName] Getting version of Object: %s in write cache failed with error %v", hashedName, writeCacheVersionErr)
+				}
+			}
+
+			if !inWrCache || subsCacheVersion >= writeCacheVersion {
+				if inWrCache {
+					s.(*subscription).WriteCacheObjects.Delete(hashedName)
+				}
+				return &InventoryMeterBinding{
+					client:       group.client,
+					MeterBinding: resultCache.DeepCopy(),
+				}, nil
+			}
+		}
+		if inWrCache {
+			return &InventoryMeterBinding{
+				client:       group.client,
+				MeterBinding: resWrCache.(*baseinventorysaurientiov1.MeterBinding).DeepCopy(),
+			}, nil
+		}
+	}
+
+	retryCount := 0
+	for {
+		result, err := group.client.baseClient.
+			InventorySaurientV1().
+			MeterBindings().Get(ctx, hashedName, metav1.GetOptions{})
+		if err == nil {
+			return &InventoryMeterBinding{
+				client:       group.client,
+				MeterBinding: result,
+			}, nil
+		} else if errors.IsNotFound(err) {
+			logger.Debugf("[GetMeterBindingByName]: object %v not found", hashedName)
+			return nil, err
+		} else {
+			if errors.IsTimeout(err) || customerrors.Is(err, context.DeadlineExceeded) {
+				logger.Debugf("[Retry count: (%d) obj: %s ] %+v", retryCount, hashedName, err)
+				if retryCount == maxRetryCount {
+					logger.Errorf("Max retry exceed on Get MeterBindings: %s", hashedName)
+					return nil, err
+				}
+				retryCount += 1
+				time.Sleep(sleepTime * time.Second)
+			} else if customerrors.Is(err, context.Canceled) {
+				logger.Errorf("[GetMeterBindingByName]: %+v", err)
+				return nil, context.Canceled
+			} else {
+				logger.Errorf("[GetMeterBindingByName]: %+v", err)
+				return nil, err
+			}
+		}
+	}
+}
+
+// ForceReadMeterBindingByName read object directly from the database under the hashedName which is a hash of display
+// name and parents names. Use it when you know hashed name of object.
+func (group *InventorySaurientV1) ForceReadMeterBindingByName(ctx context.Context, hashedName string) (*InventoryMeterBinding, error) {
+	logger.Debugf("[ForceReadMeterBindingByName] Received object :%s to read from DB", hashedName)
+	retryCount := 0
+	for {
+		result, err := group.client.baseClient.
+			InventorySaurientV1().
+			MeterBindings().Get(ctx, hashedName, metav1.GetOptions{})
+		if err != nil {
+			logger.Errorf("[ForceReadMeterBindingByName] Failed to Get MeterBindings: %+v", err)
+			if errors.IsTimeout(err) || customerrors.Is(err, context.DeadlineExceeded) {
+				logger.Errorf("[Retry Count: %d ] %+v", retryCount, err)
+				if retryCount == maxRetryCount {
+					logger.Errorf("Max Retry exceed on Get MeterBindings: %s", hashedName)
+					return nil, err
+				}
+				retryCount += 1
+				time.Sleep(sleepTime * time.Second)
+			} else if customerrors.Is(err, context.Canceled) {
+				logger.Errorf("[ForceReadMeterBindingByName]: %+v", err)
+				return nil, context.Canceled
+			} else {
+				logger.Errorf("[ForceReadMeterBindingByName]: %+v", err)
+				return nil, err
+			}
+		} else {
+			logger.Debugf("[ForceReadMeterBindingByName] Executed Successfully :%s", hashedName)
+			return &InventoryMeterBinding{
+				client:       group.client,
+				MeterBinding: result,
+			}, nil
+		}
+	}
+}
+
+// DeleteMeterBindingByName deletes object stored in the database under the hashedName which is a hash of
+// display name and parents names. Use it when you know hashed name of object.
+func (group *InventorySaurientV1) DeleteMeterBindingByName(ctx context.Context, hashedName string) (err error) {
+	logger.Debugf("[DeleteMeterBindingByName] Received objectToDelete: %s", hashedName)
+	var (
+		retryCount int
+		result     *baseinventorysaurientiov1.MeterBinding
+	)
+
+	retryCount = 0
+	for {
+		result, err = group.client.baseClient.
+			InventorySaurientV1().
+			MeterBindings().Get(ctx, hashedName, metav1.GetOptions{})
+		if err != nil {
+			logger.Errorf("[DeleteMeterBindingByName] Failed to get MeterBindings: %+v", err)
+			if errors.IsTimeout(err) || customerrors.Is(err, context.DeadlineExceeded) {
+				logger.Debugf("[Retry count: (%d) obj: %s ] %+v", retryCount, hashedName, err)
+				if retryCount == maxRetryCount {
+					logger.Errorf("Max retry exceed on get MeterBindings: %s", hashedName)
+					return err
+				}
+				retryCount += 1
+				time.Sleep(sleepTime * time.Second)
+			} else if customerrors.Is(err, context.Canceled) {
+				logger.Errorf("[DeleteMeterBindingByName] context canceled: %s", hashedName)
+				return context.Canceled
+			} else if errors.IsNotFound(err) {
+				logger.Errorf("[DeleteMeterBindingByName] Object: %s not found", hashedName)
+				break
+			} else {
+				logger.Errorf("[DeleteMeterBindingByName] Object: %s unexpected error: %+v", hashedName, err)
+				return err
+			}
+		} else {
+			break
+		}
+	}
+
+	if result == nil {
+		return err
+	}
+
+	retryCount = 0
+	for {
+		err = group.client.baseClient.
+			InventorySaurientV1().
+			MeterBindings().Delete(ctx, hashedName, metav1.DeleteOptions{})
+		if err != nil {
+			logger.Errorf("[DeleteMeterBindingByName] failed to delete MeterBindings: %+v", err)
+			if errors.IsTimeout(err) || customerrors.Is(err, context.DeadlineExceeded) {
+				logger.Debugf("[Retry count: (%d) obj: %s ] %+v", retryCount, hashedName, err)
+				if retryCount == maxRetryCount {
+					logger.Errorf("Max retry exceed on delete MeterBindings: %s", hashedName)
+					return err
+				}
+				retryCount += 1
+				time.Sleep(sleepTime * time.Second)
+			} else if customerrors.Is(err, context.Canceled) {
+				logger.Errorf("[DeleteMeterBindingByName]: context canceled: %s", hashedName)
+				return context.Canceled
+			} else if errors.IsNotFound(err) {
+				logger.Errorf("[DeleteMeterBindingByName] Object: %s not found", hashedName)
+				break
+			} else {
+				logger.Errorf("[DeleteMeterBindingByName] Object: %s unexpected error: %+v", hashedName, err)
+				return err
+			}
+		} else {
+			if s, ok := group.client.subscriptions.Load("meterbindings.inventory.saurient.io"); ok {
+				s.(*subscription).WriteCacheObjects.Delete(hashedName)
+			}
+			break
+		}
+	}
+	// Get Parent Node and check if gvk present before patch
+
+	logger.Debugf("[DeleteMeterBindingByName] Get parent details for object: %s", hashedName)
+	// var patch Patch
+	parents := result.GetLabels()
+	if parents == nil {
+		parents = make(map[string]string)
+	}
+	parentName, ok := parents["tenants.inventory.saurient.io"]
+	if !ok {
+		parentName = helper.DefaultKey
+	}
+	if result.GetLabels() != nil {
+		if parents[common.IsNameHashedLabel] == "true" {
+			parentName = helper.GetHashedName("tenants.inventory.saurient.io", parents, parentName)
+		}
+	} else {
+		parentName = helper.GetHashedName("tenants.inventory.saurient.io", parents, parentName)
+	}
+	group.client.children.RemoveChild("tenants.inventory.saurient.io", parentName, "meterbindings.inventory.saurient.io", hashedName)
+
+	return nil
+}
+
+// CreateMeterBindingByName creates object in the database without hashing the name.
+// Use it directly ONLY when objToCreate.Name is hashed name of the object.
+func (group *InventorySaurientV1) CreateMeterBindingByName(ctx context.Context,
+	objToCreate *baseinventorysaurientiov1.MeterBinding) (*InventoryMeterBinding, error) {
+	logger.Debugf("[CreateMeterBindingByName] Received objToCreate: %s", objToCreate.GetName())
+	if objToCreate.GetLabels() == nil {
+		objToCreate.Labels = make(map[string]string)
+	}
+	if _, ok := objToCreate.Labels[common.DisplayNameLabel]; !ok {
+		objToCreate.Labels[common.DisplayNameLabel] = objToCreate.GetName()
+	}
+
+	var (
+		retryCount int
+		result     *baseinventorysaurientiov1.MeterBinding
+		err        error
+	)
+	retryCount = 0
+	for {
+		result, err = group.client.baseClient.
+			InventorySaurientV1().
+			MeterBindings().Create(ctx, objToCreate, metav1.CreateOptions{})
+		if err != nil {
+			logger.Errorf("[CreateMeterBindingByName] Failed to create MeterBinding: %s, error: %+v", objToCreate.GetName(), err)
+			if errors.IsTimeout(err) || customerrors.Is(err, context.DeadlineExceeded) {
+				logger.Debugf("[Retry count: (%d) obj: %s ] %+v", retryCount, objToCreate.GetName(), err)
+				if retryCount == maxRetryCount {
+					logger.Errorf("Max retry exceed on create MeterBinding: %s", objToCreate.GetName())
+					return nil, err
+				}
+				retryCount += 1
+				time.Sleep(sleepTime * time.Second)
+			} else if customerrors.Is(err, context.Canceled) {
+				logger.Errorf("[CreateMeterBindingByName] context canceled while creating MeterBinding: %s", objToCreate.GetName())
+				return nil, context.Canceled
+			} else if errors.IsAlreadyExists(err) {
+				logger.Debugf("[CreateMeterBindingByName] MeterBinding: %s already exists, error: %+v", objToCreate.GetName(), err)
+				result, err = group.client.baseClient.InventorySaurientV1().MeterBindings().Get(ctx, objToCreate.GetName(), metav1.GetOptions{})
+				if err != nil {
+					logger.Fatalf("[CreateMeterBindingByName] Unable to Get MeterBinding %s after it was flagged as already exists, error: %+v", objToCreate.GetName(), err)
+				}
+				break
+			} else {
+				logger.Errorf("[CreateMeterBindingByName] found unexpected error while creating MeterBinding: %s, error: %+v", objToCreate.GetName(), err)
+				return nil, err
+			}
+		} else {
+			logger.Debugf("[CreateMeterBindingByName] MeterBinding: %s created successfully", objToCreate.GetName())
+			if s, ok := group.client.subscriptions.Load("meterbindings.inventory.saurient.io"); ok {
+				logger.Debugf("[CreateMeterBindingByName] MeterBinding: %s stored in wr-cache", objToCreate.GetName())
+				s.(*subscription).WriteCacheObjects.Store(objToCreate.GetName(), result)
+			}
+			break
+		}
+	}
+
+	parentName, ok := objToCreate.GetLabels()["tenants.inventory.saurient.io"]
+	if !ok {
+		parentName = helper.DefaultKey
+	}
+	parentHashedName := helper.GetHashedName("tenants.inventory.saurient.io", objToCreate.GetLabels(), parentName)
+
+	group.client.children.AddChild("tenants.inventory.saurient.io", parentHashedName, "meterbindings.inventory.saurient.io", objToCreate.Name)
+
+	logger.Debugf("[CreateMeterBindingByName] Executed Successfully: %s", objToCreate.GetName())
+	return &InventoryMeterBinding{
+		client:       group.client,
+		MeterBinding: result,
+	}, nil
+}
+
+// UpdateMeterBindingByName updates object stored in the database under the hashedName which is a hash of
+// display name and parents names.
+func (group *InventorySaurientV1) UpdateMeterBindingByName(ctx context.Context,
+	objToUpdate *baseinventorysaurientiov1.MeterBinding) (*InventoryMeterBinding, error) {
+	logger.Debugf("[UpdateMeterBindingByName] Received objToUpdate: %s", objToUpdate.GetName())
+
+	var patch Patch
+
+	if objToUpdate.Annotations != nil || objToUpdate.Labels != nil {
+		current, err := group.client.Inventory().GetMeterBindingByName(ctx, objToUpdate.Name)
+		if err != nil {
+			return nil, err
+		}
+
+		if objToUpdate.Annotations != nil {
+			if current.Annotations[ownershipAnnotation] != "" {
+				objToUpdate.Annotations[ownershipAnnotation] = current.Annotations[ownershipAnnotation]
+			}
+			patch = append(patch, PatchOp{
+				Op:    "replace",
+				Path:  "/metadata/annotations",
+				Value: objToUpdate.Annotations,
+			})
+		}
+
+		if objToUpdate.Labels != nil {
+			parentsList := helper.GetCRDParentsMap()["meterbindings.inventory.saurient.io"]
+			for _, k := range parentsList {
+				objToUpdate.Labels[k] = current.Labels[k]
+			}
+			objToUpdate.Labels[common.IsNameHashedLabel] = current.Labels[common.IsNameHashedLabel]
+			objToUpdate.Labels[common.DisplayNameLabel] = current.Labels[common.DisplayNameLabel]
+			patch = append(patch, PatchOp{
+				Op:    "replace",
+				Path:  "/metadata/labels",
+				Value: objToUpdate.Labels,
+			})
+		}
+		patch = append(patch, PatchOp{
+			Op:    "replace",
+			Path:  "/metadata/finalizers",
+			Value: objToUpdate.Finalizers,
+		})
+	}
+
+	var rt reflect.Type
+
+	rt = reflect.TypeOf(objToUpdate.Spec.RecordID)
+	if rt.Kind() == reflect.Slice || rt.Kind() == reflect.Array || rt.Kind() == reflect.Map {
+		if !reflect.ValueOf(objToUpdate.Spec.RecordID).IsNil() {
+			patchValueRecordID := objToUpdate.Spec.RecordID
+			patchOpRecordID := PatchOp{
+				Op:    "replace",
+				Path:  "/spec/recordID",
+				Value: patchValueRecordID,
+			}
+			patch = append(patch, patchOpRecordID)
+		}
+	} else {
+		patchValueRecordID := objToUpdate.Spec.RecordID
+		patchOpRecordID := PatchOp{
+			Op:    "replace",
+			Path:  "/spec/recordID",
+			Value: patchValueRecordID,
+		}
+		patch = append(patch, patchOpRecordID)
+	}
+
+	rt = reflect.TypeOf(objToUpdate.Spec.TenantID)
+	if rt.Kind() == reflect.Slice || rt.Kind() == reflect.Array || rt.Kind() == reflect.Map {
+		if !reflect.ValueOf(objToUpdate.Spec.TenantID).IsNil() {
+			patchValueTenantID := objToUpdate.Spec.TenantID
+			patchOpTenantID := PatchOp{
+				Op:    "replace",
+				Path:  "/spec/tenant_id",
+				Value: patchValueTenantID,
+			}
+			patch = append(patch, patchOpTenantID)
+		}
+	} else {
+		patchValueTenantID := objToUpdate.Spec.TenantID
+		patchOpTenantID := PatchOp{
+			Op:    "replace",
+			Path:  "/spec/tenant_id",
+			Value: patchValueTenantID,
+		}
+		patch = append(patch, patchOpTenantID)
+	}
+
+	rt = reflect.TypeOf(objToUpdate.Spec.FacilityID)
+	if rt.Kind() == reflect.Slice || rt.Kind() == reflect.Array || rt.Kind() == reflect.Map {
+		if !reflect.ValueOf(objToUpdate.Spec.FacilityID).IsNil() {
+			patchValueFacilityID := objToUpdate.Spec.FacilityID
+			patchOpFacilityID := PatchOp{
+				Op:    "replace",
+				Path:  "/spec/facility_id",
+				Value: patchValueFacilityID,
+			}
+			patch = append(patch, patchOpFacilityID)
+		}
+	} else {
+		patchValueFacilityID := objToUpdate.Spec.FacilityID
+		patchOpFacilityID := PatchOp{
+			Op:    "replace",
+			Path:  "/spec/facility_id",
+			Value: patchValueFacilityID,
+		}
+		patch = append(patch, patchOpFacilityID)
+	}
+
+	rt = reflect.TypeOf(objToUpdate.Spec.Revision)
+	if rt.Kind() == reflect.Slice || rt.Kind() == reflect.Array || rt.Kind() == reflect.Map {
+		if !reflect.ValueOf(objToUpdate.Spec.Revision).IsNil() {
+			patchValueRevision := objToUpdate.Spec.Revision
+			patchOpRevision := PatchOp{
+				Op:    "replace",
+				Path:  "/spec/revision",
+				Value: patchValueRevision,
+			}
+			patch = append(patch, patchOpRevision)
+		}
+	} else {
+		patchValueRevision := objToUpdate.Spec.Revision
+		patchOpRevision := PatchOp{
+			Op:    "replace",
+			Path:  "/spec/revision",
+			Value: patchValueRevision,
+		}
+		patch = append(patch, patchOpRevision)
+	}
+
+	rt = reflect.TypeOf(objToUpdate.Spec.UpdatedBy)
+	if rt.Kind() == reflect.Slice || rt.Kind() == reflect.Array || rt.Kind() == reflect.Map {
+		if !reflect.ValueOf(objToUpdate.Spec.UpdatedBy).IsNil() {
+			patchValueUpdatedBy := objToUpdate.Spec.UpdatedBy
+			patchOpUpdatedBy := PatchOp{
+				Op:    "replace",
+				Path:  "/spec/updated_by",
+				Value: patchValueUpdatedBy,
+			}
+			patch = append(patch, patchOpUpdatedBy)
+		}
+	} else {
+		patchValueUpdatedBy := objToUpdate.Spec.UpdatedBy
+		patchOpUpdatedBy := PatchOp{
+			Op:    "replace",
+			Path:  "/spec/updated_by",
+			Value: patchValueUpdatedBy,
+		}
+		patch = append(patch, patchOpUpdatedBy)
+	}
+
+	rt = reflect.TypeOf(objToUpdate.Spec.UpdatedAt)
+	if rt.Kind() == reflect.Slice || rt.Kind() == reflect.Array || rt.Kind() == reflect.Map {
+		if !reflect.ValueOf(objToUpdate.Spec.UpdatedAt).IsNil() {
+			patchValueUpdatedAt := objToUpdate.Spec.UpdatedAt
+			patchOpUpdatedAt := PatchOp{
+				Op:    "replace",
+				Path:  "/spec/updated_at",
+				Value: patchValueUpdatedAt,
+			}
+			patch = append(patch, patchOpUpdatedAt)
+		}
+	} else {
+		patchValueUpdatedAt := objToUpdate.Spec.UpdatedAt
+		patchOpUpdatedAt := PatchOp{
+			Op:    "replace",
+			Path:  "/spec/updated_at",
+			Value: patchValueUpdatedAt,
+		}
+		patch = append(patch, patchOpUpdatedAt)
+	}
+
+	rt = reflect.TypeOf(objToUpdate.Spec.SourceID)
+	if rt.Kind() == reflect.Slice || rt.Kind() == reflect.Array || rt.Kind() == reflect.Map {
+		if !reflect.ValueOf(objToUpdate.Spec.SourceID).IsNil() {
+			patchValueSourceID := objToUpdate.Spec.SourceID
+			patchOpSourceID := PatchOp{
+				Op:    "replace",
+				Path:  "/spec/source_id",
+				Value: patchValueSourceID,
+			}
+			patch = append(patch, patchOpSourceID)
+		}
+	} else {
+		patchValueSourceID := objToUpdate.Spec.SourceID
+		patchOpSourceID := PatchOp{
+			Op:    "replace",
+			Path:  "/spec/source_id",
+			Value: patchValueSourceID,
+		}
+		patch = append(patch, patchOpSourceID)
+	}
+
+	rt = reflect.TypeOf(objToUpdate.Spec.GatewaySerial)
+	if rt.Kind() == reflect.Slice || rt.Kind() == reflect.Array || rt.Kind() == reflect.Map {
+		if !reflect.ValueOf(objToUpdate.Spec.GatewaySerial).IsNil() {
+			patchValueGatewaySerial := objToUpdate.Spec.GatewaySerial
+			patchOpGatewaySerial := PatchOp{
+				Op:    "replace",
+				Path:  "/spec/gateway_serial",
+				Value: patchValueGatewaySerial,
+			}
+			patch = append(patch, patchOpGatewaySerial)
+		}
+	} else {
+		patchValueGatewaySerial := objToUpdate.Spec.GatewaySerial
+		patchOpGatewaySerial := PatchOp{
+			Op:    "replace",
+			Path:  "/spec/gateway_serial",
+			Value: patchValueGatewaySerial,
+		}
+		patch = append(patch, patchOpGatewaySerial)
+	}
+
+	rt = reflect.TypeOf(objToUpdate.Spec.MeterID)
+	if rt.Kind() == reflect.Slice || rt.Kind() == reflect.Array || rt.Kind() == reflect.Map {
+		if !reflect.ValueOf(objToUpdate.Spec.MeterID).IsNil() {
+			patchValueMeterID := objToUpdate.Spec.MeterID
+			patchOpMeterID := PatchOp{
+				Op:    "replace",
+				Path:  "/spec/meter_id",
+				Value: patchValueMeterID,
+			}
+			patch = append(patch, patchOpMeterID)
+		}
+	} else {
+		patchValueMeterID := objToUpdate.Spec.MeterID
+		patchOpMeterID := PatchOp{
+			Op:    "replace",
+			Path:  "/spec/meter_id",
+			Value: patchValueMeterID,
+		}
+		patch = append(patch, patchOpMeterID)
+	}
+
+	rt = reflect.TypeOf(objToUpdate.Spec.Timeline)
+	if rt.Kind() == reflect.Slice || rt.Kind() == reflect.Array || rt.Kind() == reflect.Map {
+		if !reflect.ValueOf(objToUpdate.Spec.Timeline).IsNil() {
+			patchValueTimeline := objToUpdate.Spec.Timeline
+			patchOpTimeline := PatchOp{
+				Op:    "replace",
+				Path:  "/spec/timeline",
+				Value: patchValueTimeline,
+			}
+			patch = append(patch, patchOpTimeline)
+		}
+	} else {
+		patchValueTimeline := objToUpdate.Spec.Timeline
+		patchOpTimeline := PatchOp{
+			Op:    "replace",
+			Path:  "/spec/timeline",
+			Value: patchValueTimeline,
+		}
+		patch = append(patch, patchOpTimeline)
+	}
+
+	marshaled, err := patch.Marshal()
+	if err != nil {
+		return nil, err
+	}
+
+	var (
+		result *baseinventorysaurientiov1.MeterBinding
+	)
+	newCtx := context.TODO()
+	retryCount := 0
+	for {
+		result, err = group.client.baseClient.
+			InventorySaurientV1().
+			MeterBindings().Patch(newCtx, objToUpdate.GetName(), types.JSONPatchType, marshaled, metav1.PatchOptions{}, "")
+		if err != nil {
+			logger.Errorf("[UpdateMeterBindingByName] Failed to patch MeterBinding %s with error: %+v", objToUpdate.GetName(), err)
+			if errors.IsTimeout(err) || customerrors.Is(err, context.DeadlineExceeded) {
+				logger.Debugf("[Retry count: (%d) obj: %s ] %+v", retryCount, objToUpdate.GetName(), err)
+				if retryCount == maxRetryCount {
+					logger.Errorf("Max retry exceed on patching: %s", objToUpdate.GetName())
+					logger.Debugf("Trigger MeterBinding Delete: %s", objToUpdate.GetName())
+					delErr := group.DeleteMeterBindingByName(newCtx, objToUpdate.GetName())
+					if delErr != nil {
+						logger.Debugf("Error occur while deleting MeterBinding: %s", objToUpdate.GetName())
+						return nil, delErr
+					}
+					logger.Debugf("MeterBinding deleted: %s", objToUpdate.GetName())
+					return nil, err
+				}
+				retryCount += 1
+				time.Sleep(sleepTime * time.Second)
+			} else if customerrors.Is(err, context.Canceled) {
+				logger.Errorf("[UpdateMeterBindingByName]: context canceled: %s", objToUpdate.GetName())
+				return nil, context.Canceled
+			} else {
+				logger.Errorf("[UpdateMeterBindingByName] Object: %s unexpected error: %+v", objToUpdate.GetName(), err)
+				logger.Debugf("Trigger MeterBinding Delete: %s", objToUpdate.GetName())
+				delErr := group.DeleteMeterBindingByName(newCtx, objToUpdate.GetName())
+				if delErr != nil {
+					logger.Debugf("Error occur while deleting MeterBinding: %+v", objToUpdate.GetName())
+					return nil, delErr
+				}
+				logger.Debugf("MeterBinding Deleted: %s", objToUpdate.GetName())
+				return nil, err
+			}
+		} else {
+			logger.Debugf("[UpdateMeterBindingByName] Patch MeterBinding Success :%s", objToUpdate.GetName())
+			if s, ok := group.client.subscriptions.Load("meterbindings.inventory.saurient.io"); ok {
+				logger.Debugf("[UpdateMeterBindingByName] %s stored in wr-cache", objToUpdate.GetName())
+				s.(*subscription).WriteCacheObjects.Store(objToUpdate.GetName(), result)
+			}
+			break
+		}
+	}
+	logger.Debugf("[UpdateMeterBindingByName] Executed Successfully %s", objToUpdate.GetName())
+	return &InventoryMeterBinding{
+		client:       group.client,
+		MeterBinding: result,
+	}, nil
+}
+
+// ListMeterBindings returns slice of all existing objects of this type. Selectors can be provided in opts parameter.
+func (group *InventorySaurientV1) ListMeterBindings(ctx context.Context,
+	opts metav1.ListOptions) (result []*InventoryMeterBinding, err error) {
+	key := "meterbindings.inventory.saurient.io"
+	if s, ok := group.client.subscriptions.Load(key); ok && s.(*subscription).informer.HasSynced() {
+		items := s.(*subscription).informer.GetStore().List()
+		result = make([]*InventoryMeterBinding, len(items))
+		for k, v := range items {
+			item, _ := v.(*baseinventorysaurientiov1.MeterBinding)
+			result[k] = &InventoryMeterBinding{
+				client:       group.client,
+				MeterBinding: item.DeepCopy(),
+			}
+		}
+	} else {
+		list, err := group.client.baseClient.InventorySaurientV1().
+			MeterBindings().List(ctx, opts)
+		if err != nil {
+			return nil, err
+		}
+		result = make([]*InventoryMeterBinding, len(list.Items))
+		for k, v := range list.Items {
+			item := v
+			result[k] = &InventoryMeterBinding{
+				client:       group.client,
+				MeterBinding: &item,
+			}
+		}
+	}
+	return
+}
+
+type InventoryMeterBinding struct {
+	client *Clientset
+	*baseinventorysaurientiov1.MeterBinding
+}
+
+// Delete removes obj and all it's children from the database.
+func (obj *InventoryMeterBinding) Delete(ctx context.Context) error {
+	err := obj.client.Inventory().DeleteMeterBindingByName(ctx, obj.GetName())
+	if err != nil {
+		return err
+	}
+	obj.MeterBinding = nil
+	return nil
+}
+
+// Update updates spec of object in database. Children and Link can not be updated using this function.
+func (obj *InventoryMeterBinding) Update(ctx context.Context) error {
+	result, err := obj.client.Inventory().UpdateMeterBindingByName(ctx, obj.MeterBinding)
+	if err != nil {
+		return err
+	}
+	obj.MeterBinding = result.MeterBinding
+	return nil
+}
+
+func (obj *InventoryMeterBinding) GetParent(ctx context.Context) (result *InventoryTenant, err error) {
+	hashedName := helper.GetHashedName("tenants.inventory.saurient.io", obj.Labels, obj.Labels["tenants.inventory.saurient.io"])
+	logger.Debugf("[GetParent] Get parent of InventoryMeterBinding name %s [labels %#v] of parent type tenants.inventory.saurient.io and name %s", obj.Name, obj.Labels, hashedName)
+	return obj.client.Inventory().GetTenantByName(ctx, hashedName)
+}
+
+type meterbindingInventorySaurientV1Chainer struct {
+	client       *Clientset
+	name         string
+	parentLabels map[string]string
+}
+
+// informer shares one watch and one set of hierarchy handlers per client/resource.
+func (c *meterbindingInventorySaurientV1Chainer) informer() (cache.SharedIndexInformer, error) {
+	var internal cache.ResourceEventHandler
+
+	internal = cache.ResourceEventHandlerFuncs{
+		AddFunc: func(obj interface{}) {
+			if resource := c.eventResource(obj); resource != nil {
+				c.addCallback(resource)
+			}
+		},
+		DeleteFunc: func(obj interface{}) {
+			if resource := c.eventResource(obj); resource != nil {
+				c.deleteCallback(resource)
+			}
+		},
+	}
+
+	return c.client.subscribe("meterbindings.inventory.saurient.io", func() cache.SharedIndexInformer {
+		return informerinventorysaurientiov1.NewMeterBindingInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
+	}, internal)
+}
+
+func (c *meterbindingInventorySaurientV1Chainer) Subscribe() {
+	if _, err := c.informer(); err != nil {
+		logger.Errorf("Subscribe meterbindings.inventory.saurient.io: %v", err)
+	}
+}
+
+func (c *meterbindingInventorySaurientV1Chainer) Unsubscribe() {
+	c.client.unsubscribe("meterbindings.inventory.saurient.io")
+}
+
+func (c *meterbindingInventorySaurientV1Chainer) IsSubscribed() bool {
+	_, ok := c.client.subscriptions.Load("meterbindings.inventory.saurient.io")
+	return ok
+}
+
+func (c *meterbindingInventorySaurientV1Chainer) addCallback(obj *baseinventorysaurientiov1.MeterBinding) {
+	parentDisplayName := helper.DefaultKey
+	if value, ok := obj.Labels["tenants.inventory.saurient.io"]; ok {
+		parentDisplayName = value
+	}
+	parentHashName := helper.GetHashedName("tenants.inventory.saurient.io", obj.Labels, parentDisplayName)
+	logger.Debugf("[addCallback] received for meterbindings.inventory.saurient.io name %s parent tenants.inventory.saurient.io name %s parentDisplayName %s", obj.Name, parentHashName, parentDisplayName)
+
+	c.client.children.AddChild("tenants.inventory.saurient.io", parentHashName, "meterbindings.inventory.saurient.io", obj.Name)
+}
+
+func (c *meterbindingInventorySaurientV1Chainer) deleteCallback(obj *baseinventorysaurientiov1.MeterBinding) {
+	parentDisplayName := helper.DefaultKey
+	if value, ok := obj.Labels["tenants.inventory.saurient.io"]; ok {
+		parentDisplayName = value
+	}
+	parentHashName := helper.GetHashedName("tenants.inventory.saurient.io", obj.Labels, parentDisplayName)
+	logger.Debugf("[deleteCallback] received for meterbindings.inventory.saurient.io name %s parent tenants.inventory.saurient.io name %s parentDisplayName %s", obj.Name, parentHashName, parentDisplayName)
+
+	c.client.children.RemoveChild("tenants.inventory.saurient.io", parentHashName, "meterbindings.inventory.saurient.io", obj.Name)
+}
+
+// eventResource unwraps deletion tombstones without copying. Internal hierarchy
+// bookkeeping only reads these objects; application callbacks use eventObject.
+func (c *meterbindingInventorySaurientV1Chainer) eventResource(obj interface{}) *baseinventorysaurientiov1.MeterBinding {
+	resource, ok := subscriptionObject(obj).(*baseinventorysaurientiov1.MeterBinding)
+	if !ok || resource == nil {
+		logger.Errorf("Ignoring invalid meterbindings.inventory.saurient.io notification: %T", obj)
+		return nil
+	}
+	return resource
+}
+
+// Every application callback receives its own copy of the cached object.
+func (c *meterbindingInventorySaurientV1Chainer) eventObject(obj interface{}) *InventoryMeterBinding {
+	resource := c.eventResource(obj)
+	if resource == nil {
+		return nil
+	}
+	return &InventoryMeterBinding{
+		client:       c.client,
+		MeterBinding: resource.DeepCopy(),
+	}
+}
+
+// Only the internal handler maintains hierarchy state, in informer event order.
+// A delayed application callback must never reapply an old hierarchy change.
+func (c *meterbindingInventorySaurientV1Chainer) eventHandlers(addCB func(*InventoryMeterBinding), updateCB func(*InventoryMeterBinding, *InventoryMeterBinding), deleteCB func(*InventoryMeterBinding)) cache.ResourceEventHandlerFuncs {
+	handler := cache.ResourceEventHandlerFuncs{}
+	if addCB != nil {
+		handler.AddFunc = func(obj interface{}) {
+			if node := c.eventObject(obj); node != nil {
+				addCB(node)
+			}
+		}
+	}
+	if updateCB != nil {
+		handler.UpdateFunc = func(oldObj, newObj interface{}) {
+			oldNode, newNode := c.eventObject(oldObj), c.eventObject(newObj)
+			if oldNode != nil && newNode != nil {
+				updateCB(oldNode, newNode)
+			}
+		}
+	}
+	if deleteCB != nil {
+		handler.DeleteFunc = func(obj interface{}) {
+			if node := c.eventObject(obj); node != nil {
+				deleteCB(node)
+			}
+		}
+	}
+	return handler
+}
+
+func (c *meterbindingInventorySaurientV1Chainer) RegisterEventHandler(addCB func(obj *InventoryMeterBinding), updateCB func(oldObj, newObj *InventoryMeterBinding), deleteCB func(obj *InventoryMeterBinding)) (cache.ResourceEventHandlerRegistration, error) {
+	informer, err := c.informer()
+	if err != nil {
+		return nil, err
+	}
+	return informer.AddEventHandler(c.eventHandlers(addCB, updateCB, deleteCB))
+}
+
+func (c *meterbindingInventorySaurientV1Chainer) RegisterAddCallback(cbfn func(obj *InventoryMeterBinding)) (cache.ResourceEventHandlerRegistration, error) {
+	return c.RegisterEventHandler(cbfn, nil, nil)
+}
+
+func (c *meterbindingInventorySaurientV1Chainer) RegisterUpdateCallback(cbfn func(oldObj, newObj *InventoryMeterBinding)) (cache.ResourceEventHandlerRegistration, error) {
+	return c.RegisterEventHandler(nil, cbfn, nil)
+}
+
+func (c *meterbindingInventorySaurientV1Chainer) RegisterDeleteCallback(cbfn func(obj *InventoryMeterBinding)) (cache.ResourceEventHandlerRegistration, error) {
+	return c.RegisterEventHandler(nil, nil, cbfn)
+}
+
+func (group *InventorySaurientV1) GetMappingRevisionChildrenMap() map[string]baseinventorysaurientiov1.Child {
+	return map[string]baseinventorysaurientiov1.Child{}
+}
+
+func (group *InventorySaurientV1) GetMappingRevisionChild(grp, kind, name string) baseinventorysaurientiov1.Child {
+	return baseinventorysaurientiov1.Child{
+		Group: grp,
+		Kind:  kind,
+		Name:  name,
+	}
+}
+
+// GetMappingRevisionByName returns object stored in the database under the hashedName which is a hash of display
+// name and parents names. Use it when you know hashed name of object.
+func (group *InventorySaurientV1) GetMappingRevisionByName(ctx context.Context, hashedName string) (*InventoryMappingRevision, error) {
+	key := "mappingrevisions.inventory.saurient.io"
+	if s, ok := group.client.subscriptions.Load(key); ok {
+		// Check if the object is in write cache.
+		resWrCache, inWrCache := s.(*subscription).WriteCacheObjects.Load(hashedName)
+		item, exists, _ := s.(*subscription).informer.GetStore().GetByKey(hashedName)
+		if exists {
+			logger.Debugf("[GetMappingRevisionByName] Object: %s exists in cache", hashedName)
+			resultCache, _ := item.(*baseinventorysaurientiov1.MappingRevision)
+			subsCacheVersion, subsCacheVersionErr := strconv.Atoi(resultCache.ResourceVersion)
+			if subsCacheVersionErr != nil {
+				logger.Debugf("[GetMappingRevisionByName] Getting version of Object: %s failed with error %v", hashedName, subsCacheVersionErr)
+			}
+
+			writeCacheVersion := 0
+			var writeCacheVersionErr error
+			if inWrCache {
+				writeCacheVersion, writeCacheVersionErr = strconv.Atoi(resWrCache.(*baseinventorysaurientiov1.MappingRevision).ResourceVersion)
+				if writeCacheVersionErr != nil {
+					logger.Debugf("[GetMappingRevisionByName] Getting version of Object: %s in write cache failed with error %v", hashedName, writeCacheVersionErr)
+				}
+			}
+
+			if !inWrCache || subsCacheVersion >= writeCacheVersion {
+				if inWrCache {
+					s.(*subscription).WriteCacheObjects.Delete(hashedName)
+				}
+				return &InventoryMappingRevision{
+					client:          group.client,
+					MappingRevision: resultCache.DeepCopy(),
+				}, nil
+			}
+		}
+		if inWrCache {
+			return &InventoryMappingRevision{
+				client:          group.client,
+				MappingRevision: resWrCache.(*baseinventorysaurientiov1.MappingRevision).DeepCopy(),
+			}, nil
+		}
+	}
+
+	retryCount := 0
+	for {
+		result, err := group.client.baseClient.
+			InventorySaurientV1().
+			MappingRevisions().Get(ctx, hashedName, metav1.GetOptions{})
+		if err == nil {
+			return &InventoryMappingRevision{
+				client:          group.client,
+				MappingRevision: result,
+			}, nil
+		} else if errors.IsNotFound(err) {
+			logger.Debugf("[GetMappingRevisionByName]: object %v not found", hashedName)
+			return nil, err
+		} else {
+			if errors.IsTimeout(err) || customerrors.Is(err, context.DeadlineExceeded) {
+				logger.Debugf("[Retry count: (%d) obj: %s ] %+v", retryCount, hashedName, err)
+				if retryCount == maxRetryCount {
+					logger.Errorf("Max retry exceed on Get MappingRevisions: %s", hashedName)
+					return nil, err
+				}
+				retryCount += 1
+				time.Sleep(sleepTime * time.Second)
+			} else if customerrors.Is(err, context.Canceled) {
+				logger.Errorf("[GetMappingRevisionByName]: %+v", err)
+				return nil, context.Canceled
+			} else {
+				logger.Errorf("[GetMappingRevisionByName]: %+v", err)
+				return nil, err
+			}
+		}
+	}
+}
+
+// ForceReadMappingRevisionByName read object directly from the database under the hashedName which is a hash of display
+// name and parents names. Use it when you know hashed name of object.
+func (group *InventorySaurientV1) ForceReadMappingRevisionByName(ctx context.Context, hashedName string) (*InventoryMappingRevision, error) {
+	logger.Debugf("[ForceReadMappingRevisionByName] Received object :%s to read from DB", hashedName)
+	retryCount := 0
+	for {
+		result, err := group.client.baseClient.
+			InventorySaurientV1().
+			MappingRevisions().Get(ctx, hashedName, metav1.GetOptions{})
+		if err != nil {
+			logger.Errorf("[ForceReadMappingRevisionByName] Failed to Get MappingRevisions: %+v", err)
+			if errors.IsTimeout(err) || customerrors.Is(err, context.DeadlineExceeded) {
+				logger.Errorf("[Retry Count: %d ] %+v", retryCount, err)
+				if retryCount == maxRetryCount {
+					logger.Errorf("Max Retry exceed on Get MappingRevisions: %s", hashedName)
+					return nil, err
+				}
+				retryCount += 1
+				time.Sleep(sleepTime * time.Second)
+			} else if customerrors.Is(err, context.Canceled) {
+				logger.Errorf("[ForceReadMappingRevisionByName]: %+v", err)
+				return nil, context.Canceled
+			} else {
+				logger.Errorf("[ForceReadMappingRevisionByName]: %+v", err)
+				return nil, err
+			}
+		} else {
+			logger.Debugf("[ForceReadMappingRevisionByName] Executed Successfully :%s", hashedName)
+			return &InventoryMappingRevision{
+				client:          group.client,
+				MappingRevision: result,
+			}, nil
+		}
+	}
+}
+
+// DeleteMappingRevisionByName deletes object stored in the database under the hashedName which is a hash of
+// display name and parents names. Use it when you know hashed name of object.
+func (group *InventorySaurientV1) DeleteMappingRevisionByName(ctx context.Context, hashedName string) (err error) {
+	logger.Debugf("[DeleteMappingRevisionByName] Received objectToDelete: %s", hashedName)
+	var (
+		retryCount int
+		result     *baseinventorysaurientiov1.MappingRevision
+	)
+
+	retryCount = 0
+	for {
+		result, err = group.client.baseClient.
+			InventorySaurientV1().
+			MappingRevisions().Get(ctx, hashedName, metav1.GetOptions{})
+		if err != nil {
+			logger.Errorf("[DeleteMappingRevisionByName] Failed to get MappingRevisions: %+v", err)
+			if errors.IsTimeout(err) || customerrors.Is(err, context.DeadlineExceeded) {
+				logger.Debugf("[Retry count: (%d) obj: %s ] %+v", retryCount, hashedName, err)
+				if retryCount == maxRetryCount {
+					logger.Errorf("Max retry exceed on get MappingRevisions: %s", hashedName)
+					return err
+				}
+				retryCount += 1
+				time.Sleep(sleepTime * time.Second)
+			} else if customerrors.Is(err, context.Canceled) {
+				logger.Errorf("[DeleteMappingRevisionByName] context canceled: %s", hashedName)
+				return context.Canceled
+			} else if errors.IsNotFound(err) {
+				logger.Errorf("[DeleteMappingRevisionByName] Object: %s not found", hashedName)
+				break
+			} else {
+				logger.Errorf("[DeleteMappingRevisionByName] Object: %s unexpected error: %+v", hashedName, err)
+				return err
+			}
+		} else {
+			break
+		}
+	}
+
+	if result == nil {
+		return err
+	}
+
+	retryCount = 0
+	for {
+		err = group.client.baseClient.
+			InventorySaurientV1().
+			MappingRevisions().Delete(ctx, hashedName, metav1.DeleteOptions{})
+		if err != nil {
+			logger.Errorf("[DeleteMappingRevisionByName] failed to delete MappingRevisions: %+v", err)
+			if errors.IsTimeout(err) || customerrors.Is(err, context.DeadlineExceeded) {
+				logger.Debugf("[Retry count: (%d) obj: %s ] %+v", retryCount, hashedName, err)
+				if retryCount == maxRetryCount {
+					logger.Errorf("Max retry exceed on delete MappingRevisions: %s", hashedName)
+					return err
+				}
+				retryCount += 1
+				time.Sleep(sleepTime * time.Second)
+			} else if customerrors.Is(err, context.Canceled) {
+				logger.Errorf("[DeleteMappingRevisionByName]: context canceled: %s", hashedName)
+				return context.Canceled
+			} else if errors.IsNotFound(err) {
+				logger.Errorf("[DeleteMappingRevisionByName] Object: %s not found", hashedName)
+				break
+			} else {
+				logger.Errorf("[DeleteMappingRevisionByName] Object: %s unexpected error: %+v", hashedName, err)
+				return err
+			}
+		} else {
+			if s, ok := group.client.subscriptions.Load("mappingrevisions.inventory.saurient.io"); ok {
+				s.(*subscription).WriteCacheObjects.Delete(hashedName)
+			}
+			break
+		}
+	}
+	// Get Parent Node and check if gvk present before patch
+
+	logger.Debugf("[DeleteMappingRevisionByName] Get parent details for object: %s", hashedName)
+	// var patch Patch
+	parents := result.GetLabels()
+	if parents == nil {
+		parents = make(map[string]string)
+	}
+	parentName, ok := parents["tenants.inventory.saurient.io"]
+	if !ok {
+		parentName = helper.DefaultKey
+	}
+	if result.GetLabels() != nil {
+		if parents[common.IsNameHashedLabel] == "true" {
+			parentName = helper.GetHashedName("tenants.inventory.saurient.io", parents, parentName)
+		}
+	} else {
+		parentName = helper.GetHashedName("tenants.inventory.saurient.io", parents, parentName)
+	}
+	group.client.children.RemoveChild("tenants.inventory.saurient.io", parentName, "mappingrevisions.inventory.saurient.io", hashedName)
+
+	return nil
+}
+
+// CreateMappingRevisionByName creates object in the database without hashing the name.
+// Use it directly ONLY when objToCreate.Name is hashed name of the object.
+func (group *InventorySaurientV1) CreateMappingRevisionByName(ctx context.Context,
+	objToCreate *baseinventorysaurientiov1.MappingRevision) (*InventoryMappingRevision, error) {
+	logger.Debugf("[CreateMappingRevisionByName] Received objToCreate: %s", objToCreate.GetName())
+	if objToCreate.GetLabels() == nil {
+		objToCreate.Labels = make(map[string]string)
+	}
+	if _, ok := objToCreate.Labels[common.DisplayNameLabel]; !ok {
+		objToCreate.Labels[common.DisplayNameLabel] = objToCreate.GetName()
+	}
+
+	var (
+		retryCount int
+		result     *baseinventorysaurientiov1.MappingRevision
+		err        error
+	)
+	retryCount = 0
+	for {
+		result, err = group.client.baseClient.
+			InventorySaurientV1().
+			MappingRevisions().Create(ctx, objToCreate, metav1.CreateOptions{})
+		if err != nil {
+			logger.Errorf("[CreateMappingRevisionByName] Failed to create MappingRevision: %s, error: %+v", objToCreate.GetName(), err)
+			if errors.IsTimeout(err) || customerrors.Is(err, context.DeadlineExceeded) {
+				logger.Debugf("[Retry count: (%d) obj: %s ] %+v", retryCount, objToCreate.GetName(), err)
+				if retryCount == maxRetryCount {
+					logger.Errorf("Max retry exceed on create MappingRevision: %s", objToCreate.GetName())
+					return nil, err
+				}
+				retryCount += 1
+				time.Sleep(sleepTime * time.Second)
+			} else if customerrors.Is(err, context.Canceled) {
+				logger.Errorf("[CreateMappingRevisionByName] context canceled while creating MappingRevision: %s", objToCreate.GetName())
+				return nil, context.Canceled
+			} else if errors.IsAlreadyExists(err) {
+				logger.Debugf("[CreateMappingRevisionByName] MappingRevision: %s already exists, error: %+v", objToCreate.GetName(), err)
+				result, err = group.client.baseClient.InventorySaurientV1().MappingRevisions().Get(ctx, objToCreate.GetName(), metav1.GetOptions{})
+				if err != nil {
+					logger.Fatalf("[CreateMappingRevisionByName] Unable to Get MappingRevision %s after it was flagged as already exists, error: %+v", objToCreate.GetName(), err)
+				}
+				break
+			} else {
+				logger.Errorf("[CreateMappingRevisionByName] found unexpected error while creating MappingRevision: %s, error: %+v", objToCreate.GetName(), err)
+				return nil, err
+			}
+		} else {
+			logger.Debugf("[CreateMappingRevisionByName] MappingRevision: %s created successfully", objToCreate.GetName())
+			if s, ok := group.client.subscriptions.Load("mappingrevisions.inventory.saurient.io"); ok {
+				logger.Debugf("[CreateMappingRevisionByName] MappingRevision: %s stored in wr-cache", objToCreate.GetName())
+				s.(*subscription).WriteCacheObjects.Store(objToCreate.GetName(), result)
+			}
+			break
+		}
+	}
+
+	parentName, ok := objToCreate.GetLabels()["tenants.inventory.saurient.io"]
+	if !ok {
+		parentName = helper.DefaultKey
+	}
+	parentHashedName := helper.GetHashedName("tenants.inventory.saurient.io", objToCreate.GetLabels(), parentName)
+
+	group.client.children.AddChild("tenants.inventory.saurient.io", parentHashedName, "mappingrevisions.inventory.saurient.io", objToCreate.Name)
+
+	logger.Debugf("[CreateMappingRevisionByName] Executed Successfully: %s", objToCreate.GetName())
+	return &InventoryMappingRevision{
+		client:          group.client,
+		MappingRevision: result,
+	}, nil
+}
+
+// UpdateMappingRevisionByName updates object stored in the database under the hashedName which is a hash of
+// display name and parents names.
+func (group *InventorySaurientV1) UpdateMappingRevisionByName(ctx context.Context,
+	objToUpdate *baseinventorysaurientiov1.MappingRevision) (*InventoryMappingRevision, error) {
+	logger.Debugf("[UpdateMappingRevisionByName] Received objToUpdate: %s", objToUpdate.GetName())
+
+	var patch Patch
+
+	if objToUpdate.Annotations != nil || objToUpdate.Labels != nil {
+		current, err := group.client.Inventory().GetMappingRevisionByName(ctx, objToUpdate.Name)
+		if err != nil {
+			return nil, err
+		}
+
+		if objToUpdate.Annotations != nil {
+			if current.Annotations[ownershipAnnotation] != "" {
+				objToUpdate.Annotations[ownershipAnnotation] = current.Annotations[ownershipAnnotation]
+			}
+			patch = append(patch, PatchOp{
+				Op:    "replace",
+				Path:  "/metadata/annotations",
+				Value: objToUpdate.Annotations,
+			})
+		}
+
+		if objToUpdate.Labels != nil {
+			parentsList := helper.GetCRDParentsMap()["mappingrevisions.inventory.saurient.io"]
+			for _, k := range parentsList {
+				objToUpdate.Labels[k] = current.Labels[k]
+			}
+			objToUpdate.Labels[common.IsNameHashedLabel] = current.Labels[common.IsNameHashedLabel]
+			objToUpdate.Labels[common.DisplayNameLabel] = current.Labels[common.DisplayNameLabel]
+			patch = append(patch, PatchOp{
+				Op:    "replace",
+				Path:  "/metadata/labels",
+				Value: objToUpdate.Labels,
+			})
+		}
+		patch = append(patch, PatchOp{
+			Op:    "replace",
+			Path:  "/metadata/finalizers",
+			Value: objToUpdate.Finalizers,
+		})
+	}
+
+	var rt reflect.Type
+
+	rt = reflect.TypeOf(objToUpdate.Spec.RecordID)
+	if rt.Kind() == reflect.Slice || rt.Kind() == reflect.Array || rt.Kind() == reflect.Map {
+		if !reflect.ValueOf(objToUpdate.Spec.RecordID).IsNil() {
+			patchValueRecordID := objToUpdate.Spec.RecordID
+			patchOpRecordID := PatchOp{
+				Op:    "replace",
+				Path:  "/spec/recordID",
+				Value: patchValueRecordID,
+			}
+			patch = append(patch, patchOpRecordID)
+		}
+	} else {
+		patchValueRecordID := objToUpdate.Spec.RecordID
+		patchOpRecordID := PatchOp{
+			Op:    "replace",
+			Path:  "/spec/recordID",
+			Value: patchValueRecordID,
+		}
+		patch = append(patch, patchOpRecordID)
+	}
+
+	rt = reflect.TypeOf(objToUpdate.Spec.TenantID)
+	if rt.Kind() == reflect.Slice || rt.Kind() == reflect.Array || rt.Kind() == reflect.Map {
+		if !reflect.ValueOf(objToUpdate.Spec.TenantID).IsNil() {
+			patchValueTenantID := objToUpdate.Spec.TenantID
+			patchOpTenantID := PatchOp{
+				Op:    "replace",
+				Path:  "/spec/tenant_id",
+				Value: patchValueTenantID,
+			}
+			patch = append(patch, patchOpTenantID)
+		}
+	} else {
+		patchValueTenantID := objToUpdate.Spec.TenantID
+		patchOpTenantID := PatchOp{
+			Op:    "replace",
+			Path:  "/spec/tenant_id",
+			Value: patchValueTenantID,
+		}
+		patch = append(patch, patchOpTenantID)
+	}
+
+	rt = reflect.TypeOf(objToUpdate.Spec.FacilityID)
+	if rt.Kind() == reflect.Slice || rt.Kind() == reflect.Array || rt.Kind() == reflect.Map {
+		if !reflect.ValueOf(objToUpdate.Spec.FacilityID).IsNil() {
+			patchValueFacilityID := objToUpdate.Spec.FacilityID
+			patchOpFacilityID := PatchOp{
+				Op:    "replace",
+				Path:  "/spec/facility_id",
+				Value: patchValueFacilityID,
+			}
+			patch = append(patch, patchOpFacilityID)
+		}
+	} else {
+		patchValueFacilityID := objToUpdate.Spec.FacilityID
+		patchOpFacilityID := PatchOp{
+			Op:    "replace",
+			Path:  "/spec/facility_id",
+			Value: patchValueFacilityID,
+		}
+		patch = append(patch, patchOpFacilityID)
+	}
+
+	rt = reflect.TypeOf(objToUpdate.Spec.Revision)
+	if rt.Kind() == reflect.Slice || rt.Kind() == reflect.Array || rt.Kind() == reflect.Map {
+		if !reflect.ValueOf(objToUpdate.Spec.Revision).IsNil() {
+			patchValueRevision := objToUpdate.Spec.Revision
+			patchOpRevision := PatchOp{
+				Op:    "replace",
+				Path:  "/spec/revision",
+				Value: patchValueRevision,
+			}
+			patch = append(patch, patchOpRevision)
+		}
+	} else {
+		patchValueRevision := objToUpdate.Spec.Revision
+		patchOpRevision := PatchOp{
+			Op:    "replace",
+			Path:  "/spec/revision",
+			Value: patchValueRevision,
+		}
+		patch = append(patch, patchOpRevision)
+	}
+
+	rt = reflect.TypeOf(objToUpdate.Spec.UpdatedBy)
+	if rt.Kind() == reflect.Slice || rt.Kind() == reflect.Array || rt.Kind() == reflect.Map {
+		if !reflect.ValueOf(objToUpdate.Spec.UpdatedBy).IsNil() {
+			patchValueUpdatedBy := objToUpdate.Spec.UpdatedBy
+			patchOpUpdatedBy := PatchOp{
+				Op:    "replace",
+				Path:  "/spec/updated_by",
+				Value: patchValueUpdatedBy,
+			}
+			patch = append(patch, patchOpUpdatedBy)
+		}
+	} else {
+		patchValueUpdatedBy := objToUpdate.Spec.UpdatedBy
+		patchOpUpdatedBy := PatchOp{
+			Op:    "replace",
+			Path:  "/spec/updated_by",
+			Value: patchValueUpdatedBy,
+		}
+		patch = append(patch, patchOpUpdatedBy)
+	}
+
+	rt = reflect.TypeOf(objToUpdate.Spec.UpdatedAt)
+	if rt.Kind() == reflect.Slice || rt.Kind() == reflect.Array || rt.Kind() == reflect.Map {
+		if !reflect.ValueOf(objToUpdate.Spec.UpdatedAt).IsNil() {
+			patchValueUpdatedAt := objToUpdate.Spec.UpdatedAt
+			patchOpUpdatedAt := PatchOp{
+				Op:    "replace",
+				Path:  "/spec/updated_at",
+				Value: patchValueUpdatedAt,
+			}
+			patch = append(patch, patchOpUpdatedAt)
+		}
+	} else {
+		patchValueUpdatedAt := objToUpdate.Spec.UpdatedAt
+		patchOpUpdatedAt := PatchOp{
+			Op:    "replace",
+			Path:  "/spec/updated_at",
+			Value: patchValueUpdatedAt,
+		}
+		patch = append(patch, patchOpUpdatedAt)
+	}
+
+	rt = reflect.TypeOf(objToUpdate.Spec.BindingID)
+	if rt.Kind() == reflect.Slice || rt.Kind() == reflect.Array || rt.Kind() == reflect.Map {
+		if !reflect.ValueOf(objToUpdate.Spec.BindingID).IsNil() {
+			patchValueBindingID := objToUpdate.Spec.BindingID
+			patchOpBindingID := PatchOp{
+				Op:    "replace",
+				Path:  "/spec/binding_id",
+				Value: patchValueBindingID,
+			}
+			patch = append(patch, patchOpBindingID)
+		}
+	} else {
+		patchValueBindingID := objToUpdate.Spec.BindingID
+		patchOpBindingID := PatchOp{
+			Op:    "replace",
+			Path:  "/spec/binding_id",
+			Value: patchValueBindingID,
+		}
+		patch = append(patch, patchOpBindingID)
+	}
+
+	rt = reflect.TypeOf(objToUpdate.Spec.AssetID)
+	if rt.Kind() == reflect.Slice || rt.Kind() == reflect.Array || rt.Kind() == reflect.Map {
+		if !reflect.ValueOf(objToUpdate.Spec.AssetID).IsNil() {
+			patchValueAssetID := objToUpdate.Spec.AssetID
+			patchOpAssetID := PatchOp{
+				Op:    "replace",
+				Path:  "/spec/asset_id",
+				Value: patchValueAssetID,
+			}
+			patch = append(patch, patchOpAssetID)
+		}
+	} else {
+		patchValueAssetID := objToUpdate.Spec.AssetID
+		patchOpAssetID := PatchOp{
+			Op:    "replace",
+			Path:  "/spec/asset_id",
+			Value: patchValueAssetID,
+		}
+		patch = append(patch, patchOpAssetID)
+	}
+
+	rt = reflect.TypeOf(objToUpdate.Spec.Definition)
+	if rt.Kind() == reflect.Slice || rt.Kind() == reflect.Array || rt.Kind() == reflect.Map {
+		if !reflect.ValueOf(objToUpdate.Spec.Definition).IsNil() {
+			patchValueDefinition := objToUpdate.Spec.Definition
+			patchOpDefinition := PatchOp{
+				Op:    "replace",
+				Path:  "/spec/definition",
+				Value: patchValueDefinition,
+			}
+			patch = append(patch, patchOpDefinition)
+		}
+	} else {
+		patchValueDefinition := objToUpdate.Spec.Definition
+		patchOpDefinition := PatchOp{
+			Op:    "replace",
+			Path:  "/spec/definition",
+			Value: patchValueDefinition,
+		}
+		patch = append(patch, patchOpDefinition)
+	}
+
+	marshaled, err := patch.Marshal()
+	if err != nil {
+		return nil, err
+	}
+
+	var (
+		result *baseinventorysaurientiov1.MappingRevision
+	)
+	newCtx := context.TODO()
+	retryCount := 0
+	for {
+		result, err = group.client.baseClient.
+			InventorySaurientV1().
+			MappingRevisions().Patch(newCtx, objToUpdate.GetName(), types.JSONPatchType, marshaled, metav1.PatchOptions{}, "")
+		if err != nil {
+			logger.Errorf("[UpdateMappingRevisionByName] Failed to patch MappingRevision %s with error: %+v", objToUpdate.GetName(), err)
+			if errors.IsTimeout(err) || customerrors.Is(err, context.DeadlineExceeded) {
+				logger.Debugf("[Retry count: (%d) obj: %s ] %+v", retryCount, objToUpdate.GetName(), err)
+				if retryCount == maxRetryCount {
+					logger.Errorf("Max retry exceed on patching: %s", objToUpdate.GetName())
+					logger.Debugf("Trigger MappingRevision Delete: %s", objToUpdate.GetName())
+					delErr := group.DeleteMappingRevisionByName(newCtx, objToUpdate.GetName())
+					if delErr != nil {
+						logger.Debugf("Error occur while deleting MappingRevision: %s", objToUpdate.GetName())
+						return nil, delErr
+					}
+					logger.Debugf("MappingRevision deleted: %s", objToUpdate.GetName())
+					return nil, err
+				}
+				retryCount += 1
+				time.Sleep(sleepTime * time.Second)
+			} else if customerrors.Is(err, context.Canceled) {
+				logger.Errorf("[UpdateMappingRevisionByName]: context canceled: %s", objToUpdate.GetName())
+				return nil, context.Canceled
+			} else {
+				logger.Errorf("[UpdateMappingRevisionByName] Object: %s unexpected error: %+v", objToUpdate.GetName(), err)
+				logger.Debugf("Trigger MappingRevision Delete: %s", objToUpdate.GetName())
+				delErr := group.DeleteMappingRevisionByName(newCtx, objToUpdate.GetName())
+				if delErr != nil {
+					logger.Debugf("Error occur while deleting MappingRevision: %+v", objToUpdate.GetName())
+					return nil, delErr
+				}
+				logger.Debugf("MappingRevision Deleted: %s", objToUpdate.GetName())
+				return nil, err
+			}
+		} else {
+			logger.Debugf("[UpdateMappingRevisionByName] Patch MappingRevision Success :%s", objToUpdate.GetName())
+			if s, ok := group.client.subscriptions.Load("mappingrevisions.inventory.saurient.io"); ok {
+				logger.Debugf("[UpdateMappingRevisionByName] %s stored in wr-cache", objToUpdate.GetName())
+				s.(*subscription).WriteCacheObjects.Store(objToUpdate.GetName(), result)
+			}
+			break
+		}
+	}
+	logger.Debugf("[UpdateMappingRevisionByName] Executed Successfully %s", objToUpdate.GetName())
+	return &InventoryMappingRevision{
+		client:          group.client,
+		MappingRevision: result,
+	}, nil
+}
+
+// ListMappingRevisions returns slice of all existing objects of this type. Selectors can be provided in opts parameter.
+func (group *InventorySaurientV1) ListMappingRevisions(ctx context.Context,
+	opts metav1.ListOptions) (result []*InventoryMappingRevision, err error) {
+	key := "mappingrevisions.inventory.saurient.io"
+	if s, ok := group.client.subscriptions.Load(key); ok && s.(*subscription).informer.HasSynced() {
+		items := s.(*subscription).informer.GetStore().List()
+		result = make([]*InventoryMappingRevision, len(items))
+		for k, v := range items {
+			item, _ := v.(*baseinventorysaurientiov1.MappingRevision)
+			result[k] = &InventoryMappingRevision{
+				client:          group.client,
+				MappingRevision: item.DeepCopy(),
+			}
+		}
+	} else {
+		list, err := group.client.baseClient.InventorySaurientV1().
+			MappingRevisions().List(ctx, opts)
+		if err != nil {
+			return nil, err
+		}
+		result = make([]*InventoryMappingRevision, len(list.Items))
+		for k, v := range list.Items {
+			item := v
+			result[k] = &InventoryMappingRevision{
+				client:          group.client,
+				MappingRevision: &item,
+			}
+		}
+	}
+	return
+}
+
+type InventoryMappingRevision struct {
+	client *Clientset
+	*baseinventorysaurientiov1.MappingRevision
+}
+
+// Delete removes obj and all it's children from the database.
+func (obj *InventoryMappingRevision) Delete(ctx context.Context) error {
+	err := obj.client.Inventory().DeleteMappingRevisionByName(ctx, obj.GetName())
+	if err != nil {
+		return err
+	}
+	obj.MappingRevision = nil
+	return nil
+}
+
+// Update updates spec of object in database. Children and Link can not be updated using this function.
+func (obj *InventoryMappingRevision) Update(ctx context.Context) error {
+	result, err := obj.client.Inventory().UpdateMappingRevisionByName(ctx, obj.MappingRevision)
+	if err != nil {
+		return err
+	}
+	obj.MappingRevision = result.MappingRevision
+	return nil
+}
+
+func (obj *InventoryMappingRevision) GetParent(ctx context.Context) (result *InventoryTenant, err error) {
+	hashedName := helper.GetHashedName("tenants.inventory.saurient.io", obj.Labels, obj.Labels["tenants.inventory.saurient.io"])
+	logger.Debugf("[GetParent] Get parent of InventoryMappingRevision name %s [labels %#v] of parent type tenants.inventory.saurient.io and name %s", obj.Name, obj.Labels, hashedName)
+	return obj.client.Inventory().GetTenantByName(ctx, hashedName)
+}
+
+type mappingrevisionInventorySaurientV1Chainer struct {
+	client       *Clientset
+	name         string
+	parentLabels map[string]string
+}
+
+// informer shares one watch and one set of hierarchy handlers per client/resource.
+func (c *mappingrevisionInventorySaurientV1Chainer) informer() (cache.SharedIndexInformer, error) {
+	var internal cache.ResourceEventHandler
+
+	internal = cache.ResourceEventHandlerFuncs{
+		AddFunc: func(obj interface{}) {
+			if resource := c.eventResource(obj); resource != nil {
+				c.addCallback(resource)
+			}
+		},
+		DeleteFunc: func(obj interface{}) {
+			if resource := c.eventResource(obj); resource != nil {
+				c.deleteCallback(resource)
+			}
+		},
+	}
+
+	return c.client.subscribe("mappingrevisions.inventory.saurient.io", func() cache.SharedIndexInformer {
+		return informerinventorysaurientiov1.NewMappingRevisionInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
+	}, internal)
+}
+
+func (c *mappingrevisionInventorySaurientV1Chainer) Subscribe() {
+	if _, err := c.informer(); err != nil {
+		logger.Errorf("Subscribe mappingrevisions.inventory.saurient.io: %v", err)
+	}
+}
+
+func (c *mappingrevisionInventorySaurientV1Chainer) Unsubscribe() {
+	c.client.unsubscribe("mappingrevisions.inventory.saurient.io")
+}
+
+func (c *mappingrevisionInventorySaurientV1Chainer) IsSubscribed() bool {
+	_, ok := c.client.subscriptions.Load("mappingrevisions.inventory.saurient.io")
+	return ok
+}
+
+func (c *mappingrevisionInventorySaurientV1Chainer) addCallback(obj *baseinventorysaurientiov1.MappingRevision) {
+	parentDisplayName := helper.DefaultKey
+	if value, ok := obj.Labels["tenants.inventory.saurient.io"]; ok {
+		parentDisplayName = value
+	}
+	parentHashName := helper.GetHashedName("tenants.inventory.saurient.io", obj.Labels, parentDisplayName)
+	logger.Debugf("[addCallback] received for mappingrevisions.inventory.saurient.io name %s parent tenants.inventory.saurient.io name %s parentDisplayName %s", obj.Name, parentHashName, parentDisplayName)
+
+	c.client.children.AddChild("tenants.inventory.saurient.io", parentHashName, "mappingrevisions.inventory.saurient.io", obj.Name)
+}
+
+func (c *mappingrevisionInventorySaurientV1Chainer) deleteCallback(obj *baseinventorysaurientiov1.MappingRevision) {
+	parentDisplayName := helper.DefaultKey
+	if value, ok := obj.Labels["tenants.inventory.saurient.io"]; ok {
+		parentDisplayName = value
+	}
+	parentHashName := helper.GetHashedName("tenants.inventory.saurient.io", obj.Labels, parentDisplayName)
+	logger.Debugf("[deleteCallback] received for mappingrevisions.inventory.saurient.io name %s parent tenants.inventory.saurient.io name %s parentDisplayName %s", obj.Name, parentHashName, parentDisplayName)
+
+	c.client.children.RemoveChild("tenants.inventory.saurient.io", parentHashName, "mappingrevisions.inventory.saurient.io", obj.Name)
+}
+
+// eventResource unwraps deletion tombstones without copying. Internal hierarchy
+// bookkeeping only reads these objects; application callbacks use eventObject.
+func (c *mappingrevisionInventorySaurientV1Chainer) eventResource(obj interface{}) *baseinventorysaurientiov1.MappingRevision {
+	resource, ok := subscriptionObject(obj).(*baseinventorysaurientiov1.MappingRevision)
+	if !ok || resource == nil {
+		logger.Errorf("Ignoring invalid mappingrevisions.inventory.saurient.io notification: %T", obj)
+		return nil
+	}
+	return resource
+}
+
+// Every application callback receives its own copy of the cached object.
+func (c *mappingrevisionInventorySaurientV1Chainer) eventObject(obj interface{}) *InventoryMappingRevision {
+	resource := c.eventResource(obj)
+	if resource == nil {
+		return nil
+	}
+	return &InventoryMappingRevision{
+		client:          c.client,
+		MappingRevision: resource.DeepCopy(),
+	}
+}
+
+// Only the internal handler maintains hierarchy state, in informer event order.
+// A delayed application callback must never reapply an old hierarchy change.
+func (c *mappingrevisionInventorySaurientV1Chainer) eventHandlers(addCB func(*InventoryMappingRevision), updateCB func(*InventoryMappingRevision, *InventoryMappingRevision), deleteCB func(*InventoryMappingRevision)) cache.ResourceEventHandlerFuncs {
+	handler := cache.ResourceEventHandlerFuncs{}
+	if addCB != nil {
+		handler.AddFunc = func(obj interface{}) {
+			if node := c.eventObject(obj); node != nil {
+				addCB(node)
+			}
+		}
+	}
+	if updateCB != nil {
+		handler.UpdateFunc = func(oldObj, newObj interface{}) {
+			oldNode, newNode := c.eventObject(oldObj), c.eventObject(newObj)
+			if oldNode != nil && newNode != nil {
+				updateCB(oldNode, newNode)
+			}
+		}
+	}
+	if deleteCB != nil {
+		handler.DeleteFunc = func(obj interface{}) {
+			if node := c.eventObject(obj); node != nil {
+				deleteCB(node)
+			}
+		}
+	}
+	return handler
+}
+
+func (c *mappingrevisionInventorySaurientV1Chainer) RegisterEventHandler(addCB func(obj *InventoryMappingRevision), updateCB func(oldObj, newObj *InventoryMappingRevision), deleteCB func(obj *InventoryMappingRevision)) (cache.ResourceEventHandlerRegistration, error) {
+	informer, err := c.informer()
+	if err != nil {
+		return nil, err
+	}
+	return informer.AddEventHandler(c.eventHandlers(addCB, updateCB, deleteCB))
+}
+
+func (c *mappingrevisionInventorySaurientV1Chainer) RegisterAddCallback(cbfn func(obj *InventoryMappingRevision)) (cache.ResourceEventHandlerRegistration, error) {
+	return c.RegisterEventHandler(cbfn, nil, nil)
+}
+
+func (c *mappingrevisionInventorySaurientV1Chainer) RegisterUpdateCallback(cbfn func(oldObj, newObj *InventoryMappingRevision)) (cache.ResourceEventHandlerRegistration, error) {
+	return c.RegisterEventHandler(nil, cbfn, nil)
+}
+
+func (c *mappingrevisionInventorySaurientV1Chainer) RegisterDeleteCallback(cbfn func(obj *InventoryMappingRevision)) (cache.ResourceEventHandlerRegistration, error) {
+	return c.RegisterEventHandler(nil, nil, cbfn)
 }
 
 func (group *InventorySaurientV1) GetProcessChildrenMap() map[string]baseinventorysaurientiov1.Child {
@@ -19825,7 +20652,7 @@ func (group *InventorySaurientV1) UpdateProcessByName(ctx context.Context,
 func (group *InventorySaurientV1) ListProcesses(ctx context.Context,
 	opts metav1.ListOptions) (result []*InventoryProcess, err error) {
 	key := "processes.inventory.saurient.io"
-	if s, ok := group.client.subscriptions.Load(key); ok {
+	if s, ok := group.client.subscriptions.Load(key); ok && s.(*subscription).informer.HasSynced() {
 		items := s.(*subscription).informer.GetStore().List()
 		result = make([]*InventoryProcess, len(items))
 		for k, v := range items {
@@ -19890,15 +20717,31 @@ type processInventorySaurientV1Chainer struct {
 	parentLabels map[string]string
 }
 
+// informer shares one watch and one set of hierarchy handlers per client/resource.
+func (c *processInventorySaurientV1Chainer) informer() (cache.SharedIndexInformer, error) {
+	var internal cache.ResourceEventHandler
+
+	internal = cache.ResourceEventHandlerFuncs{
+		AddFunc: func(obj interface{}) {
+			if resource := c.eventResource(obj); resource != nil {
+				c.addCallback(resource)
+			}
+		},
+		DeleteFunc: func(obj interface{}) {
+			if resource := c.eventResource(obj); resource != nil {
+				c.deleteCallback(resource)
+			}
+		},
+	}
+
+	return c.client.subscribe("processes.inventory.saurient.io", func() cache.SharedIndexInformer {
+		return informerinventorysaurientiov1.NewProcessInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
+	}, internal)
+}
+
 func (c *processInventorySaurientV1Chainer) Subscribe() {
-	key := "processes.inventory.saurient.io"
-	if _, ok := c.client.subscriptions.Load(key); !ok {
-		informer := informerinventorysaurientiov1.NewProcessInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
+	if _, err := c.informer(); err != nil {
+		logger.Errorf("Subscribe processes.inventory.saurient.io: %v", err)
 	}
 }
 
@@ -19907,319 +20750,102 @@ func (c *processInventorySaurientV1Chainer) Unsubscribe() {
 }
 
 func (c *processInventorySaurientV1Chainer) IsSubscribed() bool {
-	key := "processes.inventory.saurient.io"
-	_, ok := c.client.subscriptions.Load(key)
+	_, ok := c.client.subscriptions.Load("processes.inventory.saurient.io")
 	return ok
 }
 
-func (c *processInventorySaurientV1Chainer) addCallback(obj *InventoryProcess) {
+func (c *processInventorySaurientV1Chainer) addCallback(obj *baseinventorysaurientiov1.Process) {
 	parentDisplayName := helper.DefaultKey
 	if value, ok := obj.Labels["tenants.inventory.saurient.io"]; ok {
 		parentDisplayName = value
 	}
 	parentHashName := helper.GetHashedName("tenants.inventory.saurient.io", obj.Labels, parentDisplayName)
-	logger.Debugf("[addCallback] received for processes.inventory.saurient.io name %s displayName %s parent tenants.inventory.saurient.io name %s parentDisplayName %s", obj.Name, obj.DisplayName(), parentHashName, parentDisplayName)
+	logger.Debugf("[addCallback] received for processes.inventory.saurient.io name %s parent tenants.inventory.saurient.io name %s parentDisplayName %s", obj.Name, parentHashName, parentDisplayName)
 
 	c.client.children.AddChild("tenants.inventory.saurient.io", parentHashName, "processes.inventory.saurient.io", obj.Name)
 }
 
-func (c *processInventorySaurientV1Chainer) deleteCallback(obj *InventoryProcess) {
+func (c *processInventorySaurientV1Chainer) deleteCallback(obj *baseinventorysaurientiov1.Process) {
 	parentDisplayName := helper.DefaultKey
 	if value, ok := obj.Labels["tenants.inventory.saurient.io"]; ok {
 		parentDisplayName = value
 	}
 	parentHashName := helper.GetHashedName("tenants.inventory.saurient.io", obj.Labels, parentDisplayName)
-	logger.Debugf("[deleteCallback] received for processes.inventory.saurient.io name %s displayName %s parent tenants.inventory.saurient.io name %s parentDisplayName %s", obj.Name, obj.DisplayName(), parentHashName, parentDisplayName)
+	logger.Debugf("[deleteCallback] received for processes.inventory.saurient.io name %s parent tenants.inventory.saurient.io name %s parentDisplayName %s", obj.Name, parentHashName, parentDisplayName)
 
 	c.client.children.RemoveChild("tenants.inventory.saurient.io", parentHashName, "processes.inventory.saurient.io", obj.Name)
 }
 
-func (c *processInventorySaurientV1Chainer) RegisterEventHandler(addCB func(obj *InventoryProcess), updateCB func(oldObj, newObj *InventoryProcess), deleteCB func(obj *InventoryProcess)) (cache.ResourceEventHandlerRegistration, error) {
-	fmt.Println("RegisterEventHandler for InventoryProcess")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-	key := "processes.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryProcess")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryProcess, so creating a new one")
-		informer = informerinventorysaurientiov1.NewProcessInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
+// eventResource unwraps deletion tombstones without copying. Internal hierarchy
+// bookkeeping only reads these objects; application callbacks use eventObject.
+func (c *processInventorySaurientV1Chainer) eventResource(obj interface{}) *baseinventorysaurientiov1.Process {
+	resource, ok := subscriptionObject(obj).(*baseinventorysaurientiov1.Process)
+	if !ok || resource == nil {
+		logger.Errorf("Ignoring invalid processes.inventory.saurient.io notification: %T", obj)
+		return nil
 	}
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		AddFunc: func(obj interface{}) {
-			nc := &InventoryProcess{
-				client:  c.client,
-				Process: obj.(*baseinventorysaurientiov1.Process).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler AddFunc] Got Add event for processes.inventory.saurient.io name %s", nc.Process.Name)
+	return resource
+}
 
-			var parent *InventoryTenant
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("tenants.inventory.saurient.io", nc.Labels, nc.Labels["tenants.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadTenantByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-			if !c.client.children.IsChildExists("tenants.inventory.saurient.io", parent.Name, "processes.inventory.saurient.io", nc.Name) {
-				c.client.children.AddChild("tenants.inventory.saurient.io", parent.Name, "processes.inventory.saurient.io", nc.Name)
-			}
+// Every application callback receives its own copy of the cached object.
+func (c *processInventorySaurientV1Chainer) eventObject(obj interface{}) *InventoryProcess {
+	resource := c.eventResource(obj)
+	if resource == nil {
+		return nil
+	}
+	return &InventoryProcess{
+		client:  c.client,
+		Process: resource.DeepCopy(),
+	}
+}
 
-			addCB(nc)
-		},
+// Only the internal handler maintains hierarchy state, in informer event order.
+// A delayed application callback must never reapply an old hierarchy change.
+func (c *processInventorySaurientV1Chainer) eventHandlers(addCB func(*InventoryProcess), updateCB func(*InventoryProcess, *InventoryProcess), deleteCB func(*InventoryProcess)) cache.ResourceEventHandlerFuncs {
+	handler := cache.ResourceEventHandlerFuncs{}
+	if addCB != nil {
+		handler.AddFunc = func(obj interface{}) {
+			if node := c.eventObject(obj); node != nil {
+				addCB(node)
+			}
+		}
+	}
+	if updateCB != nil {
+		handler.UpdateFunc = func(oldObj, newObj interface{}) {
+			oldNode, newNode := c.eventObject(oldObj), c.eventObject(newObj)
+			if oldNode != nil && newNode != nil {
+				updateCB(oldNode, newNode)
+			}
+		}
+	}
+	if deleteCB != nil {
+		handler.DeleteFunc = func(obj interface{}) {
+			if node := c.eventObject(obj); node != nil {
+				deleteCB(node)
+			}
+		}
+	}
+	return handler
+}
 
-		UpdateFunc: func(oldObj, newObj interface{}) {
-			oldData := &InventoryProcess{
-				client:  c.client,
-				Process: oldObj.(*baseinventorysaurientiov1.Process).DeepCopy(),
-			}
-			newData := &InventoryProcess{
-				client:  c.client,
-				Process: newObj.(*baseinventorysaurientiov1.Process).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler UpdateFunc] Got Update event for processes.inventory.saurient.io name %s old version %s new version %s", oldData.Process.Name, oldData.ResourceVersion, newData.ResourceVersion)
-			updateCB(oldData, newData)
-		},
-
-		DeleteFunc: func(obj interface{}) {
-			nc := &InventoryProcess{
-				client:  c.client,
-				Process: obj.(*baseinventorysaurientiov1.Process).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler DeleteFunc] Got Delete event for processes.inventory.saurient.io name %s", nc.Process.Name)
-
-			var parent *InventoryTenant
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if errors.IsNotFound(err) {
-					break
-				} else if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("tenants.inventory.saurient.io", nc.Labels, nc.Labels["tenants.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadTenantByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-
-			if c.client.children.IsChildExists("tenants.inventory.saurient.io", parent.Name, "processes.inventory.saurient.io", nc.Name) {
-				c.client.children.RemoveChild("tenants.inventory.saurient.io", parent.Name, "processes.inventory.saurient.io", nc.Name)
-			}
-
-			deleteCB(nc)
-		},
-	})
-	return registrationId, err
+func (c *processInventorySaurientV1Chainer) RegisterEventHandler(addCB func(obj *InventoryProcess), updateCB func(oldObj, newObj *InventoryProcess), deleteCB func(obj *InventoryProcess)) (cache.ResourceEventHandlerRegistration, error) {
+	informer, err := c.informer()
+	if err != nil {
+		return nil, err
+	}
+	return informer.AddEventHandler(c.eventHandlers(addCB, updateCB, deleteCB))
 }
 
 func (c *processInventorySaurientV1Chainer) RegisterAddCallback(cbfn func(obj *InventoryProcess)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterAddCallback] Received for InventoryProcess")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "processes.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryProcess")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryProcess, so creating a new one")
-		informer = informerinventorysaurientiov1.NewProcessInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		AddFunc: func(obj interface{}) {
-			nc := &InventoryProcess{
-				client:  c.client,
-				Process: obj.(*baseinventorysaurientiov1.Process).DeepCopy(),
-			}
-			logger.Debugf("[RegisterAddCallback] Got Add event for processes.inventory.saurient.io name %s", nc.Process.Name)
-
-			var parent *InventoryTenant
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("tenants.inventory.saurient.io", nc.Labels, nc.Labels["tenants.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadTenantByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-
-			if !c.client.children.IsChildExists("tenants.inventory.saurient.io", parent.Name, "processes.inventory.saurient.io", nc.Name) {
-				c.client.children.AddChild("tenants.inventory.saurient.io", parent.Name, "processes.inventory.saurient.io", nc.Name)
-			}
-
-			cbfn(nc)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(cbfn, nil, nil)
 }
 
 func (c *processInventorySaurientV1Chainer) RegisterUpdateCallback(cbfn func(oldObj, newObj *InventoryProcess)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterUpdateCallback] Received for InventoryProcess")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "processes.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryProcess")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryProcess, so creating a new one")
-		informer = informerinventorysaurientiov1.NewProcessInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		UpdateFunc: func(oldObj, newObj interface{}) {
-			oldData := &InventoryProcess{
-				client:  c.client,
-				Process: oldObj.(*baseinventorysaurientiov1.Process).DeepCopy(),
-			}
-			newData := &InventoryProcess{
-				client:  c.client,
-				Process: newObj.(*baseinventorysaurientiov1.Process).DeepCopy(),
-			}
-			logger.Debugf("[RegisterUpdateCallback] Got Update event for processes.inventory.saurient.io name %s old version %s new version %s", oldData.Process.Name, oldData.ResourceVersion, newData.ResourceVersion)
-			cbfn(oldData, newData)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(nil, cbfn, nil)
 }
 
 func (c *processInventorySaurientV1Chainer) RegisterDeleteCallback(cbfn func(obj *InventoryProcess)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterDeleteCallback] Received for InventoryProcess")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "processes.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryProcess")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryProcess, so creating a new one")
-		informer = informerinventorysaurientiov1.NewProcessInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		DeleteFunc: func(obj interface{}) {
-			nc := &InventoryProcess{
-				client:  c.client,
-				Process: obj.(*baseinventorysaurientiov1.Process).DeepCopy(),
-			}
-			logger.Debugf("[RegisterDeleteCallback] Got Delete event for processes.inventory.saurient.io name %s", nc.Process.Name)
-
-			var parent *InventoryTenant
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if errors.IsNotFound(err) {
-					break
-				} else if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-
-			if parent == nil {
-				hashedName := helper.GetHashedName("tenants.inventory.saurient.io", nc.Labels, nc.Labels["tenants.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadTenantByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-			if c.client.children.IsChildExists("tenants.inventory.saurient.io", parent.Name, "processes.inventory.saurient.io", nc.Name) {
-				c.client.children.RemoveChild("tenants.inventory.saurient.io", parent.Name, "processes.inventory.saurient.io", nc.Name)
-			}
-
-			cbfn(nc)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(nil, nil, cbfn)
 }
 
 func (group *InventorySaurientV1) GetReportingPeriodChildrenMap() map[string]baseinventorysaurientiov1.Child {
@@ -20880,7 +21506,7 @@ func (group *InventorySaurientV1) UpdateReportingPeriodByName(ctx context.Contex
 func (group *InventorySaurientV1) ListReportingPeriods(ctx context.Context,
 	opts metav1.ListOptions) (result []*InventoryReportingPeriod, err error) {
 	key := "reportingperiods.inventory.saurient.io"
-	if s, ok := group.client.subscriptions.Load(key); ok {
+	if s, ok := group.client.subscriptions.Load(key); ok && s.(*subscription).informer.HasSynced() {
 		items := s.(*subscription).informer.GetStore().List()
 		result = make([]*InventoryReportingPeriod, len(items))
 		for k, v := range items {
@@ -20945,15 +21571,31 @@ type reportingperiodInventorySaurientV1Chainer struct {
 	parentLabels map[string]string
 }
 
+// informer shares one watch and one set of hierarchy handlers per client/resource.
+func (c *reportingperiodInventorySaurientV1Chainer) informer() (cache.SharedIndexInformer, error) {
+	var internal cache.ResourceEventHandler
+
+	internal = cache.ResourceEventHandlerFuncs{
+		AddFunc: func(obj interface{}) {
+			if resource := c.eventResource(obj); resource != nil {
+				c.addCallback(resource)
+			}
+		},
+		DeleteFunc: func(obj interface{}) {
+			if resource := c.eventResource(obj); resource != nil {
+				c.deleteCallback(resource)
+			}
+		},
+	}
+
+	return c.client.subscribe("reportingperiods.inventory.saurient.io", func() cache.SharedIndexInformer {
+		return informerinventorysaurientiov1.NewReportingPeriodInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
+	}, internal)
+}
+
 func (c *reportingperiodInventorySaurientV1Chainer) Subscribe() {
-	key := "reportingperiods.inventory.saurient.io"
-	if _, ok := c.client.subscriptions.Load(key); !ok {
-		informer := informerinventorysaurientiov1.NewReportingPeriodInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
+	if _, err := c.informer(); err != nil {
+		logger.Errorf("Subscribe reportingperiods.inventory.saurient.io: %v", err)
 	}
 }
 
@@ -20962,319 +21604,102 @@ func (c *reportingperiodInventorySaurientV1Chainer) Unsubscribe() {
 }
 
 func (c *reportingperiodInventorySaurientV1Chainer) IsSubscribed() bool {
-	key := "reportingperiods.inventory.saurient.io"
-	_, ok := c.client.subscriptions.Load(key)
+	_, ok := c.client.subscriptions.Load("reportingperiods.inventory.saurient.io")
 	return ok
 }
 
-func (c *reportingperiodInventorySaurientV1Chainer) addCallback(obj *InventoryReportingPeriod) {
+func (c *reportingperiodInventorySaurientV1Chainer) addCallback(obj *baseinventorysaurientiov1.ReportingPeriod) {
 	parentDisplayName := helper.DefaultKey
 	if value, ok := obj.Labels["tenants.inventory.saurient.io"]; ok {
 		parentDisplayName = value
 	}
 	parentHashName := helper.GetHashedName("tenants.inventory.saurient.io", obj.Labels, parentDisplayName)
-	logger.Debugf("[addCallback] received for reportingperiods.inventory.saurient.io name %s displayName %s parent tenants.inventory.saurient.io name %s parentDisplayName %s", obj.Name, obj.DisplayName(), parentHashName, parentDisplayName)
+	logger.Debugf("[addCallback] received for reportingperiods.inventory.saurient.io name %s parent tenants.inventory.saurient.io name %s parentDisplayName %s", obj.Name, parentHashName, parentDisplayName)
 
 	c.client.children.AddChild("tenants.inventory.saurient.io", parentHashName, "reportingperiods.inventory.saurient.io", obj.Name)
 }
 
-func (c *reportingperiodInventorySaurientV1Chainer) deleteCallback(obj *InventoryReportingPeriod) {
+func (c *reportingperiodInventorySaurientV1Chainer) deleteCallback(obj *baseinventorysaurientiov1.ReportingPeriod) {
 	parentDisplayName := helper.DefaultKey
 	if value, ok := obj.Labels["tenants.inventory.saurient.io"]; ok {
 		parentDisplayName = value
 	}
 	parentHashName := helper.GetHashedName("tenants.inventory.saurient.io", obj.Labels, parentDisplayName)
-	logger.Debugf("[deleteCallback] received for reportingperiods.inventory.saurient.io name %s displayName %s parent tenants.inventory.saurient.io name %s parentDisplayName %s", obj.Name, obj.DisplayName(), parentHashName, parentDisplayName)
+	logger.Debugf("[deleteCallback] received for reportingperiods.inventory.saurient.io name %s parent tenants.inventory.saurient.io name %s parentDisplayName %s", obj.Name, parentHashName, parentDisplayName)
 
 	c.client.children.RemoveChild("tenants.inventory.saurient.io", parentHashName, "reportingperiods.inventory.saurient.io", obj.Name)
 }
 
-func (c *reportingperiodInventorySaurientV1Chainer) RegisterEventHandler(addCB func(obj *InventoryReportingPeriod), updateCB func(oldObj, newObj *InventoryReportingPeriod), deleteCB func(obj *InventoryReportingPeriod)) (cache.ResourceEventHandlerRegistration, error) {
-	fmt.Println("RegisterEventHandler for InventoryReportingPeriod")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-	key := "reportingperiods.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryReportingPeriod")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryReportingPeriod, so creating a new one")
-		informer = informerinventorysaurientiov1.NewReportingPeriodInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
+// eventResource unwraps deletion tombstones without copying. Internal hierarchy
+// bookkeeping only reads these objects; application callbacks use eventObject.
+func (c *reportingperiodInventorySaurientV1Chainer) eventResource(obj interface{}) *baseinventorysaurientiov1.ReportingPeriod {
+	resource, ok := subscriptionObject(obj).(*baseinventorysaurientiov1.ReportingPeriod)
+	if !ok || resource == nil {
+		logger.Errorf("Ignoring invalid reportingperiods.inventory.saurient.io notification: %T", obj)
+		return nil
 	}
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		AddFunc: func(obj interface{}) {
-			nc := &InventoryReportingPeriod{
-				client:          c.client,
-				ReportingPeriod: obj.(*baseinventorysaurientiov1.ReportingPeriod).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler AddFunc] Got Add event for reportingperiods.inventory.saurient.io name %s", nc.ReportingPeriod.Name)
+	return resource
+}
 
-			var parent *InventoryTenant
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("tenants.inventory.saurient.io", nc.Labels, nc.Labels["tenants.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadTenantByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-			if !c.client.children.IsChildExists("tenants.inventory.saurient.io", parent.Name, "reportingperiods.inventory.saurient.io", nc.Name) {
-				c.client.children.AddChild("tenants.inventory.saurient.io", parent.Name, "reportingperiods.inventory.saurient.io", nc.Name)
-			}
+// Every application callback receives its own copy of the cached object.
+func (c *reportingperiodInventorySaurientV1Chainer) eventObject(obj interface{}) *InventoryReportingPeriod {
+	resource := c.eventResource(obj)
+	if resource == nil {
+		return nil
+	}
+	return &InventoryReportingPeriod{
+		client:          c.client,
+		ReportingPeriod: resource.DeepCopy(),
+	}
+}
 
-			addCB(nc)
-		},
+// Only the internal handler maintains hierarchy state, in informer event order.
+// A delayed application callback must never reapply an old hierarchy change.
+func (c *reportingperiodInventorySaurientV1Chainer) eventHandlers(addCB func(*InventoryReportingPeriod), updateCB func(*InventoryReportingPeriod, *InventoryReportingPeriod), deleteCB func(*InventoryReportingPeriod)) cache.ResourceEventHandlerFuncs {
+	handler := cache.ResourceEventHandlerFuncs{}
+	if addCB != nil {
+		handler.AddFunc = func(obj interface{}) {
+			if node := c.eventObject(obj); node != nil {
+				addCB(node)
+			}
+		}
+	}
+	if updateCB != nil {
+		handler.UpdateFunc = func(oldObj, newObj interface{}) {
+			oldNode, newNode := c.eventObject(oldObj), c.eventObject(newObj)
+			if oldNode != nil && newNode != nil {
+				updateCB(oldNode, newNode)
+			}
+		}
+	}
+	if deleteCB != nil {
+		handler.DeleteFunc = func(obj interface{}) {
+			if node := c.eventObject(obj); node != nil {
+				deleteCB(node)
+			}
+		}
+	}
+	return handler
+}
 
-		UpdateFunc: func(oldObj, newObj interface{}) {
-			oldData := &InventoryReportingPeriod{
-				client:          c.client,
-				ReportingPeriod: oldObj.(*baseinventorysaurientiov1.ReportingPeriod).DeepCopy(),
-			}
-			newData := &InventoryReportingPeriod{
-				client:          c.client,
-				ReportingPeriod: newObj.(*baseinventorysaurientiov1.ReportingPeriod).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler UpdateFunc] Got Update event for reportingperiods.inventory.saurient.io name %s old version %s new version %s", oldData.ReportingPeriod.Name, oldData.ResourceVersion, newData.ResourceVersion)
-			updateCB(oldData, newData)
-		},
-
-		DeleteFunc: func(obj interface{}) {
-			nc := &InventoryReportingPeriod{
-				client:          c.client,
-				ReportingPeriod: obj.(*baseinventorysaurientiov1.ReportingPeriod).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler DeleteFunc] Got Delete event for reportingperiods.inventory.saurient.io name %s", nc.ReportingPeriod.Name)
-
-			var parent *InventoryTenant
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if errors.IsNotFound(err) {
-					break
-				} else if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("tenants.inventory.saurient.io", nc.Labels, nc.Labels["tenants.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadTenantByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-
-			if c.client.children.IsChildExists("tenants.inventory.saurient.io", parent.Name, "reportingperiods.inventory.saurient.io", nc.Name) {
-				c.client.children.RemoveChild("tenants.inventory.saurient.io", parent.Name, "reportingperiods.inventory.saurient.io", nc.Name)
-			}
-
-			deleteCB(nc)
-		},
-	})
-	return registrationId, err
+func (c *reportingperiodInventorySaurientV1Chainer) RegisterEventHandler(addCB func(obj *InventoryReportingPeriod), updateCB func(oldObj, newObj *InventoryReportingPeriod), deleteCB func(obj *InventoryReportingPeriod)) (cache.ResourceEventHandlerRegistration, error) {
+	informer, err := c.informer()
+	if err != nil {
+		return nil, err
+	}
+	return informer.AddEventHandler(c.eventHandlers(addCB, updateCB, deleteCB))
 }
 
 func (c *reportingperiodInventorySaurientV1Chainer) RegisterAddCallback(cbfn func(obj *InventoryReportingPeriod)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterAddCallback] Received for InventoryReportingPeriod")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "reportingperiods.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryReportingPeriod")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryReportingPeriod, so creating a new one")
-		informer = informerinventorysaurientiov1.NewReportingPeriodInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		AddFunc: func(obj interface{}) {
-			nc := &InventoryReportingPeriod{
-				client:          c.client,
-				ReportingPeriod: obj.(*baseinventorysaurientiov1.ReportingPeriod).DeepCopy(),
-			}
-			logger.Debugf("[RegisterAddCallback] Got Add event for reportingperiods.inventory.saurient.io name %s", nc.ReportingPeriod.Name)
-
-			var parent *InventoryTenant
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("tenants.inventory.saurient.io", nc.Labels, nc.Labels["tenants.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadTenantByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-
-			if !c.client.children.IsChildExists("tenants.inventory.saurient.io", parent.Name, "reportingperiods.inventory.saurient.io", nc.Name) {
-				c.client.children.AddChild("tenants.inventory.saurient.io", parent.Name, "reportingperiods.inventory.saurient.io", nc.Name)
-			}
-
-			cbfn(nc)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(cbfn, nil, nil)
 }
 
 func (c *reportingperiodInventorySaurientV1Chainer) RegisterUpdateCallback(cbfn func(oldObj, newObj *InventoryReportingPeriod)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterUpdateCallback] Received for InventoryReportingPeriod")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "reportingperiods.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryReportingPeriod")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryReportingPeriod, so creating a new one")
-		informer = informerinventorysaurientiov1.NewReportingPeriodInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		UpdateFunc: func(oldObj, newObj interface{}) {
-			oldData := &InventoryReportingPeriod{
-				client:          c.client,
-				ReportingPeriod: oldObj.(*baseinventorysaurientiov1.ReportingPeriod).DeepCopy(),
-			}
-			newData := &InventoryReportingPeriod{
-				client:          c.client,
-				ReportingPeriod: newObj.(*baseinventorysaurientiov1.ReportingPeriod).DeepCopy(),
-			}
-			logger.Debugf("[RegisterUpdateCallback] Got Update event for reportingperiods.inventory.saurient.io name %s old version %s new version %s", oldData.ReportingPeriod.Name, oldData.ResourceVersion, newData.ResourceVersion)
-			cbfn(oldData, newData)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(nil, cbfn, nil)
 }
 
 func (c *reportingperiodInventorySaurientV1Chainer) RegisterDeleteCallback(cbfn func(obj *InventoryReportingPeriod)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterDeleteCallback] Received for InventoryReportingPeriod")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "reportingperiods.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryReportingPeriod")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryReportingPeriod, so creating a new one")
-		informer = informerinventorysaurientiov1.NewReportingPeriodInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		DeleteFunc: func(obj interface{}) {
-			nc := &InventoryReportingPeriod{
-				client:          c.client,
-				ReportingPeriod: obj.(*baseinventorysaurientiov1.ReportingPeriod).DeepCopy(),
-			}
-			logger.Debugf("[RegisterDeleteCallback] Got Delete event for reportingperiods.inventory.saurient.io name %s", nc.ReportingPeriod.Name)
-
-			var parent *InventoryTenant
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if errors.IsNotFound(err) {
-					break
-				} else if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-
-			if parent == nil {
-				hashedName := helper.GetHashedName("tenants.inventory.saurient.io", nc.Labels, nc.Labels["tenants.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadTenantByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-			if c.client.children.IsChildExists("tenants.inventory.saurient.io", parent.Name, "reportingperiods.inventory.saurient.io", nc.Name) {
-				c.client.children.RemoveChild("tenants.inventory.saurient.io", parent.Name, "reportingperiods.inventory.saurient.io", nc.Name)
-			}
-
-			cbfn(nc)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(nil, nil, cbfn)
 }
 
 func (group *InventorySaurientV1) GetLocalisationChildrenMap() map[string]baseinventorysaurientiov1.Child {
@@ -21956,7 +22381,7 @@ func (group *InventorySaurientV1) UpdateLocalisationByName(ctx context.Context,
 func (group *InventorySaurientV1) ListLocalisations(ctx context.Context,
 	opts metav1.ListOptions) (result []*InventoryLocalisation, err error) {
 	key := "localisations.inventory.saurient.io"
-	if s, ok := group.client.subscriptions.Load(key); ok {
+	if s, ok := group.client.subscriptions.Load(key); ok && s.(*subscription).informer.HasSynced() {
 		items := s.(*subscription).informer.GetStore().List()
 		result = make([]*InventoryLocalisation, len(items))
 		for k, v := range items {
@@ -22021,15 +22446,31 @@ type localisationInventorySaurientV1Chainer struct {
 	parentLabels map[string]string
 }
 
+// informer shares one watch and one set of hierarchy handlers per client/resource.
+func (c *localisationInventorySaurientV1Chainer) informer() (cache.SharedIndexInformer, error) {
+	var internal cache.ResourceEventHandler
+
+	internal = cache.ResourceEventHandlerFuncs{
+		AddFunc: func(obj interface{}) {
+			if resource := c.eventResource(obj); resource != nil {
+				c.addCallback(resource)
+			}
+		},
+		DeleteFunc: func(obj interface{}) {
+			if resource := c.eventResource(obj); resource != nil {
+				c.deleteCallback(resource)
+			}
+		},
+	}
+
+	return c.client.subscribe("localisations.inventory.saurient.io", func() cache.SharedIndexInformer {
+		return informerinventorysaurientiov1.NewLocalisationInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
+	}, internal)
+}
+
 func (c *localisationInventorySaurientV1Chainer) Subscribe() {
-	key := "localisations.inventory.saurient.io"
-	if _, ok := c.client.subscriptions.Load(key); !ok {
-		informer := informerinventorysaurientiov1.NewLocalisationInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
+	if _, err := c.informer(); err != nil {
+		logger.Errorf("Subscribe localisations.inventory.saurient.io: %v", err)
 	}
 }
 
@@ -22038,319 +22479,102 @@ func (c *localisationInventorySaurientV1Chainer) Unsubscribe() {
 }
 
 func (c *localisationInventorySaurientV1Chainer) IsSubscribed() bool {
-	key := "localisations.inventory.saurient.io"
-	_, ok := c.client.subscriptions.Load(key)
+	_, ok := c.client.subscriptions.Load("localisations.inventory.saurient.io")
 	return ok
 }
 
-func (c *localisationInventorySaurientV1Chainer) addCallback(obj *InventoryLocalisation) {
+func (c *localisationInventorySaurientV1Chainer) addCallback(obj *baseinventorysaurientiov1.Localisation) {
 	parentDisplayName := helper.DefaultKey
 	if value, ok := obj.Labels["tenants.inventory.saurient.io"]; ok {
 		parentDisplayName = value
 	}
 	parentHashName := helper.GetHashedName("tenants.inventory.saurient.io", obj.Labels, parentDisplayName)
-	logger.Debugf("[addCallback] received for localisations.inventory.saurient.io name %s displayName %s parent tenants.inventory.saurient.io name %s parentDisplayName %s", obj.Name, obj.DisplayName(), parentHashName, parentDisplayName)
+	logger.Debugf("[addCallback] received for localisations.inventory.saurient.io name %s parent tenants.inventory.saurient.io name %s parentDisplayName %s", obj.Name, parentHashName, parentDisplayName)
 
 	c.client.children.AddChild("tenants.inventory.saurient.io", parentHashName, "localisations.inventory.saurient.io", obj.Name)
 }
 
-func (c *localisationInventorySaurientV1Chainer) deleteCallback(obj *InventoryLocalisation) {
+func (c *localisationInventorySaurientV1Chainer) deleteCallback(obj *baseinventorysaurientiov1.Localisation) {
 	parentDisplayName := helper.DefaultKey
 	if value, ok := obj.Labels["tenants.inventory.saurient.io"]; ok {
 		parentDisplayName = value
 	}
 	parentHashName := helper.GetHashedName("tenants.inventory.saurient.io", obj.Labels, parentDisplayName)
-	logger.Debugf("[deleteCallback] received for localisations.inventory.saurient.io name %s displayName %s parent tenants.inventory.saurient.io name %s parentDisplayName %s", obj.Name, obj.DisplayName(), parentHashName, parentDisplayName)
+	logger.Debugf("[deleteCallback] received for localisations.inventory.saurient.io name %s parent tenants.inventory.saurient.io name %s parentDisplayName %s", obj.Name, parentHashName, parentDisplayName)
 
 	c.client.children.RemoveChild("tenants.inventory.saurient.io", parentHashName, "localisations.inventory.saurient.io", obj.Name)
 }
 
-func (c *localisationInventorySaurientV1Chainer) RegisterEventHandler(addCB func(obj *InventoryLocalisation), updateCB func(oldObj, newObj *InventoryLocalisation), deleteCB func(obj *InventoryLocalisation)) (cache.ResourceEventHandlerRegistration, error) {
-	fmt.Println("RegisterEventHandler for InventoryLocalisation")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-	key := "localisations.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryLocalisation")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryLocalisation, so creating a new one")
-		informer = informerinventorysaurientiov1.NewLocalisationInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
+// eventResource unwraps deletion tombstones without copying. Internal hierarchy
+// bookkeeping only reads these objects; application callbacks use eventObject.
+func (c *localisationInventorySaurientV1Chainer) eventResource(obj interface{}) *baseinventorysaurientiov1.Localisation {
+	resource, ok := subscriptionObject(obj).(*baseinventorysaurientiov1.Localisation)
+	if !ok || resource == nil {
+		logger.Errorf("Ignoring invalid localisations.inventory.saurient.io notification: %T", obj)
+		return nil
 	}
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		AddFunc: func(obj interface{}) {
-			nc := &InventoryLocalisation{
-				client:       c.client,
-				Localisation: obj.(*baseinventorysaurientiov1.Localisation).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler AddFunc] Got Add event for localisations.inventory.saurient.io name %s", nc.Localisation.Name)
+	return resource
+}
 
-			var parent *InventoryTenant
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("tenants.inventory.saurient.io", nc.Labels, nc.Labels["tenants.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadTenantByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-			if !c.client.children.IsChildExists("tenants.inventory.saurient.io", parent.Name, "localisations.inventory.saurient.io", nc.Name) {
-				c.client.children.AddChild("tenants.inventory.saurient.io", parent.Name, "localisations.inventory.saurient.io", nc.Name)
-			}
+// Every application callback receives its own copy of the cached object.
+func (c *localisationInventorySaurientV1Chainer) eventObject(obj interface{}) *InventoryLocalisation {
+	resource := c.eventResource(obj)
+	if resource == nil {
+		return nil
+	}
+	return &InventoryLocalisation{
+		client:       c.client,
+		Localisation: resource.DeepCopy(),
+	}
+}
 
-			addCB(nc)
-		},
+// Only the internal handler maintains hierarchy state, in informer event order.
+// A delayed application callback must never reapply an old hierarchy change.
+func (c *localisationInventorySaurientV1Chainer) eventHandlers(addCB func(*InventoryLocalisation), updateCB func(*InventoryLocalisation, *InventoryLocalisation), deleteCB func(*InventoryLocalisation)) cache.ResourceEventHandlerFuncs {
+	handler := cache.ResourceEventHandlerFuncs{}
+	if addCB != nil {
+		handler.AddFunc = func(obj interface{}) {
+			if node := c.eventObject(obj); node != nil {
+				addCB(node)
+			}
+		}
+	}
+	if updateCB != nil {
+		handler.UpdateFunc = func(oldObj, newObj interface{}) {
+			oldNode, newNode := c.eventObject(oldObj), c.eventObject(newObj)
+			if oldNode != nil && newNode != nil {
+				updateCB(oldNode, newNode)
+			}
+		}
+	}
+	if deleteCB != nil {
+		handler.DeleteFunc = func(obj interface{}) {
+			if node := c.eventObject(obj); node != nil {
+				deleteCB(node)
+			}
+		}
+	}
+	return handler
+}
 
-		UpdateFunc: func(oldObj, newObj interface{}) {
-			oldData := &InventoryLocalisation{
-				client:       c.client,
-				Localisation: oldObj.(*baseinventorysaurientiov1.Localisation).DeepCopy(),
-			}
-			newData := &InventoryLocalisation{
-				client:       c.client,
-				Localisation: newObj.(*baseinventorysaurientiov1.Localisation).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler UpdateFunc] Got Update event for localisations.inventory.saurient.io name %s old version %s new version %s", oldData.Localisation.Name, oldData.ResourceVersion, newData.ResourceVersion)
-			updateCB(oldData, newData)
-		},
-
-		DeleteFunc: func(obj interface{}) {
-			nc := &InventoryLocalisation{
-				client:       c.client,
-				Localisation: obj.(*baseinventorysaurientiov1.Localisation).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler DeleteFunc] Got Delete event for localisations.inventory.saurient.io name %s", nc.Localisation.Name)
-
-			var parent *InventoryTenant
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if errors.IsNotFound(err) {
-					break
-				} else if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("tenants.inventory.saurient.io", nc.Labels, nc.Labels["tenants.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadTenantByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-
-			if c.client.children.IsChildExists("tenants.inventory.saurient.io", parent.Name, "localisations.inventory.saurient.io", nc.Name) {
-				c.client.children.RemoveChild("tenants.inventory.saurient.io", parent.Name, "localisations.inventory.saurient.io", nc.Name)
-			}
-
-			deleteCB(nc)
-		},
-	})
-	return registrationId, err
+func (c *localisationInventorySaurientV1Chainer) RegisterEventHandler(addCB func(obj *InventoryLocalisation), updateCB func(oldObj, newObj *InventoryLocalisation), deleteCB func(obj *InventoryLocalisation)) (cache.ResourceEventHandlerRegistration, error) {
+	informer, err := c.informer()
+	if err != nil {
+		return nil, err
+	}
+	return informer.AddEventHandler(c.eventHandlers(addCB, updateCB, deleteCB))
 }
 
 func (c *localisationInventorySaurientV1Chainer) RegisterAddCallback(cbfn func(obj *InventoryLocalisation)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterAddCallback] Received for InventoryLocalisation")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "localisations.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryLocalisation")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryLocalisation, so creating a new one")
-		informer = informerinventorysaurientiov1.NewLocalisationInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		AddFunc: func(obj interface{}) {
-			nc := &InventoryLocalisation{
-				client:       c.client,
-				Localisation: obj.(*baseinventorysaurientiov1.Localisation).DeepCopy(),
-			}
-			logger.Debugf("[RegisterAddCallback] Got Add event for localisations.inventory.saurient.io name %s", nc.Localisation.Name)
-
-			var parent *InventoryTenant
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("tenants.inventory.saurient.io", nc.Labels, nc.Labels["tenants.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadTenantByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-
-			if !c.client.children.IsChildExists("tenants.inventory.saurient.io", parent.Name, "localisations.inventory.saurient.io", nc.Name) {
-				c.client.children.AddChild("tenants.inventory.saurient.io", parent.Name, "localisations.inventory.saurient.io", nc.Name)
-			}
-
-			cbfn(nc)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(cbfn, nil, nil)
 }
 
 func (c *localisationInventorySaurientV1Chainer) RegisterUpdateCallback(cbfn func(oldObj, newObj *InventoryLocalisation)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterUpdateCallback] Received for InventoryLocalisation")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "localisations.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryLocalisation")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryLocalisation, so creating a new one")
-		informer = informerinventorysaurientiov1.NewLocalisationInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		UpdateFunc: func(oldObj, newObj interface{}) {
-			oldData := &InventoryLocalisation{
-				client:       c.client,
-				Localisation: oldObj.(*baseinventorysaurientiov1.Localisation).DeepCopy(),
-			}
-			newData := &InventoryLocalisation{
-				client:       c.client,
-				Localisation: newObj.(*baseinventorysaurientiov1.Localisation).DeepCopy(),
-			}
-			logger.Debugf("[RegisterUpdateCallback] Got Update event for localisations.inventory.saurient.io name %s old version %s new version %s", oldData.Localisation.Name, oldData.ResourceVersion, newData.ResourceVersion)
-			cbfn(oldData, newData)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(nil, cbfn, nil)
 }
 
 func (c *localisationInventorySaurientV1Chainer) RegisterDeleteCallback(cbfn func(obj *InventoryLocalisation)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterDeleteCallback] Received for InventoryLocalisation")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "localisations.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryLocalisation")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryLocalisation, so creating a new one")
-		informer = informerinventorysaurientiov1.NewLocalisationInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		DeleteFunc: func(obj interface{}) {
-			nc := &InventoryLocalisation{
-				client:       c.client,
-				Localisation: obj.(*baseinventorysaurientiov1.Localisation).DeepCopy(),
-			}
-			logger.Debugf("[RegisterDeleteCallback] Got Delete event for localisations.inventory.saurient.io name %s", nc.Localisation.Name)
-
-			var parent *InventoryTenant
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if errors.IsNotFound(err) {
-					break
-				} else if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-
-			if parent == nil {
-				hashedName := helper.GetHashedName("tenants.inventory.saurient.io", nc.Labels, nc.Labels["tenants.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadTenantByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-			if c.client.children.IsChildExists("tenants.inventory.saurient.io", parent.Name, "localisations.inventory.saurient.io", nc.Name) {
-				c.client.children.RemoveChild("tenants.inventory.saurient.io", parent.Name, "localisations.inventory.saurient.io", nc.Name)
-			}
-
-			cbfn(nc)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(nil, nil, cbfn)
 }
 
 func (group *InventorySaurientV1) GetApprovalChildrenMap() map[string]baseinventorysaurientiov1.Child {
@@ -22969,7 +23193,7 @@ func (group *InventorySaurientV1) UpdateApprovalByName(ctx context.Context,
 func (group *InventorySaurientV1) ListApprovals(ctx context.Context,
 	opts metav1.ListOptions) (result []*InventoryApproval, err error) {
 	key := "approvals.inventory.saurient.io"
-	if s, ok := group.client.subscriptions.Load(key); ok {
+	if s, ok := group.client.subscriptions.Load(key); ok && s.(*subscription).informer.HasSynced() {
 		items := s.(*subscription).informer.GetStore().List()
 		result = make([]*InventoryApproval, len(items))
 		for k, v := range items {
@@ -23034,15 +23258,31 @@ type approvalInventorySaurientV1Chainer struct {
 	parentLabels map[string]string
 }
 
+// informer shares one watch and one set of hierarchy handlers per client/resource.
+func (c *approvalInventorySaurientV1Chainer) informer() (cache.SharedIndexInformer, error) {
+	var internal cache.ResourceEventHandler
+
+	internal = cache.ResourceEventHandlerFuncs{
+		AddFunc: func(obj interface{}) {
+			if resource := c.eventResource(obj); resource != nil {
+				c.addCallback(resource)
+			}
+		},
+		DeleteFunc: func(obj interface{}) {
+			if resource := c.eventResource(obj); resource != nil {
+				c.deleteCallback(resource)
+			}
+		},
+	}
+
+	return c.client.subscribe("approvals.inventory.saurient.io", func() cache.SharedIndexInformer {
+		return informerinventorysaurientiov1.NewApprovalInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
+	}, internal)
+}
+
 func (c *approvalInventorySaurientV1Chainer) Subscribe() {
-	key := "approvals.inventory.saurient.io"
-	if _, ok := c.client.subscriptions.Load(key); !ok {
-		informer := informerinventorysaurientiov1.NewApprovalInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
+	if _, err := c.informer(); err != nil {
+		logger.Errorf("Subscribe approvals.inventory.saurient.io: %v", err)
 	}
 }
 
@@ -23051,319 +23291,102 @@ func (c *approvalInventorySaurientV1Chainer) Unsubscribe() {
 }
 
 func (c *approvalInventorySaurientV1Chainer) IsSubscribed() bool {
-	key := "approvals.inventory.saurient.io"
-	_, ok := c.client.subscriptions.Load(key)
+	_, ok := c.client.subscriptions.Load("approvals.inventory.saurient.io")
 	return ok
 }
 
-func (c *approvalInventorySaurientV1Chainer) addCallback(obj *InventoryApproval) {
+func (c *approvalInventorySaurientV1Chainer) addCallback(obj *baseinventorysaurientiov1.Approval) {
 	parentDisplayName := helper.DefaultKey
 	if value, ok := obj.Labels["tenants.inventory.saurient.io"]; ok {
 		parentDisplayName = value
 	}
 	parentHashName := helper.GetHashedName("tenants.inventory.saurient.io", obj.Labels, parentDisplayName)
-	logger.Debugf("[addCallback] received for approvals.inventory.saurient.io name %s displayName %s parent tenants.inventory.saurient.io name %s parentDisplayName %s", obj.Name, obj.DisplayName(), parentHashName, parentDisplayName)
+	logger.Debugf("[addCallback] received for approvals.inventory.saurient.io name %s parent tenants.inventory.saurient.io name %s parentDisplayName %s", obj.Name, parentHashName, parentDisplayName)
 
 	c.client.children.AddChild("tenants.inventory.saurient.io", parentHashName, "approvals.inventory.saurient.io", obj.Name)
 }
 
-func (c *approvalInventorySaurientV1Chainer) deleteCallback(obj *InventoryApproval) {
+func (c *approvalInventorySaurientV1Chainer) deleteCallback(obj *baseinventorysaurientiov1.Approval) {
 	parentDisplayName := helper.DefaultKey
 	if value, ok := obj.Labels["tenants.inventory.saurient.io"]; ok {
 		parentDisplayName = value
 	}
 	parentHashName := helper.GetHashedName("tenants.inventory.saurient.io", obj.Labels, parentDisplayName)
-	logger.Debugf("[deleteCallback] received for approvals.inventory.saurient.io name %s displayName %s parent tenants.inventory.saurient.io name %s parentDisplayName %s", obj.Name, obj.DisplayName(), parentHashName, parentDisplayName)
+	logger.Debugf("[deleteCallback] received for approvals.inventory.saurient.io name %s parent tenants.inventory.saurient.io name %s parentDisplayName %s", obj.Name, parentHashName, parentDisplayName)
 
 	c.client.children.RemoveChild("tenants.inventory.saurient.io", parentHashName, "approvals.inventory.saurient.io", obj.Name)
 }
 
-func (c *approvalInventorySaurientV1Chainer) RegisterEventHandler(addCB func(obj *InventoryApproval), updateCB func(oldObj, newObj *InventoryApproval), deleteCB func(obj *InventoryApproval)) (cache.ResourceEventHandlerRegistration, error) {
-	fmt.Println("RegisterEventHandler for InventoryApproval")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-	key := "approvals.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryApproval")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryApproval, so creating a new one")
-		informer = informerinventorysaurientiov1.NewApprovalInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
+// eventResource unwraps deletion tombstones without copying. Internal hierarchy
+// bookkeeping only reads these objects; application callbacks use eventObject.
+func (c *approvalInventorySaurientV1Chainer) eventResource(obj interface{}) *baseinventorysaurientiov1.Approval {
+	resource, ok := subscriptionObject(obj).(*baseinventorysaurientiov1.Approval)
+	if !ok || resource == nil {
+		logger.Errorf("Ignoring invalid approvals.inventory.saurient.io notification: %T", obj)
+		return nil
 	}
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		AddFunc: func(obj interface{}) {
-			nc := &InventoryApproval{
-				client:   c.client,
-				Approval: obj.(*baseinventorysaurientiov1.Approval).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler AddFunc] Got Add event for approvals.inventory.saurient.io name %s", nc.Approval.Name)
+	return resource
+}
 
-			var parent *InventoryTenant
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("tenants.inventory.saurient.io", nc.Labels, nc.Labels["tenants.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadTenantByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-			if !c.client.children.IsChildExists("tenants.inventory.saurient.io", parent.Name, "approvals.inventory.saurient.io", nc.Name) {
-				c.client.children.AddChild("tenants.inventory.saurient.io", parent.Name, "approvals.inventory.saurient.io", nc.Name)
-			}
+// Every application callback receives its own copy of the cached object.
+func (c *approvalInventorySaurientV1Chainer) eventObject(obj interface{}) *InventoryApproval {
+	resource := c.eventResource(obj)
+	if resource == nil {
+		return nil
+	}
+	return &InventoryApproval{
+		client:   c.client,
+		Approval: resource.DeepCopy(),
+	}
+}
 
-			addCB(nc)
-		},
+// Only the internal handler maintains hierarchy state, in informer event order.
+// A delayed application callback must never reapply an old hierarchy change.
+func (c *approvalInventorySaurientV1Chainer) eventHandlers(addCB func(*InventoryApproval), updateCB func(*InventoryApproval, *InventoryApproval), deleteCB func(*InventoryApproval)) cache.ResourceEventHandlerFuncs {
+	handler := cache.ResourceEventHandlerFuncs{}
+	if addCB != nil {
+		handler.AddFunc = func(obj interface{}) {
+			if node := c.eventObject(obj); node != nil {
+				addCB(node)
+			}
+		}
+	}
+	if updateCB != nil {
+		handler.UpdateFunc = func(oldObj, newObj interface{}) {
+			oldNode, newNode := c.eventObject(oldObj), c.eventObject(newObj)
+			if oldNode != nil && newNode != nil {
+				updateCB(oldNode, newNode)
+			}
+		}
+	}
+	if deleteCB != nil {
+		handler.DeleteFunc = func(obj interface{}) {
+			if node := c.eventObject(obj); node != nil {
+				deleteCB(node)
+			}
+		}
+	}
+	return handler
+}
 
-		UpdateFunc: func(oldObj, newObj interface{}) {
-			oldData := &InventoryApproval{
-				client:   c.client,
-				Approval: oldObj.(*baseinventorysaurientiov1.Approval).DeepCopy(),
-			}
-			newData := &InventoryApproval{
-				client:   c.client,
-				Approval: newObj.(*baseinventorysaurientiov1.Approval).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler UpdateFunc] Got Update event for approvals.inventory.saurient.io name %s old version %s new version %s", oldData.Approval.Name, oldData.ResourceVersion, newData.ResourceVersion)
-			updateCB(oldData, newData)
-		},
-
-		DeleteFunc: func(obj interface{}) {
-			nc := &InventoryApproval{
-				client:   c.client,
-				Approval: obj.(*baseinventorysaurientiov1.Approval).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler DeleteFunc] Got Delete event for approvals.inventory.saurient.io name %s", nc.Approval.Name)
-
-			var parent *InventoryTenant
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if errors.IsNotFound(err) {
-					break
-				} else if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("tenants.inventory.saurient.io", nc.Labels, nc.Labels["tenants.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadTenantByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-
-			if c.client.children.IsChildExists("tenants.inventory.saurient.io", parent.Name, "approvals.inventory.saurient.io", nc.Name) {
-				c.client.children.RemoveChild("tenants.inventory.saurient.io", parent.Name, "approvals.inventory.saurient.io", nc.Name)
-			}
-
-			deleteCB(nc)
-		},
-	})
-	return registrationId, err
+func (c *approvalInventorySaurientV1Chainer) RegisterEventHandler(addCB func(obj *InventoryApproval), updateCB func(oldObj, newObj *InventoryApproval), deleteCB func(obj *InventoryApproval)) (cache.ResourceEventHandlerRegistration, error) {
+	informer, err := c.informer()
+	if err != nil {
+		return nil, err
+	}
+	return informer.AddEventHandler(c.eventHandlers(addCB, updateCB, deleteCB))
 }
 
 func (c *approvalInventorySaurientV1Chainer) RegisterAddCallback(cbfn func(obj *InventoryApproval)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterAddCallback] Received for InventoryApproval")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "approvals.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryApproval")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryApproval, so creating a new one")
-		informer = informerinventorysaurientiov1.NewApprovalInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		AddFunc: func(obj interface{}) {
-			nc := &InventoryApproval{
-				client:   c.client,
-				Approval: obj.(*baseinventorysaurientiov1.Approval).DeepCopy(),
-			}
-			logger.Debugf("[RegisterAddCallback] Got Add event for approvals.inventory.saurient.io name %s", nc.Approval.Name)
-
-			var parent *InventoryTenant
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("tenants.inventory.saurient.io", nc.Labels, nc.Labels["tenants.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadTenantByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-
-			if !c.client.children.IsChildExists("tenants.inventory.saurient.io", parent.Name, "approvals.inventory.saurient.io", nc.Name) {
-				c.client.children.AddChild("tenants.inventory.saurient.io", parent.Name, "approvals.inventory.saurient.io", nc.Name)
-			}
-
-			cbfn(nc)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(cbfn, nil, nil)
 }
 
 func (c *approvalInventorySaurientV1Chainer) RegisterUpdateCallback(cbfn func(oldObj, newObj *InventoryApproval)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterUpdateCallback] Received for InventoryApproval")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "approvals.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryApproval")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryApproval, so creating a new one")
-		informer = informerinventorysaurientiov1.NewApprovalInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		UpdateFunc: func(oldObj, newObj interface{}) {
-			oldData := &InventoryApproval{
-				client:   c.client,
-				Approval: oldObj.(*baseinventorysaurientiov1.Approval).DeepCopy(),
-			}
-			newData := &InventoryApproval{
-				client:   c.client,
-				Approval: newObj.(*baseinventorysaurientiov1.Approval).DeepCopy(),
-			}
-			logger.Debugf("[RegisterUpdateCallback] Got Update event for approvals.inventory.saurient.io name %s old version %s new version %s", oldData.Approval.Name, oldData.ResourceVersion, newData.ResourceVersion)
-			cbfn(oldData, newData)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(nil, cbfn, nil)
 }
 
 func (c *approvalInventorySaurientV1Chainer) RegisterDeleteCallback(cbfn func(obj *InventoryApproval)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterDeleteCallback] Received for InventoryApproval")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "approvals.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryApproval")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryApproval, so creating a new one")
-		informer = informerinventorysaurientiov1.NewApprovalInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		DeleteFunc: func(obj interface{}) {
-			nc := &InventoryApproval{
-				client:   c.client,
-				Approval: obj.(*baseinventorysaurientiov1.Approval).DeepCopy(),
-			}
-			logger.Debugf("[RegisterDeleteCallback] Got Delete event for approvals.inventory.saurient.io name %s", nc.Approval.Name)
-
-			var parent *InventoryTenant
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if errors.IsNotFound(err) {
-					break
-				} else if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-
-			if parent == nil {
-				hashedName := helper.GetHashedName("tenants.inventory.saurient.io", nc.Labels, nc.Labels["tenants.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadTenantByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-			if c.client.children.IsChildExists("tenants.inventory.saurient.io", parent.Name, "approvals.inventory.saurient.io", nc.Name) {
-				c.client.children.RemoveChild("tenants.inventory.saurient.io", parent.Name, "approvals.inventory.saurient.io", nc.Name)
-			}
-
-			cbfn(nc)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(nil, nil, cbfn)
 }
 
 func (group *InventorySaurientV1) GetVerificationAgencyChildrenMap() map[string]baseinventorysaurientiov1.Child {
@@ -24087,7 +24110,7 @@ func (group *InventorySaurientV1) UpdateVerificationAgencyByName(ctx context.Con
 func (group *InventorySaurientV1) ListVerificationAgencies(ctx context.Context,
 	opts metav1.ListOptions) (result []*InventoryVerificationAgency, err error) {
 	key := "verificationagencies.inventory.saurient.io"
-	if s, ok := group.client.subscriptions.Load(key); ok {
+	if s, ok := group.client.subscriptions.Load(key); ok && s.(*subscription).informer.HasSynced() {
 		items := s.(*subscription).informer.GetStore().List()
 		result = make([]*InventoryVerificationAgency, len(items))
 		for k, v := range items {
@@ -24152,15 +24175,31 @@ type verificationagencyInventorySaurientV1Chainer struct {
 	parentLabels map[string]string
 }
 
+// informer shares one watch and one set of hierarchy handlers per client/resource.
+func (c *verificationagencyInventorySaurientV1Chainer) informer() (cache.SharedIndexInformer, error) {
+	var internal cache.ResourceEventHandler
+
+	internal = cache.ResourceEventHandlerFuncs{
+		AddFunc: func(obj interface{}) {
+			if resource := c.eventResource(obj); resource != nil {
+				c.addCallback(resource)
+			}
+		},
+		DeleteFunc: func(obj interface{}) {
+			if resource := c.eventResource(obj); resource != nil {
+				c.deleteCallback(resource)
+			}
+		},
+	}
+
+	return c.client.subscribe("verificationagencies.inventory.saurient.io", func() cache.SharedIndexInformer {
+		return informerinventorysaurientiov1.NewVerificationAgencyInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
+	}, internal)
+}
+
 func (c *verificationagencyInventorySaurientV1Chainer) Subscribe() {
-	key := "verificationagencies.inventory.saurient.io"
-	if _, ok := c.client.subscriptions.Load(key); !ok {
-		informer := informerinventorysaurientiov1.NewVerificationAgencyInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
+	if _, err := c.informer(); err != nil {
+		logger.Errorf("Subscribe verificationagencies.inventory.saurient.io: %v", err)
 	}
 }
 
@@ -24169,319 +24208,102 @@ func (c *verificationagencyInventorySaurientV1Chainer) Unsubscribe() {
 }
 
 func (c *verificationagencyInventorySaurientV1Chainer) IsSubscribed() bool {
-	key := "verificationagencies.inventory.saurient.io"
-	_, ok := c.client.subscriptions.Load(key)
+	_, ok := c.client.subscriptions.Load("verificationagencies.inventory.saurient.io")
 	return ok
 }
 
-func (c *verificationagencyInventorySaurientV1Chainer) addCallback(obj *InventoryVerificationAgency) {
+func (c *verificationagencyInventorySaurientV1Chainer) addCallback(obj *baseinventorysaurientiov1.VerificationAgency) {
 	parentDisplayName := helper.DefaultKey
 	if value, ok := obj.Labels["tenants.inventory.saurient.io"]; ok {
 		parentDisplayName = value
 	}
 	parentHashName := helper.GetHashedName("tenants.inventory.saurient.io", obj.Labels, parentDisplayName)
-	logger.Debugf("[addCallback] received for verificationagencies.inventory.saurient.io name %s displayName %s parent tenants.inventory.saurient.io name %s parentDisplayName %s", obj.Name, obj.DisplayName(), parentHashName, parentDisplayName)
+	logger.Debugf("[addCallback] received for verificationagencies.inventory.saurient.io name %s parent tenants.inventory.saurient.io name %s parentDisplayName %s", obj.Name, parentHashName, parentDisplayName)
 
 	c.client.children.AddChild("tenants.inventory.saurient.io", parentHashName, "verificationagencies.inventory.saurient.io", obj.Name)
 }
 
-func (c *verificationagencyInventorySaurientV1Chainer) deleteCallback(obj *InventoryVerificationAgency) {
+func (c *verificationagencyInventorySaurientV1Chainer) deleteCallback(obj *baseinventorysaurientiov1.VerificationAgency) {
 	parentDisplayName := helper.DefaultKey
 	if value, ok := obj.Labels["tenants.inventory.saurient.io"]; ok {
 		parentDisplayName = value
 	}
 	parentHashName := helper.GetHashedName("tenants.inventory.saurient.io", obj.Labels, parentDisplayName)
-	logger.Debugf("[deleteCallback] received for verificationagencies.inventory.saurient.io name %s displayName %s parent tenants.inventory.saurient.io name %s parentDisplayName %s", obj.Name, obj.DisplayName(), parentHashName, parentDisplayName)
+	logger.Debugf("[deleteCallback] received for verificationagencies.inventory.saurient.io name %s parent tenants.inventory.saurient.io name %s parentDisplayName %s", obj.Name, parentHashName, parentDisplayName)
 
 	c.client.children.RemoveChild("tenants.inventory.saurient.io", parentHashName, "verificationagencies.inventory.saurient.io", obj.Name)
 }
 
-func (c *verificationagencyInventorySaurientV1Chainer) RegisterEventHandler(addCB func(obj *InventoryVerificationAgency), updateCB func(oldObj, newObj *InventoryVerificationAgency), deleteCB func(obj *InventoryVerificationAgency)) (cache.ResourceEventHandlerRegistration, error) {
-	fmt.Println("RegisterEventHandler for InventoryVerificationAgency")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-	key := "verificationagencies.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryVerificationAgency")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryVerificationAgency, so creating a new one")
-		informer = informerinventorysaurientiov1.NewVerificationAgencyInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
+// eventResource unwraps deletion tombstones without copying. Internal hierarchy
+// bookkeeping only reads these objects; application callbacks use eventObject.
+func (c *verificationagencyInventorySaurientV1Chainer) eventResource(obj interface{}) *baseinventorysaurientiov1.VerificationAgency {
+	resource, ok := subscriptionObject(obj).(*baseinventorysaurientiov1.VerificationAgency)
+	if !ok || resource == nil {
+		logger.Errorf("Ignoring invalid verificationagencies.inventory.saurient.io notification: %T", obj)
+		return nil
 	}
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		AddFunc: func(obj interface{}) {
-			nc := &InventoryVerificationAgency{
-				client:             c.client,
-				VerificationAgency: obj.(*baseinventorysaurientiov1.VerificationAgency).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler AddFunc] Got Add event for verificationagencies.inventory.saurient.io name %s", nc.VerificationAgency.Name)
+	return resource
+}
 
-			var parent *InventoryTenant
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("tenants.inventory.saurient.io", nc.Labels, nc.Labels["tenants.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadTenantByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-			if !c.client.children.IsChildExists("tenants.inventory.saurient.io", parent.Name, "verificationagencies.inventory.saurient.io", nc.Name) {
-				c.client.children.AddChild("tenants.inventory.saurient.io", parent.Name, "verificationagencies.inventory.saurient.io", nc.Name)
-			}
+// Every application callback receives its own copy of the cached object.
+func (c *verificationagencyInventorySaurientV1Chainer) eventObject(obj interface{}) *InventoryVerificationAgency {
+	resource := c.eventResource(obj)
+	if resource == nil {
+		return nil
+	}
+	return &InventoryVerificationAgency{
+		client:             c.client,
+		VerificationAgency: resource.DeepCopy(),
+	}
+}
 
-			addCB(nc)
-		},
+// Only the internal handler maintains hierarchy state, in informer event order.
+// A delayed application callback must never reapply an old hierarchy change.
+func (c *verificationagencyInventorySaurientV1Chainer) eventHandlers(addCB func(*InventoryVerificationAgency), updateCB func(*InventoryVerificationAgency, *InventoryVerificationAgency), deleteCB func(*InventoryVerificationAgency)) cache.ResourceEventHandlerFuncs {
+	handler := cache.ResourceEventHandlerFuncs{}
+	if addCB != nil {
+		handler.AddFunc = func(obj interface{}) {
+			if node := c.eventObject(obj); node != nil {
+				addCB(node)
+			}
+		}
+	}
+	if updateCB != nil {
+		handler.UpdateFunc = func(oldObj, newObj interface{}) {
+			oldNode, newNode := c.eventObject(oldObj), c.eventObject(newObj)
+			if oldNode != nil && newNode != nil {
+				updateCB(oldNode, newNode)
+			}
+		}
+	}
+	if deleteCB != nil {
+		handler.DeleteFunc = func(obj interface{}) {
+			if node := c.eventObject(obj); node != nil {
+				deleteCB(node)
+			}
+		}
+	}
+	return handler
+}
 
-		UpdateFunc: func(oldObj, newObj interface{}) {
-			oldData := &InventoryVerificationAgency{
-				client:             c.client,
-				VerificationAgency: oldObj.(*baseinventorysaurientiov1.VerificationAgency).DeepCopy(),
-			}
-			newData := &InventoryVerificationAgency{
-				client:             c.client,
-				VerificationAgency: newObj.(*baseinventorysaurientiov1.VerificationAgency).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler UpdateFunc] Got Update event for verificationagencies.inventory.saurient.io name %s old version %s new version %s", oldData.VerificationAgency.Name, oldData.ResourceVersion, newData.ResourceVersion)
-			updateCB(oldData, newData)
-		},
-
-		DeleteFunc: func(obj interface{}) {
-			nc := &InventoryVerificationAgency{
-				client:             c.client,
-				VerificationAgency: obj.(*baseinventorysaurientiov1.VerificationAgency).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler DeleteFunc] Got Delete event for verificationagencies.inventory.saurient.io name %s", nc.VerificationAgency.Name)
-
-			var parent *InventoryTenant
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if errors.IsNotFound(err) {
-					break
-				} else if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("tenants.inventory.saurient.io", nc.Labels, nc.Labels["tenants.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadTenantByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-
-			if c.client.children.IsChildExists("tenants.inventory.saurient.io", parent.Name, "verificationagencies.inventory.saurient.io", nc.Name) {
-				c.client.children.RemoveChild("tenants.inventory.saurient.io", parent.Name, "verificationagencies.inventory.saurient.io", nc.Name)
-			}
-
-			deleteCB(nc)
-		},
-	})
-	return registrationId, err
+func (c *verificationagencyInventorySaurientV1Chainer) RegisterEventHandler(addCB func(obj *InventoryVerificationAgency), updateCB func(oldObj, newObj *InventoryVerificationAgency), deleteCB func(obj *InventoryVerificationAgency)) (cache.ResourceEventHandlerRegistration, error) {
+	informer, err := c.informer()
+	if err != nil {
+		return nil, err
+	}
+	return informer.AddEventHandler(c.eventHandlers(addCB, updateCB, deleteCB))
 }
 
 func (c *verificationagencyInventorySaurientV1Chainer) RegisterAddCallback(cbfn func(obj *InventoryVerificationAgency)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterAddCallback] Received for InventoryVerificationAgency")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "verificationagencies.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryVerificationAgency")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryVerificationAgency, so creating a new one")
-		informer = informerinventorysaurientiov1.NewVerificationAgencyInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		AddFunc: func(obj interface{}) {
-			nc := &InventoryVerificationAgency{
-				client:             c.client,
-				VerificationAgency: obj.(*baseinventorysaurientiov1.VerificationAgency).DeepCopy(),
-			}
-			logger.Debugf("[RegisterAddCallback] Got Add event for verificationagencies.inventory.saurient.io name %s", nc.VerificationAgency.Name)
-
-			var parent *InventoryTenant
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("tenants.inventory.saurient.io", nc.Labels, nc.Labels["tenants.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadTenantByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-
-			if !c.client.children.IsChildExists("tenants.inventory.saurient.io", parent.Name, "verificationagencies.inventory.saurient.io", nc.Name) {
-				c.client.children.AddChild("tenants.inventory.saurient.io", parent.Name, "verificationagencies.inventory.saurient.io", nc.Name)
-			}
-
-			cbfn(nc)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(cbfn, nil, nil)
 }
 
 func (c *verificationagencyInventorySaurientV1Chainer) RegisterUpdateCallback(cbfn func(oldObj, newObj *InventoryVerificationAgency)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterUpdateCallback] Received for InventoryVerificationAgency")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "verificationagencies.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryVerificationAgency")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryVerificationAgency, so creating a new one")
-		informer = informerinventorysaurientiov1.NewVerificationAgencyInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		UpdateFunc: func(oldObj, newObj interface{}) {
-			oldData := &InventoryVerificationAgency{
-				client:             c.client,
-				VerificationAgency: oldObj.(*baseinventorysaurientiov1.VerificationAgency).DeepCopy(),
-			}
-			newData := &InventoryVerificationAgency{
-				client:             c.client,
-				VerificationAgency: newObj.(*baseinventorysaurientiov1.VerificationAgency).DeepCopy(),
-			}
-			logger.Debugf("[RegisterUpdateCallback] Got Update event for verificationagencies.inventory.saurient.io name %s old version %s new version %s", oldData.VerificationAgency.Name, oldData.ResourceVersion, newData.ResourceVersion)
-			cbfn(oldData, newData)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(nil, cbfn, nil)
 }
 
 func (c *verificationagencyInventorySaurientV1Chainer) RegisterDeleteCallback(cbfn func(obj *InventoryVerificationAgency)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterDeleteCallback] Received for InventoryVerificationAgency")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "verificationagencies.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryVerificationAgency")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryVerificationAgency, so creating a new one")
-		informer = informerinventorysaurientiov1.NewVerificationAgencyInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		DeleteFunc: func(obj interface{}) {
-			nc := &InventoryVerificationAgency{
-				client:             c.client,
-				VerificationAgency: obj.(*baseinventorysaurientiov1.VerificationAgency).DeepCopy(),
-			}
-			logger.Debugf("[RegisterDeleteCallback] Got Delete event for verificationagencies.inventory.saurient.io name %s", nc.VerificationAgency.Name)
-
-			var parent *InventoryTenant
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if errors.IsNotFound(err) {
-					break
-				} else if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-
-			if parent == nil {
-				hashedName := helper.GetHashedName("tenants.inventory.saurient.io", nc.Labels, nc.Labels["tenants.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadTenantByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-			if c.client.children.IsChildExists("tenants.inventory.saurient.io", parent.Name, "verificationagencies.inventory.saurient.io", nc.Name) {
-				c.client.children.RemoveChild("tenants.inventory.saurient.io", parent.Name, "verificationagencies.inventory.saurient.io", nc.Name)
-			}
-
-			cbfn(nc)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(nil, nil, cbfn)
 }
 
 func (group *InventorySaurientV1) GetVerificationEngagementChildrenMap() map[string]baseinventorysaurientiov1.Child {
@@ -25205,7 +25027,7 @@ func (group *InventorySaurientV1) UpdateVerificationEngagementByName(ctx context
 func (group *InventorySaurientV1) ListVerificationEngagements(ctx context.Context,
 	opts metav1.ListOptions) (result []*InventoryVerificationEngagement, err error) {
 	key := "verificationengagements.inventory.saurient.io"
-	if s, ok := group.client.subscriptions.Load(key); ok {
+	if s, ok := group.client.subscriptions.Load(key); ok && s.(*subscription).informer.HasSynced() {
 		items := s.(*subscription).informer.GetStore().List()
 		result = make([]*InventoryVerificationEngagement, len(items))
 		for k, v := range items {
@@ -25270,15 +25092,31 @@ type verificationengagementInventorySaurientV1Chainer struct {
 	parentLabels map[string]string
 }
 
+// informer shares one watch and one set of hierarchy handlers per client/resource.
+func (c *verificationengagementInventorySaurientV1Chainer) informer() (cache.SharedIndexInformer, error) {
+	var internal cache.ResourceEventHandler
+
+	internal = cache.ResourceEventHandlerFuncs{
+		AddFunc: func(obj interface{}) {
+			if resource := c.eventResource(obj); resource != nil {
+				c.addCallback(resource)
+			}
+		},
+		DeleteFunc: func(obj interface{}) {
+			if resource := c.eventResource(obj); resource != nil {
+				c.deleteCallback(resource)
+			}
+		},
+	}
+
+	return c.client.subscribe("verificationengagements.inventory.saurient.io", func() cache.SharedIndexInformer {
+		return informerinventorysaurientiov1.NewVerificationEngagementInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
+	}, internal)
+}
+
 func (c *verificationengagementInventorySaurientV1Chainer) Subscribe() {
-	key := "verificationengagements.inventory.saurient.io"
-	if _, ok := c.client.subscriptions.Load(key); !ok {
-		informer := informerinventorysaurientiov1.NewVerificationEngagementInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
+	if _, err := c.informer(); err != nil {
+		logger.Errorf("Subscribe verificationengagements.inventory.saurient.io: %v", err)
 	}
 }
 
@@ -25287,319 +25125,102 @@ func (c *verificationengagementInventorySaurientV1Chainer) Unsubscribe() {
 }
 
 func (c *verificationengagementInventorySaurientV1Chainer) IsSubscribed() bool {
-	key := "verificationengagements.inventory.saurient.io"
-	_, ok := c.client.subscriptions.Load(key)
+	_, ok := c.client.subscriptions.Load("verificationengagements.inventory.saurient.io")
 	return ok
 }
 
-func (c *verificationengagementInventorySaurientV1Chainer) addCallback(obj *InventoryVerificationEngagement) {
+func (c *verificationengagementInventorySaurientV1Chainer) addCallback(obj *baseinventorysaurientiov1.VerificationEngagement) {
 	parentDisplayName := helper.DefaultKey
 	if value, ok := obj.Labels["tenants.inventory.saurient.io"]; ok {
 		parentDisplayName = value
 	}
 	parentHashName := helper.GetHashedName("tenants.inventory.saurient.io", obj.Labels, parentDisplayName)
-	logger.Debugf("[addCallback] received for verificationengagements.inventory.saurient.io name %s displayName %s parent tenants.inventory.saurient.io name %s parentDisplayName %s", obj.Name, obj.DisplayName(), parentHashName, parentDisplayName)
+	logger.Debugf("[addCallback] received for verificationengagements.inventory.saurient.io name %s parent tenants.inventory.saurient.io name %s parentDisplayName %s", obj.Name, parentHashName, parentDisplayName)
 
 	c.client.children.AddChild("tenants.inventory.saurient.io", parentHashName, "verificationengagements.inventory.saurient.io", obj.Name)
 }
 
-func (c *verificationengagementInventorySaurientV1Chainer) deleteCallback(obj *InventoryVerificationEngagement) {
+func (c *verificationengagementInventorySaurientV1Chainer) deleteCallback(obj *baseinventorysaurientiov1.VerificationEngagement) {
 	parentDisplayName := helper.DefaultKey
 	if value, ok := obj.Labels["tenants.inventory.saurient.io"]; ok {
 		parentDisplayName = value
 	}
 	parentHashName := helper.GetHashedName("tenants.inventory.saurient.io", obj.Labels, parentDisplayName)
-	logger.Debugf("[deleteCallback] received for verificationengagements.inventory.saurient.io name %s displayName %s parent tenants.inventory.saurient.io name %s parentDisplayName %s", obj.Name, obj.DisplayName(), parentHashName, parentDisplayName)
+	logger.Debugf("[deleteCallback] received for verificationengagements.inventory.saurient.io name %s parent tenants.inventory.saurient.io name %s parentDisplayName %s", obj.Name, parentHashName, parentDisplayName)
 
 	c.client.children.RemoveChild("tenants.inventory.saurient.io", parentHashName, "verificationengagements.inventory.saurient.io", obj.Name)
 }
 
-func (c *verificationengagementInventorySaurientV1Chainer) RegisterEventHandler(addCB func(obj *InventoryVerificationEngagement), updateCB func(oldObj, newObj *InventoryVerificationEngagement), deleteCB func(obj *InventoryVerificationEngagement)) (cache.ResourceEventHandlerRegistration, error) {
-	fmt.Println("RegisterEventHandler for InventoryVerificationEngagement")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-	key := "verificationengagements.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryVerificationEngagement")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryVerificationEngagement, so creating a new one")
-		informer = informerinventorysaurientiov1.NewVerificationEngagementInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
+// eventResource unwraps deletion tombstones without copying. Internal hierarchy
+// bookkeeping only reads these objects; application callbacks use eventObject.
+func (c *verificationengagementInventorySaurientV1Chainer) eventResource(obj interface{}) *baseinventorysaurientiov1.VerificationEngagement {
+	resource, ok := subscriptionObject(obj).(*baseinventorysaurientiov1.VerificationEngagement)
+	if !ok || resource == nil {
+		logger.Errorf("Ignoring invalid verificationengagements.inventory.saurient.io notification: %T", obj)
+		return nil
 	}
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		AddFunc: func(obj interface{}) {
-			nc := &InventoryVerificationEngagement{
-				client:                 c.client,
-				VerificationEngagement: obj.(*baseinventorysaurientiov1.VerificationEngagement).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler AddFunc] Got Add event for verificationengagements.inventory.saurient.io name %s", nc.VerificationEngagement.Name)
+	return resource
+}
 
-			var parent *InventoryTenant
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("tenants.inventory.saurient.io", nc.Labels, nc.Labels["tenants.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadTenantByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-			if !c.client.children.IsChildExists("tenants.inventory.saurient.io", parent.Name, "verificationengagements.inventory.saurient.io", nc.Name) {
-				c.client.children.AddChild("tenants.inventory.saurient.io", parent.Name, "verificationengagements.inventory.saurient.io", nc.Name)
-			}
+// Every application callback receives its own copy of the cached object.
+func (c *verificationengagementInventorySaurientV1Chainer) eventObject(obj interface{}) *InventoryVerificationEngagement {
+	resource := c.eventResource(obj)
+	if resource == nil {
+		return nil
+	}
+	return &InventoryVerificationEngagement{
+		client:                 c.client,
+		VerificationEngagement: resource.DeepCopy(),
+	}
+}
 
-			addCB(nc)
-		},
+// Only the internal handler maintains hierarchy state, in informer event order.
+// A delayed application callback must never reapply an old hierarchy change.
+func (c *verificationengagementInventorySaurientV1Chainer) eventHandlers(addCB func(*InventoryVerificationEngagement), updateCB func(*InventoryVerificationEngagement, *InventoryVerificationEngagement), deleteCB func(*InventoryVerificationEngagement)) cache.ResourceEventHandlerFuncs {
+	handler := cache.ResourceEventHandlerFuncs{}
+	if addCB != nil {
+		handler.AddFunc = func(obj interface{}) {
+			if node := c.eventObject(obj); node != nil {
+				addCB(node)
+			}
+		}
+	}
+	if updateCB != nil {
+		handler.UpdateFunc = func(oldObj, newObj interface{}) {
+			oldNode, newNode := c.eventObject(oldObj), c.eventObject(newObj)
+			if oldNode != nil && newNode != nil {
+				updateCB(oldNode, newNode)
+			}
+		}
+	}
+	if deleteCB != nil {
+		handler.DeleteFunc = func(obj interface{}) {
+			if node := c.eventObject(obj); node != nil {
+				deleteCB(node)
+			}
+		}
+	}
+	return handler
+}
 
-		UpdateFunc: func(oldObj, newObj interface{}) {
-			oldData := &InventoryVerificationEngagement{
-				client:                 c.client,
-				VerificationEngagement: oldObj.(*baseinventorysaurientiov1.VerificationEngagement).DeepCopy(),
-			}
-			newData := &InventoryVerificationEngagement{
-				client:                 c.client,
-				VerificationEngagement: newObj.(*baseinventorysaurientiov1.VerificationEngagement).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler UpdateFunc] Got Update event for verificationengagements.inventory.saurient.io name %s old version %s new version %s", oldData.VerificationEngagement.Name, oldData.ResourceVersion, newData.ResourceVersion)
-			updateCB(oldData, newData)
-		},
-
-		DeleteFunc: func(obj interface{}) {
-			nc := &InventoryVerificationEngagement{
-				client:                 c.client,
-				VerificationEngagement: obj.(*baseinventorysaurientiov1.VerificationEngagement).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler DeleteFunc] Got Delete event for verificationengagements.inventory.saurient.io name %s", nc.VerificationEngagement.Name)
-
-			var parent *InventoryTenant
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if errors.IsNotFound(err) {
-					break
-				} else if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("tenants.inventory.saurient.io", nc.Labels, nc.Labels["tenants.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadTenantByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-
-			if c.client.children.IsChildExists("tenants.inventory.saurient.io", parent.Name, "verificationengagements.inventory.saurient.io", nc.Name) {
-				c.client.children.RemoveChild("tenants.inventory.saurient.io", parent.Name, "verificationengagements.inventory.saurient.io", nc.Name)
-			}
-
-			deleteCB(nc)
-		},
-	})
-	return registrationId, err
+func (c *verificationengagementInventorySaurientV1Chainer) RegisterEventHandler(addCB func(obj *InventoryVerificationEngagement), updateCB func(oldObj, newObj *InventoryVerificationEngagement), deleteCB func(obj *InventoryVerificationEngagement)) (cache.ResourceEventHandlerRegistration, error) {
+	informer, err := c.informer()
+	if err != nil {
+		return nil, err
+	}
+	return informer.AddEventHandler(c.eventHandlers(addCB, updateCB, deleteCB))
 }
 
 func (c *verificationengagementInventorySaurientV1Chainer) RegisterAddCallback(cbfn func(obj *InventoryVerificationEngagement)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterAddCallback] Received for InventoryVerificationEngagement")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "verificationengagements.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryVerificationEngagement")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryVerificationEngagement, so creating a new one")
-		informer = informerinventorysaurientiov1.NewVerificationEngagementInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		AddFunc: func(obj interface{}) {
-			nc := &InventoryVerificationEngagement{
-				client:                 c.client,
-				VerificationEngagement: obj.(*baseinventorysaurientiov1.VerificationEngagement).DeepCopy(),
-			}
-			logger.Debugf("[RegisterAddCallback] Got Add event for verificationengagements.inventory.saurient.io name %s", nc.VerificationEngagement.Name)
-
-			var parent *InventoryTenant
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("tenants.inventory.saurient.io", nc.Labels, nc.Labels["tenants.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadTenantByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-
-			if !c.client.children.IsChildExists("tenants.inventory.saurient.io", parent.Name, "verificationengagements.inventory.saurient.io", nc.Name) {
-				c.client.children.AddChild("tenants.inventory.saurient.io", parent.Name, "verificationengagements.inventory.saurient.io", nc.Name)
-			}
-
-			cbfn(nc)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(cbfn, nil, nil)
 }
 
 func (c *verificationengagementInventorySaurientV1Chainer) RegisterUpdateCallback(cbfn func(oldObj, newObj *InventoryVerificationEngagement)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterUpdateCallback] Received for InventoryVerificationEngagement")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "verificationengagements.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryVerificationEngagement")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryVerificationEngagement, so creating a new one")
-		informer = informerinventorysaurientiov1.NewVerificationEngagementInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		UpdateFunc: func(oldObj, newObj interface{}) {
-			oldData := &InventoryVerificationEngagement{
-				client:                 c.client,
-				VerificationEngagement: oldObj.(*baseinventorysaurientiov1.VerificationEngagement).DeepCopy(),
-			}
-			newData := &InventoryVerificationEngagement{
-				client:                 c.client,
-				VerificationEngagement: newObj.(*baseinventorysaurientiov1.VerificationEngagement).DeepCopy(),
-			}
-			logger.Debugf("[RegisterUpdateCallback] Got Update event for verificationengagements.inventory.saurient.io name %s old version %s new version %s", oldData.VerificationEngagement.Name, oldData.ResourceVersion, newData.ResourceVersion)
-			cbfn(oldData, newData)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(nil, cbfn, nil)
 }
 
 func (c *verificationengagementInventorySaurientV1Chainer) RegisterDeleteCallback(cbfn func(obj *InventoryVerificationEngagement)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterDeleteCallback] Received for InventoryVerificationEngagement")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "verificationengagements.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryVerificationEngagement")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryVerificationEngagement, so creating a new one")
-		informer = informerinventorysaurientiov1.NewVerificationEngagementInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		DeleteFunc: func(obj interface{}) {
-			nc := &InventoryVerificationEngagement{
-				client:                 c.client,
-				VerificationEngagement: obj.(*baseinventorysaurientiov1.VerificationEngagement).DeepCopy(),
-			}
-			logger.Debugf("[RegisterDeleteCallback] Got Delete event for verificationengagements.inventory.saurient.io name %s", nc.VerificationEngagement.Name)
-
-			var parent *InventoryTenant
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if errors.IsNotFound(err) {
-					break
-				} else if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-
-			if parent == nil {
-				hashedName := helper.GetHashedName("tenants.inventory.saurient.io", nc.Labels, nc.Labels["tenants.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadTenantByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-			if c.client.children.IsChildExists("tenants.inventory.saurient.io", parent.Name, "verificationengagements.inventory.saurient.io", nc.Name) {
-				c.client.children.RemoveChild("tenants.inventory.saurient.io", parent.Name, "verificationengagements.inventory.saurient.io", nc.Name)
-			}
-
-			cbfn(nc)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(nil, nil, cbfn)
 }
 
 func (group *InventorySaurientV1) GetEngagementTeamMemberChildrenMap() map[string]baseinventorysaurientiov1.Child {
@@ -26155,7 +25776,7 @@ func (group *InventorySaurientV1) UpdateEngagementTeamMemberByName(ctx context.C
 func (group *InventorySaurientV1) ListEngagementTeamMembers(ctx context.Context,
 	opts metav1.ListOptions) (result []*InventoryEngagementTeamMember, err error) {
 	key := "engagementteammembers.inventory.saurient.io"
-	if s, ok := group.client.subscriptions.Load(key); ok {
+	if s, ok := group.client.subscriptions.Load(key); ok && s.(*subscription).informer.HasSynced() {
 		items := s.(*subscription).informer.GetStore().List()
 		result = make([]*InventoryEngagementTeamMember, len(items))
 		for k, v := range items {
@@ -26220,15 +25841,31 @@ type engagementteammemberInventorySaurientV1Chainer struct {
 	parentLabels map[string]string
 }
 
+// informer shares one watch and one set of hierarchy handlers per client/resource.
+func (c *engagementteammemberInventorySaurientV1Chainer) informer() (cache.SharedIndexInformer, error) {
+	var internal cache.ResourceEventHandler
+
+	internal = cache.ResourceEventHandlerFuncs{
+		AddFunc: func(obj interface{}) {
+			if resource := c.eventResource(obj); resource != nil {
+				c.addCallback(resource)
+			}
+		},
+		DeleteFunc: func(obj interface{}) {
+			if resource := c.eventResource(obj); resource != nil {
+				c.deleteCallback(resource)
+			}
+		},
+	}
+
+	return c.client.subscribe("engagementteammembers.inventory.saurient.io", func() cache.SharedIndexInformer {
+		return informerinventorysaurientiov1.NewEngagementTeamMemberInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
+	}, internal)
+}
+
 func (c *engagementteammemberInventorySaurientV1Chainer) Subscribe() {
-	key := "engagementteammembers.inventory.saurient.io"
-	if _, ok := c.client.subscriptions.Load(key); !ok {
-		informer := informerinventorysaurientiov1.NewEngagementTeamMemberInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
+	if _, err := c.informer(); err != nil {
+		logger.Errorf("Subscribe engagementteammembers.inventory.saurient.io: %v", err)
 	}
 }
 
@@ -26237,319 +25874,102 @@ func (c *engagementteammemberInventorySaurientV1Chainer) Unsubscribe() {
 }
 
 func (c *engagementteammemberInventorySaurientV1Chainer) IsSubscribed() bool {
-	key := "engagementteammembers.inventory.saurient.io"
-	_, ok := c.client.subscriptions.Load(key)
+	_, ok := c.client.subscriptions.Load("engagementteammembers.inventory.saurient.io")
 	return ok
 }
 
-func (c *engagementteammemberInventorySaurientV1Chainer) addCallback(obj *InventoryEngagementTeamMember) {
+func (c *engagementteammemberInventorySaurientV1Chainer) addCallback(obj *baseinventorysaurientiov1.EngagementTeamMember) {
 	parentDisplayName := helper.DefaultKey
 	if value, ok := obj.Labels["tenants.inventory.saurient.io"]; ok {
 		parentDisplayName = value
 	}
 	parentHashName := helper.GetHashedName("tenants.inventory.saurient.io", obj.Labels, parentDisplayName)
-	logger.Debugf("[addCallback] received for engagementteammembers.inventory.saurient.io name %s displayName %s parent tenants.inventory.saurient.io name %s parentDisplayName %s", obj.Name, obj.DisplayName(), parentHashName, parentDisplayName)
+	logger.Debugf("[addCallback] received for engagementteammembers.inventory.saurient.io name %s parent tenants.inventory.saurient.io name %s parentDisplayName %s", obj.Name, parentHashName, parentDisplayName)
 
 	c.client.children.AddChild("tenants.inventory.saurient.io", parentHashName, "engagementteammembers.inventory.saurient.io", obj.Name)
 }
 
-func (c *engagementteammemberInventorySaurientV1Chainer) deleteCallback(obj *InventoryEngagementTeamMember) {
+func (c *engagementteammemberInventorySaurientV1Chainer) deleteCallback(obj *baseinventorysaurientiov1.EngagementTeamMember) {
 	parentDisplayName := helper.DefaultKey
 	if value, ok := obj.Labels["tenants.inventory.saurient.io"]; ok {
 		parentDisplayName = value
 	}
 	parentHashName := helper.GetHashedName("tenants.inventory.saurient.io", obj.Labels, parentDisplayName)
-	logger.Debugf("[deleteCallback] received for engagementteammembers.inventory.saurient.io name %s displayName %s parent tenants.inventory.saurient.io name %s parentDisplayName %s", obj.Name, obj.DisplayName(), parentHashName, parentDisplayName)
+	logger.Debugf("[deleteCallback] received for engagementteammembers.inventory.saurient.io name %s parent tenants.inventory.saurient.io name %s parentDisplayName %s", obj.Name, parentHashName, parentDisplayName)
 
 	c.client.children.RemoveChild("tenants.inventory.saurient.io", parentHashName, "engagementteammembers.inventory.saurient.io", obj.Name)
 }
 
-func (c *engagementteammemberInventorySaurientV1Chainer) RegisterEventHandler(addCB func(obj *InventoryEngagementTeamMember), updateCB func(oldObj, newObj *InventoryEngagementTeamMember), deleteCB func(obj *InventoryEngagementTeamMember)) (cache.ResourceEventHandlerRegistration, error) {
-	fmt.Println("RegisterEventHandler for InventoryEngagementTeamMember")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-	key := "engagementteammembers.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryEngagementTeamMember")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryEngagementTeamMember, so creating a new one")
-		informer = informerinventorysaurientiov1.NewEngagementTeamMemberInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
+// eventResource unwraps deletion tombstones without copying. Internal hierarchy
+// bookkeeping only reads these objects; application callbacks use eventObject.
+func (c *engagementteammemberInventorySaurientV1Chainer) eventResource(obj interface{}) *baseinventorysaurientiov1.EngagementTeamMember {
+	resource, ok := subscriptionObject(obj).(*baseinventorysaurientiov1.EngagementTeamMember)
+	if !ok || resource == nil {
+		logger.Errorf("Ignoring invalid engagementteammembers.inventory.saurient.io notification: %T", obj)
+		return nil
 	}
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		AddFunc: func(obj interface{}) {
-			nc := &InventoryEngagementTeamMember{
-				client:               c.client,
-				EngagementTeamMember: obj.(*baseinventorysaurientiov1.EngagementTeamMember).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler AddFunc] Got Add event for engagementteammembers.inventory.saurient.io name %s", nc.EngagementTeamMember.Name)
+	return resource
+}
 
-			var parent *InventoryTenant
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("tenants.inventory.saurient.io", nc.Labels, nc.Labels["tenants.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadTenantByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-			if !c.client.children.IsChildExists("tenants.inventory.saurient.io", parent.Name, "engagementteammembers.inventory.saurient.io", nc.Name) {
-				c.client.children.AddChild("tenants.inventory.saurient.io", parent.Name, "engagementteammembers.inventory.saurient.io", nc.Name)
-			}
+// Every application callback receives its own copy of the cached object.
+func (c *engagementteammemberInventorySaurientV1Chainer) eventObject(obj interface{}) *InventoryEngagementTeamMember {
+	resource := c.eventResource(obj)
+	if resource == nil {
+		return nil
+	}
+	return &InventoryEngagementTeamMember{
+		client:               c.client,
+		EngagementTeamMember: resource.DeepCopy(),
+	}
+}
 
-			addCB(nc)
-		},
+// Only the internal handler maintains hierarchy state, in informer event order.
+// A delayed application callback must never reapply an old hierarchy change.
+func (c *engagementteammemberInventorySaurientV1Chainer) eventHandlers(addCB func(*InventoryEngagementTeamMember), updateCB func(*InventoryEngagementTeamMember, *InventoryEngagementTeamMember), deleteCB func(*InventoryEngagementTeamMember)) cache.ResourceEventHandlerFuncs {
+	handler := cache.ResourceEventHandlerFuncs{}
+	if addCB != nil {
+		handler.AddFunc = func(obj interface{}) {
+			if node := c.eventObject(obj); node != nil {
+				addCB(node)
+			}
+		}
+	}
+	if updateCB != nil {
+		handler.UpdateFunc = func(oldObj, newObj interface{}) {
+			oldNode, newNode := c.eventObject(oldObj), c.eventObject(newObj)
+			if oldNode != nil && newNode != nil {
+				updateCB(oldNode, newNode)
+			}
+		}
+	}
+	if deleteCB != nil {
+		handler.DeleteFunc = func(obj interface{}) {
+			if node := c.eventObject(obj); node != nil {
+				deleteCB(node)
+			}
+		}
+	}
+	return handler
+}
 
-		UpdateFunc: func(oldObj, newObj interface{}) {
-			oldData := &InventoryEngagementTeamMember{
-				client:               c.client,
-				EngagementTeamMember: oldObj.(*baseinventorysaurientiov1.EngagementTeamMember).DeepCopy(),
-			}
-			newData := &InventoryEngagementTeamMember{
-				client:               c.client,
-				EngagementTeamMember: newObj.(*baseinventorysaurientiov1.EngagementTeamMember).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler UpdateFunc] Got Update event for engagementteammembers.inventory.saurient.io name %s old version %s new version %s", oldData.EngagementTeamMember.Name, oldData.ResourceVersion, newData.ResourceVersion)
-			updateCB(oldData, newData)
-		},
-
-		DeleteFunc: func(obj interface{}) {
-			nc := &InventoryEngagementTeamMember{
-				client:               c.client,
-				EngagementTeamMember: obj.(*baseinventorysaurientiov1.EngagementTeamMember).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler DeleteFunc] Got Delete event for engagementteammembers.inventory.saurient.io name %s", nc.EngagementTeamMember.Name)
-
-			var parent *InventoryTenant
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if errors.IsNotFound(err) {
-					break
-				} else if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("tenants.inventory.saurient.io", nc.Labels, nc.Labels["tenants.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadTenantByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-
-			if c.client.children.IsChildExists("tenants.inventory.saurient.io", parent.Name, "engagementteammembers.inventory.saurient.io", nc.Name) {
-				c.client.children.RemoveChild("tenants.inventory.saurient.io", parent.Name, "engagementteammembers.inventory.saurient.io", nc.Name)
-			}
-
-			deleteCB(nc)
-		},
-	})
-	return registrationId, err
+func (c *engagementteammemberInventorySaurientV1Chainer) RegisterEventHandler(addCB func(obj *InventoryEngagementTeamMember), updateCB func(oldObj, newObj *InventoryEngagementTeamMember), deleteCB func(obj *InventoryEngagementTeamMember)) (cache.ResourceEventHandlerRegistration, error) {
+	informer, err := c.informer()
+	if err != nil {
+		return nil, err
+	}
+	return informer.AddEventHandler(c.eventHandlers(addCB, updateCB, deleteCB))
 }
 
 func (c *engagementteammemberInventorySaurientV1Chainer) RegisterAddCallback(cbfn func(obj *InventoryEngagementTeamMember)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterAddCallback] Received for InventoryEngagementTeamMember")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "engagementteammembers.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryEngagementTeamMember")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryEngagementTeamMember, so creating a new one")
-		informer = informerinventorysaurientiov1.NewEngagementTeamMemberInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		AddFunc: func(obj interface{}) {
-			nc := &InventoryEngagementTeamMember{
-				client:               c.client,
-				EngagementTeamMember: obj.(*baseinventorysaurientiov1.EngagementTeamMember).DeepCopy(),
-			}
-			logger.Debugf("[RegisterAddCallback] Got Add event for engagementteammembers.inventory.saurient.io name %s", nc.EngagementTeamMember.Name)
-
-			var parent *InventoryTenant
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("tenants.inventory.saurient.io", nc.Labels, nc.Labels["tenants.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadTenantByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-
-			if !c.client.children.IsChildExists("tenants.inventory.saurient.io", parent.Name, "engagementteammembers.inventory.saurient.io", nc.Name) {
-				c.client.children.AddChild("tenants.inventory.saurient.io", parent.Name, "engagementteammembers.inventory.saurient.io", nc.Name)
-			}
-
-			cbfn(nc)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(cbfn, nil, nil)
 }
 
 func (c *engagementteammemberInventorySaurientV1Chainer) RegisterUpdateCallback(cbfn func(oldObj, newObj *InventoryEngagementTeamMember)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterUpdateCallback] Received for InventoryEngagementTeamMember")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "engagementteammembers.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryEngagementTeamMember")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryEngagementTeamMember, so creating a new one")
-		informer = informerinventorysaurientiov1.NewEngagementTeamMemberInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		UpdateFunc: func(oldObj, newObj interface{}) {
-			oldData := &InventoryEngagementTeamMember{
-				client:               c.client,
-				EngagementTeamMember: oldObj.(*baseinventorysaurientiov1.EngagementTeamMember).DeepCopy(),
-			}
-			newData := &InventoryEngagementTeamMember{
-				client:               c.client,
-				EngagementTeamMember: newObj.(*baseinventorysaurientiov1.EngagementTeamMember).DeepCopy(),
-			}
-			logger.Debugf("[RegisterUpdateCallback] Got Update event for engagementteammembers.inventory.saurient.io name %s old version %s new version %s", oldData.EngagementTeamMember.Name, oldData.ResourceVersion, newData.ResourceVersion)
-			cbfn(oldData, newData)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(nil, cbfn, nil)
 }
 
 func (c *engagementteammemberInventorySaurientV1Chainer) RegisterDeleteCallback(cbfn func(obj *InventoryEngagementTeamMember)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterDeleteCallback] Received for InventoryEngagementTeamMember")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "engagementteammembers.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryEngagementTeamMember")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryEngagementTeamMember, so creating a new one")
-		informer = informerinventorysaurientiov1.NewEngagementTeamMemberInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		DeleteFunc: func(obj interface{}) {
-			nc := &InventoryEngagementTeamMember{
-				client:               c.client,
-				EngagementTeamMember: obj.(*baseinventorysaurientiov1.EngagementTeamMember).DeepCopy(),
-			}
-			logger.Debugf("[RegisterDeleteCallback] Got Delete event for engagementteammembers.inventory.saurient.io name %s", nc.EngagementTeamMember.Name)
-
-			var parent *InventoryTenant
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if errors.IsNotFound(err) {
-					break
-				} else if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-
-			if parent == nil {
-				hashedName := helper.GetHashedName("tenants.inventory.saurient.io", nc.Labels, nc.Labels["tenants.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadTenantByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-			if c.client.children.IsChildExists("tenants.inventory.saurient.io", parent.Name, "engagementteammembers.inventory.saurient.io", nc.Name) {
-				c.client.children.RemoveChild("tenants.inventory.saurient.io", parent.Name, "engagementteammembers.inventory.saurient.io", nc.Name)
-			}
-
-			cbfn(nc)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(nil, nil, cbfn)
 }
 
 func (group *InventorySaurientV1) GetCOIDeclarationChildrenMap() map[string]baseinventorysaurientiov1.Child {
@@ -27126,7 +26546,7 @@ func (group *InventorySaurientV1) UpdateCOIDeclarationByName(ctx context.Context
 func (group *InventorySaurientV1) ListCOIDeclarations(ctx context.Context,
 	opts metav1.ListOptions) (result []*InventoryCOIDeclaration, err error) {
 	key := "coideclarations.inventory.saurient.io"
-	if s, ok := group.client.subscriptions.Load(key); ok {
+	if s, ok := group.client.subscriptions.Load(key); ok && s.(*subscription).informer.HasSynced() {
 		items := s.(*subscription).informer.GetStore().List()
 		result = make([]*InventoryCOIDeclaration, len(items))
 		for k, v := range items {
@@ -27191,15 +26611,31 @@ type coideclarationInventorySaurientV1Chainer struct {
 	parentLabels map[string]string
 }
 
+// informer shares one watch and one set of hierarchy handlers per client/resource.
+func (c *coideclarationInventorySaurientV1Chainer) informer() (cache.SharedIndexInformer, error) {
+	var internal cache.ResourceEventHandler
+
+	internal = cache.ResourceEventHandlerFuncs{
+		AddFunc: func(obj interface{}) {
+			if resource := c.eventResource(obj); resource != nil {
+				c.addCallback(resource)
+			}
+		},
+		DeleteFunc: func(obj interface{}) {
+			if resource := c.eventResource(obj); resource != nil {
+				c.deleteCallback(resource)
+			}
+		},
+	}
+
+	return c.client.subscribe("coideclarations.inventory.saurient.io", func() cache.SharedIndexInformer {
+		return informerinventorysaurientiov1.NewCOIDeclarationInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
+	}, internal)
+}
+
 func (c *coideclarationInventorySaurientV1Chainer) Subscribe() {
-	key := "coideclarations.inventory.saurient.io"
-	if _, ok := c.client.subscriptions.Load(key); !ok {
-		informer := informerinventorysaurientiov1.NewCOIDeclarationInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
+	if _, err := c.informer(); err != nil {
+		logger.Errorf("Subscribe coideclarations.inventory.saurient.io: %v", err)
 	}
 }
 
@@ -27208,319 +26644,102 @@ func (c *coideclarationInventorySaurientV1Chainer) Unsubscribe() {
 }
 
 func (c *coideclarationInventorySaurientV1Chainer) IsSubscribed() bool {
-	key := "coideclarations.inventory.saurient.io"
-	_, ok := c.client.subscriptions.Load(key)
+	_, ok := c.client.subscriptions.Load("coideclarations.inventory.saurient.io")
 	return ok
 }
 
-func (c *coideclarationInventorySaurientV1Chainer) addCallback(obj *InventoryCOIDeclaration) {
+func (c *coideclarationInventorySaurientV1Chainer) addCallback(obj *baseinventorysaurientiov1.COIDeclaration) {
 	parentDisplayName := helper.DefaultKey
 	if value, ok := obj.Labels["tenants.inventory.saurient.io"]; ok {
 		parentDisplayName = value
 	}
 	parentHashName := helper.GetHashedName("tenants.inventory.saurient.io", obj.Labels, parentDisplayName)
-	logger.Debugf("[addCallback] received for coideclarations.inventory.saurient.io name %s displayName %s parent tenants.inventory.saurient.io name %s parentDisplayName %s", obj.Name, obj.DisplayName(), parentHashName, parentDisplayName)
+	logger.Debugf("[addCallback] received for coideclarations.inventory.saurient.io name %s parent tenants.inventory.saurient.io name %s parentDisplayName %s", obj.Name, parentHashName, parentDisplayName)
 
 	c.client.children.AddChild("tenants.inventory.saurient.io", parentHashName, "coideclarations.inventory.saurient.io", obj.Name)
 }
 
-func (c *coideclarationInventorySaurientV1Chainer) deleteCallback(obj *InventoryCOIDeclaration) {
+func (c *coideclarationInventorySaurientV1Chainer) deleteCallback(obj *baseinventorysaurientiov1.COIDeclaration) {
 	parentDisplayName := helper.DefaultKey
 	if value, ok := obj.Labels["tenants.inventory.saurient.io"]; ok {
 		parentDisplayName = value
 	}
 	parentHashName := helper.GetHashedName("tenants.inventory.saurient.io", obj.Labels, parentDisplayName)
-	logger.Debugf("[deleteCallback] received for coideclarations.inventory.saurient.io name %s displayName %s parent tenants.inventory.saurient.io name %s parentDisplayName %s", obj.Name, obj.DisplayName(), parentHashName, parentDisplayName)
+	logger.Debugf("[deleteCallback] received for coideclarations.inventory.saurient.io name %s parent tenants.inventory.saurient.io name %s parentDisplayName %s", obj.Name, parentHashName, parentDisplayName)
 
 	c.client.children.RemoveChild("tenants.inventory.saurient.io", parentHashName, "coideclarations.inventory.saurient.io", obj.Name)
 }
 
-func (c *coideclarationInventorySaurientV1Chainer) RegisterEventHandler(addCB func(obj *InventoryCOIDeclaration), updateCB func(oldObj, newObj *InventoryCOIDeclaration), deleteCB func(obj *InventoryCOIDeclaration)) (cache.ResourceEventHandlerRegistration, error) {
-	fmt.Println("RegisterEventHandler for InventoryCOIDeclaration")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-	key := "coideclarations.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryCOIDeclaration")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryCOIDeclaration, so creating a new one")
-		informer = informerinventorysaurientiov1.NewCOIDeclarationInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
+// eventResource unwraps deletion tombstones without copying. Internal hierarchy
+// bookkeeping only reads these objects; application callbacks use eventObject.
+func (c *coideclarationInventorySaurientV1Chainer) eventResource(obj interface{}) *baseinventorysaurientiov1.COIDeclaration {
+	resource, ok := subscriptionObject(obj).(*baseinventorysaurientiov1.COIDeclaration)
+	if !ok || resource == nil {
+		logger.Errorf("Ignoring invalid coideclarations.inventory.saurient.io notification: %T", obj)
+		return nil
 	}
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		AddFunc: func(obj interface{}) {
-			nc := &InventoryCOIDeclaration{
-				client:         c.client,
-				COIDeclaration: obj.(*baseinventorysaurientiov1.COIDeclaration).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler AddFunc] Got Add event for coideclarations.inventory.saurient.io name %s", nc.COIDeclaration.Name)
+	return resource
+}
 
-			var parent *InventoryTenant
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("tenants.inventory.saurient.io", nc.Labels, nc.Labels["tenants.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadTenantByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-			if !c.client.children.IsChildExists("tenants.inventory.saurient.io", parent.Name, "coideclarations.inventory.saurient.io", nc.Name) {
-				c.client.children.AddChild("tenants.inventory.saurient.io", parent.Name, "coideclarations.inventory.saurient.io", nc.Name)
-			}
+// Every application callback receives its own copy of the cached object.
+func (c *coideclarationInventorySaurientV1Chainer) eventObject(obj interface{}) *InventoryCOIDeclaration {
+	resource := c.eventResource(obj)
+	if resource == nil {
+		return nil
+	}
+	return &InventoryCOIDeclaration{
+		client:         c.client,
+		COIDeclaration: resource.DeepCopy(),
+	}
+}
 
-			addCB(nc)
-		},
+// Only the internal handler maintains hierarchy state, in informer event order.
+// A delayed application callback must never reapply an old hierarchy change.
+func (c *coideclarationInventorySaurientV1Chainer) eventHandlers(addCB func(*InventoryCOIDeclaration), updateCB func(*InventoryCOIDeclaration, *InventoryCOIDeclaration), deleteCB func(*InventoryCOIDeclaration)) cache.ResourceEventHandlerFuncs {
+	handler := cache.ResourceEventHandlerFuncs{}
+	if addCB != nil {
+		handler.AddFunc = func(obj interface{}) {
+			if node := c.eventObject(obj); node != nil {
+				addCB(node)
+			}
+		}
+	}
+	if updateCB != nil {
+		handler.UpdateFunc = func(oldObj, newObj interface{}) {
+			oldNode, newNode := c.eventObject(oldObj), c.eventObject(newObj)
+			if oldNode != nil && newNode != nil {
+				updateCB(oldNode, newNode)
+			}
+		}
+	}
+	if deleteCB != nil {
+		handler.DeleteFunc = func(obj interface{}) {
+			if node := c.eventObject(obj); node != nil {
+				deleteCB(node)
+			}
+		}
+	}
+	return handler
+}
 
-		UpdateFunc: func(oldObj, newObj interface{}) {
-			oldData := &InventoryCOIDeclaration{
-				client:         c.client,
-				COIDeclaration: oldObj.(*baseinventorysaurientiov1.COIDeclaration).DeepCopy(),
-			}
-			newData := &InventoryCOIDeclaration{
-				client:         c.client,
-				COIDeclaration: newObj.(*baseinventorysaurientiov1.COIDeclaration).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler UpdateFunc] Got Update event for coideclarations.inventory.saurient.io name %s old version %s new version %s", oldData.COIDeclaration.Name, oldData.ResourceVersion, newData.ResourceVersion)
-			updateCB(oldData, newData)
-		},
-
-		DeleteFunc: func(obj interface{}) {
-			nc := &InventoryCOIDeclaration{
-				client:         c.client,
-				COIDeclaration: obj.(*baseinventorysaurientiov1.COIDeclaration).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler DeleteFunc] Got Delete event for coideclarations.inventory.saurient.io name %s", nc.COIDeclaration.Name)
-
-			var parent *InventoryTenant
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if errors.IsNotFound(err) {
-					break
-				} else if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("tenants.inventory.saurient.io", nc.Labels, nc.Labels["tenants.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadTenantByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-
-			if c.client.children.IsChildExists("tenants.inventory.saurient.io", parent.Name, "coideclarations.inventory.saurient.io", nc.Name) {
-				c.client.children.RemoveChild("tenants.inventory.saurient.io", parent.Name, "coideclarations.inventory.saurient.io", nc.Name)
-			}
-
-			deleteCB(nc)
-		},
-	})
-	return registrationId, err
+func (c *coideclarationInventorySaurientV1Chainer) RegisterEventHandler(addCB func(obj *InventoryCOIDeclaration), updateCB func(oldObj, newObj *InventoryCOIDeclaration), deleteCB func(obj *InventoryCOIDeclaration)) (cache.ResourceEventHandlerRegistration, error) {
+	informer, err := c.informer()
+	if err != nil {
+		return nil, err
+	}
+	return informer.AddEventHandler(c.eventHandlers(addCB, updateCB, deleteCB))
 }
 
 func (c *coideclarationInventorySaurientV1Chainer) RegisterAddCallback(cbfn func(obj *InventoryCOIDeclaration)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterAddCallback] Received for InventoryCOIDeclaration")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "coideclarations.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryCOIDeclaration")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryCOIDeclaration, so creating a new one")
-		informer = informerinventorysaurientiov1.NewCOIDeclarationInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		AddFunc: func(obj interface{}) {
-			nc := &InventoryCOIDeclaration{
-				client:         c.client,
-				COIDeclaration: obj.(*baseinventorysaurientiov1.COIDeclaration).DeepCopy(),
-			}
-			logger.Debugf("[RegisterAddCallback] Got Add event for coideclarations.inventory.saurient.io name %s", nc.COIDeclaration.Name)
-
-			var parent *InventoryTenant
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("tenants.inventory.saurient.io", nc.Labels, nc.Labels["tenants.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadTenantByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-
-			if !c.client.children.IsChildExists("tenants.inventory.saurient.io", parent.Name, "coideclarations.inventory.saurient.io", nc.Name) {
-				c.client.children.AddChild("tenants.inventory.saurient.io", parent.Name, "coideclarations.inventory.saurient.io", nc.Name)
-			}
-
-			cbfn(nc)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(cbfn, nil, nil)
 }
 
 func (c *coideclarationInventorySaurientV1Chainer) RegisterUpdateCallback(cbfn func(oldObj, newObj *InventoryCOIDeclaration)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterUpdateCallback] Received for InventoryCOIDeclaration")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "coideclarations.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryCOIDeclaration")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryCOIDeclaration, so creating a new one")
-		informer = informerinventorysaurientiov1.NewCOIDeclarationInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		UpdateFunc: func(oldObj, newObj interface{}) {
-			oldData := &InventoryCOIDeclaration{
-				client:         c.client,
-				COIDeclaration: oldObj.(*baseinventorysaurientiov1.COIDeclaration).DeepCopy(),
-			}
-			newData := &InventoryCOIDeclaration{
-				client:         c.client,
-				COIDeclaration: newObj.(*baseinventorysaurientiov1.COIDeclaration).DeepCopy(),
-			}
-			logger.Debugf("[RegisterUpdateCallback] Got Update event for coideclarations.inventory.saurient.io name %s old version %s new version %s", oldData.COIDeclaration.Name, oldData.ResourceVersion, newData.ResourceVersion)
-			cbfn(oldData, newData)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(nil, cbfn, nil)
 }
 
 func (c *coideclarationInventorySaurientV1Chainer) RegisterDeleteCallback(cbfn func(obj *InventoryCOIDeclaration)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterDeleteCallback] Received for InventoryCOIDeclaration")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "coideclarations.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryCOIDeclaration")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryCOIDeclaration, so creating a new one")
-		informer = informerinventorysaurientiov1.NewCOIDeclarationInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		DeleteFunc: func(obj interface{}) {
-			nc := &InventoryCOIDeclaration{
-				client:         c.client,
-				COIDeclaration: obj.(*baseinventorysaurientiov1.COIDeclaration).DeepCopy(),
-			}
-			logger.Debugf("[RegisterDeleteCallback] Got Delete event for coideclarations.inventory.saurient.io name %s", nc.COIDeclaration.Name)
-
-			var parent *InventoryTenant
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if errors.IsNotFound(err) {
-					break
-				} else if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-
-			if parent == nil {
-				hashedName := helper.GetHashedName("tenants.inventory.saurient.io", nc.Labels, nc.Labels["tenants.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadTenantByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-			if c.client.children.IsChildExists("tenants.inventory.saurient.io", parent.Name, "coideclarations.inventory.saurient.io", nc.Name) {
-				c.client.children.RemoveChild("tenants.inventory.saurient.io", parent.Name, "coideclarations.inventory.saurient.io", nc.Name)
-			}
-
-			cbfn(nc)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(nil, nil, cbfn)
 }
 
 func (group *InventorySaurientV1) GetFindingChildrenMap() map[string]baseinventorysaurientiov1.Child {
@@ -28181,7 +27400,7 @@ func (group *InventorySaurientV1) UpdateFindingByName(ctx context.Context,
 func (group *InventorySaurientV1) ListFindings(ctx context.Context,
 	opts metav1.ListOptions) (result []*InventoryFinding, err error) {
 	key := "findings.inventory.saurient.io"
-	if s, ok := group.client.subscriptions.Load(key); ok {
+	if s, ok := group.client.subscriptions.Load(key); ok && s.(*subscription).informer.HasSynced() {
 		items := s.(*subscription).informer.GetStore().List()
 		result = make([]*InventoryFinding, len(items))
 		for k, v := range items {
@@ -28246,15 +27465,31 @@ type findingInventorySaurientV1Chainer struct {
 	parentLabels map[string]string
 }
 
+// informer shares one watch and one set of hierarchy handlers per client/resource.
+func (c *findingInventorySaurientV1Chainer) informer() (cache.SharedIndexInformer, error) {
+	var internal cache.ResourceEventHandler
+
+	internal = cache.ResourceEventHandlerFuncs{
+		AddFunc: func(obj interface{}) {
+			if resource := c.eventResource(obj); resource != nil {
+				c.addCallback(resource)
+			}
+		},
+		DeleteFunc: func(obj interface{}) {
+			if resource := c.eventResource(obj); resource != nil {
+				c.deleteCallback(resource)
+			}
+		},
+	}
+
+	return c.client.subscribe("findings.inventory.saurient.io", func() cache.SharedIndexInformer {
+		return informerinventorysaurientiov1.NewFindingInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
+	}, internal)
+}
+
 func (c *findingInventorySaurientV1Chainer) Subscribe() {
-	key := "findings.inventory.saurient.io"
-	if _, ok := c.client.subscriptions.Load(key); !ok {
-		informer := informerinventorysaurientiov1.NewFindingInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
+	if _, err := c.informer(); err != nil {
+		logger.Errorf("Subscribe findings.inventory.saurient.io: %v", err)
 	}
 }
 
@@ -28263,319 +27498,102 @@ func (c *findingInventorySaurientV1Chainer) Unsubscribe() {
 }
 
 func (c *findingInventorySaurientV1Chainer) IsSubscribed() bool {
-	key := "findings.inventory.saurient.io"
-	_, ok := c.client.subscriptions.Load(key)
+	_, ok := c.client.subscriptions.Load("findings.inventory.saurient.io")
 	return ok
 }
 
-func (c *findingInventorySaurientV1Chainer) addCallback(obj *InventoryFinding) {
+func (c *findingInventorySaurientV1Chainer) addCallback(obj *baseinventorysaurientiov1.Finding) {
 	parentDisplayName := helper.DefaultKey
 	if value, ok := obj.Labels["tenants.inventory.saurient.io"]; ok {
 		parentDisplayName = value
 	}
 	parentHashName := helper.GetHashedName("tenants.inventory.saurient.io", obj.Labels, parentDisplayName)
-	logger.Debugf("[addCallback] received for findings.inventory.saurient.io name %s displayName %s parent tenants.inventory.saurient.io name %s parentDisplayName %s", obj.Name, obj.DisplayName(), parentHashName, parentDisplayName)
+	logger.Debugf("[addCallback] received for findings.inventory.saurient.io name %s parent tenants.inventory.saurient.io name %s parentDisplayName %s", obj.Name, parentHashName, parentDisplayName)
 
 	c.client.children.AddChild("tenants.inventory.saurient.io", parentHashName, "findings.inventory.saurient.io", obj.Name)
 }
 
-func (c *findingInventorySaurientV1Chainer) deleteCallback(obj *InventoryFinding) {
+func (c *findingInventorySaurientV1Chainer) deleteCallback(obj *baseinventorysaurientiov1.Finding) {
 	parentDisplayName := helper.DefaultKey
 	if value, ok := obj.Labels["tenants.inventory.saurient.io"]; ok {
 		parentDisplayName = value
 	}
 	parentHashName := helper.GetHashedName("tenants.inventory.saurient.io", obj.Labels, parentDisplayName)
-	logger.Debugf("[deleteCallback] received for findings.inventory.saurient.io name %s displayName %s parent tenants.inventory.saurient.io name %s parentDisplayName %s", obj.Name, obj.DisplayName(), parentHashName, parentDisplayName)
+	logger.Debugf("[deleteCallback] received for findings.inventory.saurient.io name %s parent tenants.inventory.saurient.io name %s parentDisplayName %s", obj.Name, parentHashName, parentDisplayName)
 
 	c.client.children.RemoveChild("tenants.inventory.saurient.io", parentHashName, "findings.inventory.saurient.io", obj.Name)
 }
 
-func (c *findingInventorySaurientV1Chainer) RegisterEventHandler(addCB func(obj *InventoryFinding), updateCB func(oldObj, newObj *InventoryFinding), deleteCB func(obj *InventoryFinding)) (cache.ResourceEventHandlerRegistration, error) {
-	fmt.Println("RegisterEventHandler for InventoryFinding")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-	key := "findings.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryFinding")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryFinding, so creating a new one")
-		informer = informerinventorysaurientiov1.NewFindingInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
+// eventResource unwraps deletion tombstones without copying. Internal hierarchy
+// bookkeeping only reads these objects; application callbacks use eventObject.
+func (c *findingInventorySaurientV1Chainer) eventResource(obj interface{}) *baseinventorysaurientiov1.Finding {
+	resource, ok := subscriptionObject(obj).(*baseinventorysaurientiov1.Finding)
+	if !ok || resource == nil {
+		logger.Errorf("Ignoring invalid findings.inventory.saurient.io notification: %T", obj)
+		return nil
 	}
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		AddFunc: func(obj interface{}) {
-			nc := &InventoryFinding{
-				client:  c.client,
-				Finding: obj.(*baseinventorysaurientiov1.Finding).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler AddFunc] Got Add event for findings.inventory.saurient.io name %s", nc.Finding.Name)
+	return resource
+}
 
-			var parent *InventoryTenant
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("tenants.inventory.saurient.io", nc.Labels, nc.Labels["tenants.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadTenantByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-			if !c.client.children.IsChildExists("tenants.inventory.saurient.io", parent.Name, "findings.inventory.saurient.io", nc.Name) {
-				c.client.children.AddChild("tenants.inventory.saurient.io", parent.Name, "findings.inventory.saurient.io", nc.Name)
-			}
+// Every application callback receives its own copy of the cached object.
+func (c *findingInventorySaurientV1Chainer) eventObject(obj interface{}) *InventoryFinding {
+	resource := c.eventResource(obj)
+	if resource == nil {
+		return nil
+	}
+	return &InventoryFinding{
+		client:  c.client,
+		Finding: resource.DeepCopy(),
+	}
+}
 
-			addCB(nc)
-		},
+// Only the internal handler maintains hierarchy state, in informer event order.
+// A delayed application callback must never reapply an old hierarchy change.
+func (c *findingInventorySaurientV1Chainer) eventHandlers(addCB func(*InventoryFinding), updateCB func(*InventoryFinding, *InventoryFinding), deleteCB func(*InventoryFinding)) cache.ResourceEventHandlerFuncs {
+	handler := cache.ResourceEventHandlerFuncs{}
+	if addCB != nil {
+		handler.AddFunc = func(obj interface{}) {
+			if node := c.eventObject(obj); node != nil {
+				addCB(node)
+			}
+		}
+	}
+	if updateCB != nil {
+		handler.UpdateFunc = func(oldObj, newObj interface{}) {
+			oldNode, newNode := c.eventObject(oldObj), c.eventObject(newObj)
+			if oldNode != nil && newNode != nil {
+				updateCB(oldNode, newNode)
+			}
+		}
+	}
+	if deleteCB != nil {
+		handler.DeleteFunc = func(obj interface{}) {
+			if node := c.eventObject(obj); node != nil {
+				deleteCB(node)
+			}
+		}
+	}
+	return handler
+}
 
-		UpdateFunc: func(oldObj, newObj interface{}) {
-			oldData := &InventoryFinding{
-				client:  c.client,
-				Finding: oldObj.(*baseinventorysaurientiov1.Finding).DeepCopy(),
-			}
-			newData := &InventoryFinding{
-				client:  c.client,
-				Finding: newObj.(*baseinventorysaurientiov1.Finding).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler UpdateFunc] Got Update event for findings.inventory.saurient.io name %s old version %s new version %s", oldData.Finding.Name, oldData.ResourceVersion, newData.ResourceVersion)
-			updateCB(oldData, newData)
-		},
-
-		DeleteFunc: func(obj interface{}) {
-			nc := &InventoryFinding{
-				client:  c.client,
-				Finding: obj.(*baseinventorysaurientiov1.Finding).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler DeleteFunc] Got Delete event for findings.inventory.saurient.io name %s", nc.Finding.Name)
-
-			var parent *InventoryTenant
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if errors.IsNotFound(err) {
-					break
-				} else if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("tenants.inventory.saurient.io", nc.Labels, nc.Labels["tenants.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadTenantByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-
-			if c.client.children.IsChildExists("tenants.inventory.saurient.io", parent.Name, "findings.inventory.saurient.io", nc.Name) {
-				c.client.children.RemoveChild("tenants.inventory.saurient.io", parent.Name, "findings.inventory.saurient.io", nc.Name)
-			}
-
-			deleteCB(nc)
-		},
-	})
-	return registrationId, err
+func (c *findingInventorySaurientV1Chainer) RegisterEventHandler(addCB func(obj *InventoryFinding), updateCB func(oldObj, newObj *InventoryFinding), deleteCB func(obj *InventoryFinding)) (cache.ResourceEventHandlerRegistration, error) {
+	informer, err := c.informer()
+	if err != nil {
+		return nil, err
+	}
+	return informer.AddEventHandler(c.eventHandlers(addCB, updateCB, deleteCB))
 }
 
 func (c *findingInventorySaurientV1Chainer) RegisterAddCallback(cbfn func(obj *InventoryFinding)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterAddCallback] Received for InventoryFinding")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "findings.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryFinding")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryFinding, so creating a new one")
-		informer = informerinventorysaurientiov1.NewFindingInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		AddFunc: func(obj interface{}) {
-			nc := &InventoryFinding{
-				client:  c.client,
-				Finding: obj.(*baseinventorysaurientiov1.Finding).DeepCopy(),
-			}
-			logger.Debugf("[RegisterAddCallback] Got Add event for findings.inventory.saurient.io name %s", nc.Finding.Name)
-
-			var parent *InventoryTenant
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("tenants.inventory.saurient.io", nc.Labels, nc.Labels["tenants.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadTenantByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-
-			if !c.client.children.IsChildExists("tenants.inventory.saurient.io", parent.Name, "findings.inventory.saurient.io", nc.Name) {
-				c.client.children.AddChild("tenants.inventory.saurient.io", parent.Name, "findings.inventory.saurient.io", nc.Name)
-			}
-
-			cbfn(nc)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(cbfn, nil, nil)
 }
 
 func (c *findingInventorySaurientV1Chainer) RegisterUpdateCallback(cbfn func(oldObj, newObj *InventoryFinding)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterUpdateCallback] Received for InventoryFinding")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "findings.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryFinding")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryFinding, so creating a new one")
-		informer = informerinventorysaurientiov1.NewFindingInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		UpdateFunc: func(oldObj, newObj interface{}) {
-			oldData := &InventoryFinding{
-				client:  c.client,
-				Finding: oldObj.(*baseinventorysaurientiov1.Finding).DeepCopy(),
-			}
-			newData := &InventoryFinding{
-				client:  c.client,
-				Finding: newObj.(*baseinventorysaurientiov1.Finding).DeepCopy(),
-			}
-			logger.Debugf("[RegisterUpdateCallback] Got Update event for findings.inventory.saurient.io name %s old version %s new version %s", oldData.Finding.Name, oldData.ResourceVersion, newData.ResourceVersion)
-			cbfn(oldData, newData)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(nil, cbfn, nil)
 }
 
 func (c *findingInventorySaurientV1Chainer) RegisterDeleteCallback(cbfn func(obj *InventoryFinding)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterDeleteCallback] Received for InventoryFinding")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "findings.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryFinding")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryFinding, so creating a new one")
-		informer = informerinventorysaurientiov1.NewFindingInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		DeleteFunc: func(obj interface{}) {
-			nc := &InventoryFinding{
-				client:  c.client,
-				Finding: obj.(*baseinventorysaurientiov1.Finding).DeepCopy(),
-			}
-			logger.Debugf("[RegisterDeleteCallback] Got Delete event for findings.inventory.saurient.io name %s", nc.Finding.Name)
-
-			var parent *InventoryTenant
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if errors.IsNotFound(err) {
-					break
-				} else if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-
-			if parent == nil {
-				hashedName := helper.GetHashedName("tenants.inventory.saurient.io", nc.Labels, nc.Labels["tenants.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadTenantByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-			if c.client.children.IsChildExists("tenants.inventory.saurient.io", parent.Name, "findings.inventory.saurient.io", nc.Name) {
-				c.client.children.RemoveChild("tenants.inventory.saurient.io", parent.Name, "findings.inventory.saurient.io", nc.Name)
-			}
-
-			cbfn(nc)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(nil, nil, cbfn)
 }
 
 func (group *InventorySaurientV1) GetReviewVerdictChildrenMap() map[string]baseinventorysaurientiov1.Child {
@@ -29194,7 +28212,7 @@ func (group *InventorySaurientV1) UpdateReviewVerdictByName(ctx context.Context,
 func (group *InventorySaurientV1) ListReviewVerdicts(ctx context.Context,
 	opts metav1.ListOptions) (result []*InventoryReviewVerdict, err error) {
 	key := "reviewverdicts.inventory.saurient.io"
-	if s, ok := group.client.subscriptions.Load(key); ok {
+	if s, ok := group.client.subscriptions.Load(key); ok && s.(*subscription).informer.HasSynced() {
 		items := s.(*subscription).informer.GetStore().List()
 		result = make([]*InventoryReviewVerdict, len(items))
 		for k, v := range items {
@@ -29259,15 +28277,31 @@ type reviewverdictInventorySaurientV1Chainer struct {
 	parentLabels map[string]string
 }
 
+// informer shares one watch and one set of hierarchy handlers per client/resource.
+func (c *reviewverdictInventorySaurientV1Chainer) informer() (cache.SharedIndexInformer, error) {
+	var internal cache.ResourceEventHandler
+
+	internal = cache.ResourceEventHandlerFuncs{
+		AddFunc: func(obj interface{}) {
+			if resource := c.eventResource(obj); resource != nil {
+				c.addCallback(resource)
+			}
+		},
+		DeleteFunc: func(obj interface{}) {
+			if resource := c.eventResource(obj); resource != nil {
+				c.deleteCallback(resource)
+			}
+		},
+	}
+
+	return c.client.subscribe("reviewverdicts.inventory.saurient.io", func() cache.SharedIndexInformer {
+		return informerinventorysaurientiov1.NewReviewVerdictInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
+	}, internal)
+}
+
 func (c *reviewverdictInventorySaurientV1Chainer) Subscribe() {
-	key := "reviewverdicts.inventory.saurient.io"
-	if _, ok := c.client.subscriptions.Load(key); !ok {
-		informer := informerinventorysaurientiov1.NewReviewVerdictInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
+	if _, err := c.informer(); err != nil {
+		logger.Errorf("Subscribe reviewverdicts.inventory.saurient.io: %v", err)
 	}
 }
 
@@ -29276,319 +28310,102 @@ func (c *reviewverdictInventorySaurientV1Chainer) Unsubscribe() {
 }
 
 func (c *reviewverdictInventorySaurientV1Chainer) IsSubscribed() bool {
-	key := "reviewverdicts.inventory.saurient.io"
-	_, ok := c.client.subscriptions.Load(key)
+	_, ok := c.client.subscriptions.Load("reviewverdicts.inventory.saurient.io")
 	return ok
 }
 
-func (c *reviewverdictInventorySaurientV1Chainer) addCallback(obj *InventoryReviewVerdict) {
+func (c *reviewverdictInventorySaurientV1Chainer) addCallback(obj *baseinventorysaurientiov1.ReviewVerdict) {
 	parentDisplayName := helper.DefaultKey
 	if value, ok := obj.Labels["tenants.inventory.saurient.io"]; ok {
 		parentDisplayName = value
 	}
 	parentHashName := helper.GetHashedName("tenants.inventory.saurient.io", obj.Labels, parentDisplayName)
-	logger.Debugf("[addCallback] received for reviewverdicts.inventory.saurient.io name %s displayName %s parent tenants.inventory.saurient.io name %s parentDisplayName %s", obj.Name, obj.DisplayName(), parentHashName, parentDisplayName)
+	logger.Debugf("[addCallback] received for reviewverdicts.inventory.saurient.io name %s parent tenants.inventory.saurient.io name %s parentDisplayName %s", obj.Name, parentHashName, parentDisplayName)
 
 	c.client.children.AddChild("tenants.inventory.saurient.io", parentHashName, "reviewverdicts.inventory.saurient.io", obj.Name)
 }
 
-func (c *reviewverdictInventorySaurientV1Chainer) deleteCallback(obj *InventoryReviewVerdict) {
+func (c *reviewverdictInventorySaurientV1Chainer) deleteCallback(obj *baseinventorysaurientiov1.ReviewVerdict) {
 	parentDisplayName := helper.DefaultKey
 	if value, ok := obj.Labels["tenants.inventory.saurient.io"]; ok {
 		parentDisplayName = value
 	}
 	parentHashName := helper.GetHashedName("tenants.inventory.saurient.io", obj.Labels, parentDisplayName)
-	logger.Debugf("[deleteCallback] received for reviewverdicts.inventory.saurient.io name %s displayName %s parent tenants.inventory.saurient.io name %s parentDisplayName %s", obj.Name, obj.DisplayName(), parentHashName, parentDisplayName)
+	logger.Debugf("[deleteCallback] received for reviewverdicts.inventory.saurient.io name %s parent tenants.inventory.saurient.io name %s parentDisplayName %s", obj.Name, parentHashName, parentDisplayName)
 
 	c.client.children.RemoveChild("tenants.inventory.saurient.io", parentHashName, "reviewverdicts.inventory.saurient.io", obj.Name)
 }
 
-func (c *reviewverdictInventorySaurientV1Chainer) RegisterEventHandler(addCB func(obj *InventoryReviewVerdict), updateCB func(oldObj, newObj *InventoryReviewVerdict), deleteCB func(obj *InventoryReviewVerdict)) (cache.ResourceEventHandlerRegistration, error) {
-	fmt.Println("RegisterEventHandler for InventoryReviewVerdict")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-	key := "reviewverdicts.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryReviewVerdict")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryReviewVerdict, so creating a new one")
-		informer = informerinventorysaurientiov1.NewReviewVerdictInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
+// eventResource unwraps deletion tombstones without copying. Internal hierarchy
+// bookkeeping only reads these objects; application callbacks use eventObject.
+func (c *reviewverdictInventorySaurientV1Chainer) eventResource(obj interface{}) *baseinventorysaurientiov1.ReviewVerdict {
+	resource, ok := subscriptionObject(obj).(*baseinventorysaurientiov1.ReviewVerdict)
+	if !ok || resource == nil {
+		logger.Errorf("Ignoring invalid reviewverdicts.inventory.saurient.io notification: %T", obj)
+		return nil
 	}
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		AddFunc: func(obj interface{}) {
-			nc := &InventoryReviewVerdict{
-				client:        c.client,
-				ReviewVerdict: obj.(*baseinventorysaurientiov1.ReviewVerdict).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler AddFunc] Got Add event for reviewverdicts.inventory.saurient.io name %s", nc.ReviewVerdict.Name)
+	return resource
+}
 
-			var parent *InventoryTenant
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("tenants.inventory.saurient.io", nc.Labels, nc.Labels["tenants.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadTenantByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-			if !c.client.children.IsChildExists("tenants.inventory.saurient.io", parent.Name, "reviewverdicts.inventory.saurient.io", nc.Name) {
-				c.client.children.AddChild("tenants.inventory.saurient.io", parent.Name, "reviewverdicts.inventory.saurient.io", nc.Name)
-			}
+// Every application callback receives its own copy of the cached object.
+func (c *reviewverdictInventorySaurientV1Chainer) eventObject(obj interface{}) *InventoryReviewVerdict {
+	resource := c.eventResource(obj)
+	if resource == nil {
+		return nil
+	}
+	return &InventoryReviewVerdict{
+		client:        c.client,
+		ReviewVerdict: resource.DeepCopy(),
+	}
+}
 
-			addCB(nc)
-		},
+// Only the internal handler maintains hierarchy state, in informer event order.
+// A delayed application callback must never reapply an old hierarchy change.
+func (c *reviewverdictInventorySaurientV1Chainer) eventHandlers(addCB func(*InventoryReviewVerdict), updateCB func(*InventoryReviewVerdict, *InventoryReviewVerdict), deleteCB func(*InventoryReviewVerdict)) cache.ResourceEventHandlerFuncs {
+	handler := cache.ResourceEventHandlerFuncs{}
+	if addCB != nil {
+		handler.AddFunc = func(obj interface{}) {
+			if node := c.eventObject(obj); node != nil {
+				addCB(node)
+			}
+		}
+	}
+	if updateCB != nil {
+		handler.UpdateFunc = func(oldObj, newObj interface{}) {
+			oldNode, newNode := c.eventObject(oldObj), c.eventObject(newObj)
+			if oldNode != nil && newNode != nil {
+				updateCB(oldNode, newNode)
+			}
+		}
+	}
+	if deleteCB != nil {
+		handler.DeleteFunc = func(obj interface{}) {
+			if node := c.eventObject(obj); node != nil {
+				deleteCB(node)
+			}
+		}
+	}
+	return handler
+}
 
-		UpdateFunc: func(oldObj, newObj interface{}) {
-			oldData := &InventoryReviewVerdict{
-				client:        c.client,
-				ReviewVerdict: oldObj.(*baseinventorysaurientiov1.ReviewVerdict).DeepCopy(),
-			}
-			newData := &InventoryReviewVerdict{
-				client:        c.client,
-				ReviewVerdict: newObj.(*baseinventorysaurientiov1.ReviewVerdict).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler UpdateFunc] Got Update event for reviewverdicts.inventory.saurient.io name %s old version %s new version %s", oldData.ReviewVerdict.Name, oldData.ResourceVersion, newData.ResourceVersion)
-			updateCB(oldData, newData)
-		},
-
-		DeleteFunc: func(obj interface{}) {
-			nc := &InventoryReviewVerdict{
-				client:        c.client,
-				ReviewVerdict: obj.(*baseinventorysaurientiov1.ReviewVerdict).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler DeleteFunc] Got Delete event for reviewverdicts.inventory.saurient.io name %s", nc.ReviewVerdict.Name)
-
-			var parent *InventoryTenant
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if errors.IsNotFound(err) {
-					break
-				} else if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("tenants.inventory.saurient.io", nc.Labels, nc.Labels["tenants.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadTenantByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-
-			if c.client.children.IsChildExists("tenants.inventory.saurient.io", parent.Name, "reviewverdicts.inventory.saurient.io", nc.Name) {
-				c.client.children.RemoveChild("tenants.inventory.saurient.io", parent.Name, "reviewverdicts.inventory.saurient.io", nc.Name)
-			}
-
-			deleteCB(nc)
-		},
-	})
-	return registrationId, err
+func (c *reviewverdictInventorySaurientV1Chainer) RegisterEventHandler(addCB func(obj *InventoryReviewVerdict), updateCB func(oldObj, newObj *InventoryReviewVerdict), deleteCB func(obj *InventoryReviewVerdict)) (cache.ResourceEventHandlerRegistration, error) {
+	informer, err := c.informer()
+	if err != nil {
+		return nil, err
+	}
+	return informer.AddEventHandler(c.eventHandlers(addCB, updateCB, deleteCB))
 }
 
 func (c *reviewverdictInventorySaurientV1Chainer) RegisterAddCallback(cbfn func(obj *InventoryReviewVerdict)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterAddCallback] Received for InventoryReviewVerdict")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "reviewverdicts.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryReviewVerdict")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryReviewVerdict, so creating a new one")
-		informer = informerinventorysaurientiov1.NewReviewVerdictInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		AddFunc: func(obj interface{}) {
-			nc := &InventoryReviewVerdict{
-				client:        c.client,
-				ReviewVerdict: obj.(*baseinventorysaurientiov1.ReviewVerdict).DeepCopy(),
-			}
-			logger.Debugf("[RegisterAddCallback] Got Add event for reviewverdicts.inventory.saurient.io name %s", nc.ReviewVerdict.Name)
-
-			var parent *InventoryTenant
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("tenants.inventory.saurient.io", nc.Labels, nc.Labels["tenants.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadTenantByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-
-			if !c.client.children.IsChildExists("tenants.inventory.saurient.io", parent.Name, "reviewverdicts.inventory.saurient.io", nc.Name) {
-				c.client.children.AddChild("tenants.inventory.saurient.io", parent.Name, "reviewverdicts.inventory.saurient.io", nc.Name)
-			}
-
-			cbfn(nc)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(cbfn, nil, nil)
 }
 
 func (c *reviewverdictInventorySaurientV1Chainer) RegisterUpdateCallback(cbfn func(oldObj, newObj *InventoryReviewVerdict)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterUpdateCallback] Received for InventoryReviewVerdict")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "reviewverdicts.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryReviewVerdict")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryReviewVerdict, so creating a new one")
-		informer = informerinventorysaurientiov1.NewReviewVerdictInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		UpdateFunc: func(oldObj, newObj interface{}) {
-			oldData := &InventoryReviewVerdict{
-				client:        c.client,
-				ReviewVerdict: oldObj.(*baseinventorysaurientiov1.ReviewVerdict).DeepCopy(),
-			}
-			newData := &InventoryReviewVerdict{
-				client:        c.client,
-				ReviewVerdict: newObj.(*baseinventorysaurientiov1.ReviewVerdict).DeepCopy(),
-			}
-			logger.Debugf("[RegisterUpdateCallback] Got Update event for reviewverdicts.inventory.saurient.io name %s old version %s new version %s", oldData.ReviewVerdict.Name, oldData.ResourceVersion, newData.ResourceVersion)
-			cbfn(oldData, newData)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(nil, cbfn, nil)
 }
 
 func (c *reviewverdictInventorySaurientV1Chainer) RegisterDeleteCallback(cbfn func(obj *InventoryReviewVerdict)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterDeleteCallback] Received for InventoryReviewVerdict")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "reviewverdicts.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryReviewVerdict")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryReviewVerdict, so creating a new one")
-		informer = informerinventorysaurientiov1.NewReviewVerdictInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		DeleteFunc: func(obj interface{}) {
-			nc := &InventoryReviewVerdict{
-				client:        c.client,
-				ReviewVerdict: obj.(*baseinventorysaurientiov1.ReviewVerdict).DeepCopy(),
-			}
-			logger.Debugf("[RegisterDeleteCallback] Got Delete event for reviewverdicts.inventory.saurient.io name %s", nc.ReviewVerdict.Name)
-
-			var parent *InventoryTenant
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if errors.IsNotFound(err) {
-					break
-				} else if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-
-			if parent == nil {
-				hashedName := helper.GetHashedName("tenants.inventory.saurient.io", nc.Labels, nc.Labels["tenants.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadTenantByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-			if c.client.children.IsChildExists("tenants.inventory.saurient.io", parent.Name, "reviewverdicts.inventory.saurient.io", nc.Name) {
-				c.client.children.RemoveChild("tenants.inventory.saurient.io", parent.Name, "reviewverdicts.inventory.saurient.io", nc.Name)
-			}
-
-			cbfn(nc)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(nil, nil, cbfn)
 }
 
 func (group *InventorySaurientV1) GetInputCorrectionChildrenMap() map[string]baseinventorysaurientiov1.Child {
@@ -30186,7 +29003,7 @@ func (group *InventorySaurientV1) UpdateInputCorrectionByName(ctx context.Contex
 func (group *InventorySaurientV1) ListInputCorrections(ctx context.Context,
 	opts metav1.ListOptions) (result []*InventoryInputCorrection, err error) {
 	key := "inputcorrections.inventory.saurient.io"
-	if s, ok := group.client.subscriptions.Load(key); ok {
+	if s, ok := group.client.subscriptions.Load(key); ok && s.(*subscription).informer.HasSynced() {
 		items := s.(*subscription).informer.GetStore().List()
 		result = make([]*InventoryInputCorrection, len(items))
 		for k, v := range items {
@@ -30251,15 +29068,31 @@ type inputcorrectionInventorySaurientV1Chainer struct {
 	parentLabels map[string]string
 }
 
+// informer shares one watch and one set of hierarchy handlers per client/resource.
+func (c *inputcorrectionInventorySaurientV1Chainer) informer() (cache.SharedIndexInformer, error) {
+	var internal cache.ResourceEventHandler
+
+	internal = cache.ResourceEventHandlerFuncs{
+		AddFunc: func(obj interface{}) {
+			if resource := c.eventResource(obj); resource != nil {
+				c.addCallback(resource)
+			}
+		},
+		DeleteFunc: func(obj interface{}) {
+			if resource := c.eventResource(obj); resource != nil {
+				c.deleteCallback(resource)
+			}
+		},
+	}
+
+	return c.client.subscribe("inputcorrections.inventory.saurient.io", func() cache.SharedIndexInformer {
+		return informerinventorysaurientiov1.NewInputCorrectionInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
+	}, internal)
+}
+
 func (c *inputcorrectionInventorySaurientV1Chainer) Subscribe() {
-	key := "inputcorrections.inventory.saurient.io"
-	if _, ok := c.client.subscriptions.Load(key); !ok {
-		informer := informerinventorysaurientiov1.NewInputCorrectionInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
+	if _, err := c.informer(); err != nil {
+		logger.Errorf("Subscribe inputcorrections.inventory.saurient.io: %v", err)
 	}
 }
 
@@ -30268,319 +29101,102 @@ func (c *inputcorrectionInventorySaurientV1Chainer) Unsubscribe() {
 }
 
 func (c *inputcorrectionInventorySaurientV1Chainer) IsSubscribed() bool {
-	key := "inputcorrections.inventory.saurient.io"
-	_, ok := c.client.subscriptions.Load(key)
+	_, ok := c.client.subscriptions.Load("inputcorrections.inventory.saurient.io")
 	return ok
 }
 
-func (c *inputcorrectionInventorySaurientV1Chainer) addCallback(obj *InventoryInputCorrection) {
+func (c *inputcorrectionInventorySaurientV1Chainer) addCallback(obj *baseinventorysaurientiov1.InputCorrection) {
 	parentDisplayName := helper.DefaultKey
 	if value, ok := obj.Labels["tenants.inventory.saurient.io"]; ok {
 		parentDisplayName = value
 	}
 	parentHashName := helper.GetHashedName("tenants.inventory.saurient.io", obj.Labels, parentDisplayName)
-	logger.Debugf("[addCallback] received for inputcorrections.inventory.saurient.io name %s displayName %s parent tenants.inventory.saurient.io name %s parentDisplayName %s", obj.Name, obj.DisplayName(), parentHashName, parentDisplayName)
+	logger.Debugf("[addCallback] received for inputcorrections.inventory.saurient.io name %s parent tenants.inventory.saurient.io name %s parentDisplayName %s", obj.Name, parentHashName, parentDisplayName)
 
 	c.client.children.AddChild("tenants.inventory.saurient.io", parentHashName, "inputcorrections.inventory.saurient.io", obj.Name)
 }
 
-func (c *inputcorrectionInventorySaurientV1Chainer) deleteCallback(obj *InventoryInputCorrection) {
+func (c *inputcorrectionInventorySaurientV1Chainer) deleteCallback(obj *baseinventorysaurientiov1.InputCorrection) {
 	parentDisplayName := helper.DefaultKey
 	if value, ok := obj.Labels["tenants.inventory.saurient.io"]; ok {
 		parentDisplayName = value
 	}
 	parentHashName := helper.GetHashedName("tenants.inventory.saurient.io", obj.Labels, parentDisplayName)
-	logger.Debugf("[deleteCallback] received for inputcorrections.inventory.saurient.io name %s displayName %s parent tenants.inventory.saurient.io name %s parentDisplayName %s", obj.Name, obj.DisplayName(), parentHashName, parentDisplayName)
+	logger.Debugf("[deleteCallback] received for inputcorrections.inventory.saurient.io name %s parent tenants.inventory.saurient.io name %s parentDisplayName %s", obj.Name, parentHashName, parentDisplayName)
 
 	c.client.children.RemoveChild("tenants.inventory.saurient.io", parentHashName, "inputcorrections.inventory.saurient.io", obj.Name)
 }
 
-func (c *inputcorrectionInventorySaurientV1Chainer) RegisterEventHandler(addCB func(obj *InventoryInputCorrection), updateCB func(oldObj, newObj *InventoryInputCorrection), deleteCB func(obj *InventoryInputCorrection)) (cache.ResourceEventHandlerRegistration, error) {
-	fmt.Println("RegisterEventHandler for InventoryInputCorrection")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-	key := "inputcorrections.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryInputCorrection")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryInputCorrection, so creating a new one")
-		informer = informerinventorysaurientiov1.NewInputCorrectionInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
+// eventResource unwraps deletion tombstones without copying. Internal hierarchy
+// bookkeeping only reads these objects; application callbacks use eventObject.
+func (c *inputcorrectionInventorySaurientV1Chainer) eventResource(obj interface{}) *baseinventorysaurientiov1.InputCorrection {
+	resource, ok := subscriptionObject(obj).(*baseinventorysaurientiov1.InputCorrection)
+	if !ok || resource == nil {
+		logger.Errorf("Ignoring invalid inputcorrections.inventory.saurient.io notification: %T", obj)
+		return nil
 	}
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		AddFunc: func(obj interface{}) {
-			nc := &InventoryInputCorrection{
-				client:          c.client,
-				InputCorrection: obj.(*baseinventorysaurientiov1.InputCorrection).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler AddFunc] Got Add event for inputcorrections.inventory.saurient.io name %s", nc.InputCorrection.Name)
+	return resource
+}
 
-			var parent *InventoryTenant
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("tenants.inventory.saurient.io", nc.Labels, nc.Labels["tenants.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadTenantByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-			if !c.client.children.IsChildExists("tenants.inventory.saurient.io", parent.Name, "inputcorrections.inventory.saurient.io", nc.Name) {
-				c.client.children.AddChild("tenants.inventory.saurient.io", parent.Name, "inputcorrections.inventory.saurient.io", nc.Name)
-			}
+// Every application callback receives its own copy of the cached object.
+func (c *inputcorrectionInventorySaurientV1Chainer) eventObject(obj interface{}) *InventoryInputCorrection {
+	resource := c.eventResource(obj)
+	if resource == nil {
+		return nil
+	}
+	return &InventoryInputCorrection{
+		client:          c.client,
+		InputCorrection: resource.DeepCopy(),
+	}
+}
 
-			addCB(nc)
-		},
+// Only the internal handler maintains hierarchy state, in informer event order.
+// A delayed application callback must never reapply an old hierarchy change.
+func (c *inputcorrectionInventorySaurientV1Chainer) eventHandlers(addCB func(*InventoryInputCorrection), updateCB func(*InventoryInputCorrection, *InventoryInputCorrection), deleteCB func(*InventoryInputCorrection)) cache.ResourceEventHandlerFuncs {
+	handler := cache.ResourceEventHandlerFuncs{}
+	if addCB != nil {
+		handler.AddFunc = func(obj interface{}) {
+			if node := c.eventObject(obj); node != nil {
+				addCB(node)
+			}
+		}
+	}
+	if updateCB != nil {
+		handler.UpdateFunc = func(oldObj, newObj interface{}) {
+			oldNode, newNode := c.eventObject(oldObj), c.eventObject(newObj)
+			if oldNode != nil && newNode != nil {
+				updateCB(oldNode, newNode)
+			}
+		}
+	}
+	if deleteCB != nil {
+		handler.DeleteFunc = func(obj interface{}) {
+			if node := c.eventObject(obj); node != nil {
+				deleteCB(node)
+			}
+		}
+	}
+	return handler
+}
 
-		UpdateFunc: func(oldObj, newObj interface{}) {
-			oldData := &InventoryInputCorrection{
-				client:          c.client,
-				InputCorrection: oldObj.(*baseinventorysaurientiov1.InputCorrection).DeepCopy(),
-			}
-			newData := &InventoryInputCorrection{
-				client:          c.client,
-				InputCorrection: newObj.(*baseinventorysaurientiov1.InputCorrection).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler UpdateFunc] Got Update event for inputcorrections.inventory.saurient.io name %s old version %s new version %s", oldData.InputCorrection.Name, oldData.ResourceVersion, newData.ResourceVersion)
-			updateCB(oldData, newData)
-		},
-
-		DeleteFunc: func(obj interface{}) {
-			nc := &InventoryInputCorrection{
-				client:          c.client,
-				InputCorrection: obj.(*baseinventorysaurientiov1.InputCorrection).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler DeleteFunc] Got Delete event for inputcorrections.inventory.saurient.io name %s", nc.InputCorrection.Name)
-
-			var parent *InventoryTenant
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if errors.IsNotFound(err) {
-					break
-				} else if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("tenants.inventory.saurient.io", nc.Labels, nc.Labels["tenants.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadTenantByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-
-			if c.client.children.IsChildExists("tenants.inventory.saurient.io", parent.Name, "inputcorrections.inventory.saurient.io", nc.Name) {
-				c.client.children.RemoveChild("tenants.inventory.saurient.io", parent.Name, "inputcorrections.inventory.saurient.io", nc.Name)
-			}
-
-			deleteCB(nc)
-		},
-	})
-	return registrationId, err
+func (c *inputcorrectionInventorySaurientV1Chainer) RegisterEventHandler(addCB func(obj *InventoryInputCorrection), updateCB func(oldObj, newObj *InventoryInputCorrection), deleteCB func(obj *InventoryInputCorrection)) (cache.ResourceEventHandlerRegistration, error) {
+	informer, err := c.informer()
+	if err != nil {
+		return nil, err
+	}
+	return informer.AddEventHandler(c.eventHandlers(addCB, updateCB, deleteCB))
 }
 
 func (c *inputcorrectionInventorySaurientV1Chainer) RegisterAddCallback(cbfn func(obj *InventoryInputCorrection)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterAddCallback] Received for InventoryInputCorrection")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "inputcorrections.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryInputCorrection")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryInputCorrection, so creating a new one")
-		informer = informerinventorysaurientiov1.NewInputCorrectionInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		AddFunc: func(obj interface{}) {
-			nc := &InventoryInputCorrection{
-				client:          c.client,
-				InputCorrection: obj.(*baseinventorysaurientiov1.InputCorrection).DeepCopy(),
-			}
-			logger.Debugf("[RegisterAddCallback] Got Add event for inputcorrections.inventory.saurient.io name %s", nc.InputCorrection.Name)
-
-			var parent *InventoryTenant
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("tenants.inventory.saurient.io", nc.Labels, nc.Labels["tenants.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadTenantByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-
-			if !c.client.children.IsChildExists("tenants.inventory.saurient.io", parent.Name, "inputcorrections.inventory.saurient.io", nc.Name) {
-				c.client.children.AddChild("tenants.inventory.saurient.io", parent.Name, "inputcorrections.inventory.saurient.io", nc.Name)
-			}
-
-			cbfn(nc)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(cbfn, nil, nil)
 }
 
 func (c *inputcorrectionInventorySaurientV1Chainer) RegisterUpdateCallback(cbfn func(oldObj, newObj *InventoryInputCorrection)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterUpdateCallback] Received for InventoryInputCorrection")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "inputcorrections.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryInputCorrection")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryInputCorrection, so creating a new one")
-		informer = informerinventorysaurientiov1.NewInputCorrectionInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		UpdateFunc: func(oldObj, newObj interface{}) {
-			oldData := &InventoryInputCorrection{
-				client:          c.client,
-				InputCorrection: oldObj.(*baseinventorysaurientiov1.InputCorrection).DeepCopy(),
-			}
-			newData := &InventoryInputCorrection{
-				client:          c.client,
-				InputCorrection: newObj.(*baseinventorysaurientiov1.InputCorrection).DeepCopy(),
-			}
-			logger.Debugf("[RegisterUpdateCallback] Got Update event for inputcorrections.inventory.saurient.io name %s old version %s new version %s", oldData.InputCorrection.Name, oldData.ResourceVersion, newData.ResourceVersion)
-			cbfn(oldData, newData)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(nil, cbfn, nil)
 }
 
 func (c *inputcorrectionInventorySaurientV1Chainer) RegisterDeleteCallback(cbfn func(obj *InventoryInputCorrection)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterDeleteCallback] Received for InventoryInputCorrection")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "inputcorrections.inventory.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for InventoryInputCorrection")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for InventoryInputCorrection, so creating a new one")
-		informer = informerinventorysaurientiov1.NewInputCorrectionInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		DeleteFunc: func(obj interface{}) {
-			nc := &InventoryInputCorrection{
-				client:          c.client,
-				InputCorrection: obj.(*baseinventorysaurientiov1.InputCorrection).DeepCopy(),
-			}
-			logger.Debugf("[RegisterDeleteCallback] Got Delete event for inputcorrections.inventory.saurient.io name %s", nc.InputCorrection.Name)
-
-			var parent *InventoryTenant
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if errors.IsNotFound(err) {
-					break
-				} else if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-
-			if parent == nil {
-				hashedName := helper.GetHashedName("tenants.inventory.saurient.io", nc.Labels, nc.Labels["tenants.inventory.saurient.io"])
-				parent, err = c.client.Inventory().ForceReadTenantByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-			if c.client.children.IsChildExists("tenants.inventory.saurient.io", parent.Name, "inputcorrections.inventory.saurient.io", nc.Name) {
-				c.client.children.RemoveChild("tenants.inventory.saurient.io", parent.Name, "inputcorrections.inventory.saurient.io", nc.Name)
-			}
-
-			cbfn(nc)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(nil, nil, cbfn)
 }
 
 func (group *RuntimeSaurientV1) GetRuntimeChildrenMap() map[string]baseruntimesaurientiov1.Child {
@@ -31024,7 +29640,7 @@ func (group *RuntimeSaurientV1) UpdateRuntimeByName(ctx context.Context,
 func (group *RuntimeSaurientV1) ListRuntimes(ctx context.Context,
 	opts metav1.ListOptions) (result []*RuntimeRuntime, err error) {
 	key := "runtimes.runtime.saurient.io"
-	if s, ok := group.client.subscriptions.Load(key); ok {
+	if s, ok := group.client.subscriptions.Load(key); ok && s.(*subscription).informer.HasSynced() {
 		items := s.(*subscription).informer.GetStore().List()
 		result = make([]*RuntimeRuntime, len(items))
 		for k, v := range items {
@@ -31482,15 +30098,31 @@ type runtimeRuntimeSaurientV1Chainer struct {
 	parentLabels map[string]string
 }
 
+// informer shares one watch and one set of hierarchy handlers per client/resource.
+func (c *runtimeRuntimeSaurientV1Chainer) informer() (cache.SharedIndexInformer, error) {
+	var internal cache.ResourceEventHandler
+
+	internal = cache.ResourceEventHandlerFuncs{
+		AddFunc: func(obj interface{}) {
+			if resource := c.eventResource(obj); resource != nil {
+				c.addCallback(resource)
+			}
+		},
+		DeleteFunc: func(obj interface{}) {
+			if resource := c.eventResource(obj); resource != nil {
+				c.deleteCallback(resource)
+			}
+		},
+	}
+
+	return c.client.subscribe("runtimes.runtime.saurient.io", func() cache.SharedIndexInformer {
+		return informerruntimesaurientiov1.NewRuntimeInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
+	}, internal)
+}
+
 func (c *runtimeRuntimeSaurientV1Chainer) Subscribe() {
-	key := "runtimes.runtime.saurient.io"
-	if _, ok := c.client.subscriptions.Load(key); !ok {
-		informer := informerruntimesaurientiov1.NewRuntimeInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
+	if _, err := c.informer(); err != nil {
+		logger.Errorf("Subscribe runtimes.runtime.saurient.io: %v", err)
 	}
 }
 
@@ -31499,319 +30131,102 @@ func (c *runtimeRuntimeSaurientV1Chainer) Unsubscribe() {
 }
 
 func (c *runtimeRuntimeSaurientV1Chainer) IsSubscribed() bool {
-	key := "runtimes.runtime.saurient.io"
-	_, ok := c.client.subscriptions.Load(key)
+	_, ok := c.client.subscriptions.Load("runtimes.runtime.saurient.io")
 	return ok
 }
 
-func (c *runtimeRuntimeSaurientV1Chainer) addCallback(obj *RuntimeRuntime) {
+func (c *runtimeRuntimeSaurientV1Chainer) addCallback(obj *baseruntimesaurientiov1.Runtime) {
 	parentDisplayName := helper.DefaultKey
 	if value, ok := obj.Labels["roots.root.saurient.io"]; ok {
 		parentDisplayName = value
 	}
 	parentHashName := helper.GetHashedName("roots.root.saurient.io", obj.Labels, parentDisplayName)
-	logger.Debugf("[addCallback] received for runtimes.runtime.saurient.io name %s displayName %s parent roots.root.saurient.io name %s parentDisplayName %s", obj.Name, obj.DisplayName(), parentHashName, parentDisplayName)
+	logger.Debugf("[addCallback] received for runtimes.runtime.saurient.io name %s parent roots.root.saurient.io name %s parentDisplayName %s", obj.Name, parentHashName, parentDisplayName)
 
 	c.client.children.AddChild("roots.root.saurient.io", parentHashName, "runtimes.runtime.saurient.io", obj.Name)
 }
 
-func (c *runtimeRuntimeSaurientV1Chainer) deleteCallback(obj *RuntimeRuntime) {
+func (c *runtimeRuntimeSaurientV1Chainer) deleteCallback(obj *baseruntimesaurientiov1.Runtime) {
 	parentDisplayName := helper.DefaultKey
 	if value, ok := obj.Labels["roots.root.saurient.io"]; ok {
 		parentDisplayName = value
 	}
 	parentHashName := helper.GetHashedName("roots.root.saurient.io", obj.Labels, parentDisplayName)
-	logger.Debugf("[deleteCallback] received for runtimes.runtime.saurient.io name %s displayName %s parent roots.root.saurient.io name %s parentDisplayName %s", obj.Name, obj.DisplayName(), parentHashName, parentDisplayName)
+	logger.Debugf("[deleteCallback] received for runtimes.runtime.saurient.io name %s parent roots.root.saurient.io name %s parentDisplayName %s", obj.Name, parentHashName, parentDisplayName)
 
 	c.client.children.RemoveChild("roots.root.saurient.io", parentHashName, "runtimes.runtime.saurient.io", obj.Name)
 }
 
-func (c *runtimeRuntimeSaurientV1Chainer) RegisterEventHandler(addCB func(obj *RuntimeRuntime), updateCB func(oldObj, newObj *RuntimeRuntime), deleteCB func(obj *RuntimeRuntime)) (cache.ResourceEventHandlerRegistration, error) {
-	fmt.Println("RegisterEventHandler for RuntimeRuntime")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-	key := "runtimes.runtime.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for RuntimeRuntime")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for RuntimeRuntime, so creating a new one")
-		informer = informerruntimesaurientiov1.NewRuntimeInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
+// eventResource unwraps deletion tombstones without copying. Internal hierarchy
+// bookkeeping only reads these objects; application callbacks use eventObject.
+func (c *runtimeRuntimeSaurientV1Chainer) eventResource(obj interface{}) *baseruntimesaurientiov1.Runtime {
+	resource, ok := subscriptionObject(obj).(*baseruntimesaurientiov1.Runtime)
+	if !ok || resource == nil {
+		logger.Errorf("Ignoring invalid runtimes.runtime.saurient.io notification: %T", obj)
+		return nil
 	}
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		AddFunc: func(obj interface{}) {
-			nc := &RuntimeRuntime{
-				client:  c.client,
-				Runtime: obj.(*baseruntimesaurientiov1.Runtime).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler AddFunc] Got Add event for runtimes.runtime.saurient.io name %s", nc.Runtime.Name)
+	return resource
+}
 
-			var parent *RootRoot
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("roots.root.saurient.io", nc.Labels, nc.Labels["roots.root.saurient.io"])
-				parent, err = c.client.Root().ForceReadRootByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-			if !c.client.children.IsChildExists("roots.root.saurient.io", parent.Name, "runtimes.runtime.saurient.io", nc.Name) {
-				c.client.children.AddChild("roots.root.saurient.io", parent.Name, "runtimes.runtime.saurient.io", nc.Name)
-			}
+// Every application callback receives its own copy of the cached object.
+func (c *runtimeRuntimeSaurientV1Chainer) eventObject(obj interface{}) *RuntimeRuntime {
+	resource := c.eventResource(obj)
+	if resource == nil {
+		return nil
+	}
+	return &RuntimeRuntime{
+		client:  c.client,
+		Runtime: resource.DeepCopy(),
+	}
+}
 
-			addCB(nc)
-		},
+// Only the internal handler maintains hierarchy state, in informer event order.
+// A delayed application callback must never reapply an old hierarchy change.
+func (c *runtimeRuntimeSaurientV1Chainer) eventHandlers(addCB func(*RuntimeRuntime), updateCB func(*RuntimeRuntime, *RuntimeRuntime), deleteCB func(*RuntimeRuntime)) cache.ResourceEventHandlerFuncs {
+	handler := cache.ResourceEventHandlerFuncs{}
+	if addCB != nil {
+		handler.AddFunc = func(obj interface{}) {
+			if node := c.eventObject(obj); node != nil {
+				addCB(node)
+			}
+		}
+	}
+	if updateCB != nil {
+		handler.UpdateFunc = func(oldObj, newObj interface{}) {
+			oldNode, newNode := c.eventObject(oldObj), c.eventObject(newObj)
+			if oldNode != nil && newNode != nil {
+				updateCB(oldNode, newNode)
+			}
+		}
+	}
+	if deleteCB != nil {
+		handler.DeleteFunc = func(obj interface{}) {
+			if node := c.eventObject(obj); node != nil {
+				deleteCB(node)
+			}
+		}
+	}
+	return handler
+}
 
-		UpdateFunc: func(oldObj, newObj interface{}) {
-			oldData := &RuntimeRuntime{
-				client:  c.client,
-				Runtime: oldObj.(*baseruntimesaurientiov1.Runtime).DeepCopy(),
-			}
-			newData := &RuntimeRuntime{
-				client:  c.client,
-				Runtime: newObj.(*baseruntimesaurientiov1.Runtime).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler UpdateFunc] Got Update event for runtimes.runtime.saurient.io name %s old version %s new version %s", oldData.Runtime.Name, oldData.ResourceVersion, newData.ResourceVersion)
-			updateCB(oldData, newData)
-		},
-
-		DeleteFunc: func(obj interface{}) {
-			nc := &RuntimeRuntime{
-				client:  c.client,
-				Runtime: obj.(*baseruntimesaurientiov1.Runtime).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler DeleteFunc] Got Delete event for runtimes.runtime.saurient.io name %s", nc.Runtime.Name)
-
-			var parent *RootRoot
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if errors.IsNotFound(err) {
-					break
-				} else if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("roots.root.saurient.io", nc.Labels, nc.Labels["roots.root.saurient.io"])
-				parent, err = c.client.Root().ForceReadRootByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-
-			if c.client.children.IsChildExists("roots.root.saurient.io", parent.Name, "runtimes.runtime.saurient.io", nc.Name) {
-				c.client.children.RemoveChild("roots.root.saurient.io", parent.Name, "runtimes.runtime.saurient.io", nc.Name)
-			}
-
-			deleteCB(nc)
-		},
-	})
-	return registrationId, err
+func (c *runtimeRuntimeSaurientV1Chainer) RegisterEventHandler(addCB func(obj *RuntimeRuntime), updateCB func(oldObj, newObj *RuntimeRuntime), deleteCB func(obj *RuntimeRuntime)) (cache.ResourceEventHandlerRegistration, error) {
+	informer, err := c.informer()
+	if err != nil {
+		return nil, err
+	}
+	return informer.AddEventHandler(c.eventHandlers(addCB, updateCB, deleteCB))
 }
 
 func (c *runtimeRuntimeSaurientV1Chainer) RegisterAddCallback(cbfn func(obj *RuntimeRuntime)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterAddCallback] Received for RuntimeRuntime")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "runtimes.runtime.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for RuntimeRuntime")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for RuntimeRuntime, so creating a new one")
-		informer = informerruntimesaurientiov1.NewRuntimeInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		AddFunc: func(obj interface{}) {
-			nc := &RuntimeRuntime{
-				client:  c.client,
-				Runtime: obj.(*baseruntimesaurientiov1.Runtime).DeepCopy(),
-			}
-			logger.Debugf("[RegisterAddCallback] Got Add event for runtimes.runtime.saurient.io name %s", nc.Runtime.Name)
-
-			var parent *RootRoot
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("roots.root.saurient.io", nc.Labels, nc.Labels["roots.root.saurient.io"])
-				parent, err = c.client.Root().ForceReadRootByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-
-			if !c.client.children.IsChildExists("roots.root.saurient.io", parent.Name, "runtimes.runtime.saurient.io", nc.Name) {
-				c.client.children.AddChild("roots.root.saurient.io", parent.Name, "runtimes.runtime.saurient.io", nc.Name)
-			}
-
-			cbfn(nc)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(cbfn, nil, nil)
 }
 
 func (c *runtimeRuntimeSaurientV1Chainer) RegisterUpdateCallback(cbfn func(oldObj, newObj *RuntimeRuntime)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterUpdateCallback] Received for RuntimeRuntime")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "runtimes.runtime.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for RuntimeRuntime")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for RuntimeRuntime, so creating a new one")
-		informer = informerruntimesaurientiov1.NewRuntimeInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		UpdateFunc: func(oldObj, newObj interface{}) {
-			oldData := &RuntimeRuntime{
-				client:  c.client,
-				Runtime: oldObj.(*baseruntimesaurientiov1.Runtime).DeepCopy(),
-			}
-			newData := &RuntimeRuntime{
-				client:  c.client,
-				Runtime: newObj.(*baseruntimesaurientiov1.Runtime).DeepCopy(),
-			}
-			logger.Debugf("[RegisterUpdateCallback] Got Update event for runtimes.runtime.saurient.io name %s old version %s new version %s", oldData.Runtime.Name, oldData.ResourceVersion, newData.ResourceVersion)
-			cbfn(oldData, newData)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(nil, cbfn, nil)
 }
 
 func (c *runtimeRuntimeSaurientV1Chainer) RegisterDeleteCallback(cbfn func(obj *RuntimeRuntime)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterDeleteCallback] Received for RuntimeRuntime")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "runtimes.runtime.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for RuntimeRuntime")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for RuntimeRuntime, so creating a new one")
-		informer = informerruntimesaurientiov1.NewRuntimeInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		DeleteFunc: func(obj interface{}) {
-			nc := &RuntimeRuntime{
-				client:  c.client,
-				Runtime: obj.(*baseruntimesaurientiov1.Runtime).DeepCopy(),
-			}
-			logger.Debugf("[RegisterDeleteCallback] Got Delete event for runtimes.runtime.saurient.io name %s", nc.Runtime.Name)
-
-			var parent *RootRoot
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if errors.IsNotFound(err) {
-					break
-				} else if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-
-			if parent == nil {
-				hashedName := helper.GetHashedName("roots.root.saurient.io", nc.Labels, nc.Labels["roots.root.saurient.io"])
-				parent, err = c.client.Root().ForceReadRootByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-			if c.client.children.IsChildExists("roots.root.saurient.io", parent.Name, "runtimes.runtime.saurient.io", nc.Name) {
-				c.client.children.RemoveChild("roots.root.saurient.io", parent.Name, "runtimes.runtime.saurient.io", nc.Name)
-			}
-
-			cbfn(nc)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(nil, nil, cbfn)
 }
 
 func (c *runtimeRuntimeSaurientV1Chainer) TelemetryReadings(name string) *telemetryreadingRuntimeSaurientV1Chainer {
@@ -32450,7 +30865,7 @@ func (group *RuntimeSaurientV1) UpdateTelemetryReadingByName(ctx context.Context
 func (group *RuntimeSaurientV1) ListTelemetryReadings(ctx context.Context,
 	opts metav1.ListOptions) (result []*RuntimeTelemetryReading, err error) {
 	key := "telemetryreadings.runtime.saurient.io"
-	if s, ok := group.client.subscriptions.Load(key); ok {
+	if s, ok := group.client.subscriptions.Load(key); ok && s.(*subscription).informer.HasSynced() {
 		items := s.(*subscription).informer.GetStore().List()
 		result = make([]*RuntimeTelemetryReading, len(items))
 		for k, v := range items {
@@ -32576,15 +30991,31 @@ type telemetryreadingRuntimeSaurientV1Chainer struct {
 	parentLabels map[string]string
 }
 
+// informer shares one watch and one set of hierarchy handlers per client/resource.
+func (c *telemetryreadingRuntimeSaurientV1Chainer) informer() (cache.SharedIndexInformer, error) {
+	var internal cache.ResourceEventHandler
+
+	internal = cache.ResourceEventHandlerFuncs{
+		AddFunc: func(obj interface{}) {
+			if resource := c.eventResource(obj); resource != nil {
+				c.addCallback(resource)
+			}
+		},
+		DeleteFunc: func(obj interface{}) {
+			if resource := c.eventResource(obj); resource != nil {
+				c.deleteCallback(resource)
+			}
+		},
+	}
+
+	return c.client.subscribe("telemetryreadings.runtime.saurient.io", func() cache.SharedIndexInformer {
+		return informerruntimesaurientiov1.NewTelemetryReadingInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
+	}, internal)
+}
+
 func (c *telemetryreadingRuntimeSaurientV1Chainer) Subscribe() {
-	key := "telemetryreadings.runtime.saurient.io"
-	if _, ok := c.client.subscriptions.Load(key); !ok {
-		informer := informerruntimesaurientiov1.NewTelemetryReadingInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
+	if _, err := c.informer(); err != nil {
+		logger.Errorf("Subscribe telemetryreadings.runtime.saurient.io: %v", err)
 	}
 }
 
@@ -32593,319 +31024,102 @@ func (c *telemetryreadingRuntimeSaurientV1Chainer) Unsubscribe() {
 }
 
 func (c *telemetryreadingRuntimeSaurientV1Chainer) IsSubscribed() bool {
-	key := "telemetryreadings.runtime.saurient.io"
-	_, ok := c.client.subscriptions.Load(key)
+	_, ok := c.client.subscriptions.Load("telemetryreadings.runtime.saurient.io")
 	return ok
 }
 
-func (c *telemetryreadingRuntimeSaurientV1Chainer) addCallback(obj *RuntimeTelemetryReading) {
+func (c *telemetryreadingRuntimeSaurientV1Chainer) addCallback(obj *baseruntimesaurientiov1.TelemetryReading) {
 	parentDisplayName := helper.DefaultKey
 	if value, ok := obj.Labels["runtimes.runtime.saurient.io"]; ok {
 		parentDisplayName = value
 	}
 	parentHashName := helper.GetHashedName("runtimes.runtime.saurient.io", obj.Labels, parentDisplayName)
-	logger.Debugf("[addCallback] received for telemetryreadings.runtime.saurient.io name %s displayName %s parent runtimes.runtime.saurient.io name %s parentDisplayName %s", obj.Name, obj.DisplayName(), parentHashName, parentDisplayName)
+	logger.Debugf("[addCallback] received for telemetryreadings.runtime.saurient.io name %s parent runtimes.runtime.saurient.io name %s parentDisplayName %s", obj.Name, parentHashName, parentDisplayName)
 
 	c.client.children.AddChild("runtimes.runtime.saurient.io", parentHashName, "telemetryreadings.runtime.saurient.io", obj.Name)
 }
 
-func (c *telemetryreadingRuntimeSaurientV1Chainer) deleteCallback(obj *RuntimeTelemetryReading) {
+func (c *telemetryreadingRuntimeSaurientV1Chainer) deleteCallback(obj *baseruntimesaurientiov1.TelemetryReading) {
 	parentDisplayName := helper.DefaultKey
 	if value, ok := obj.Labels["runtimes.runtime.saurient.io"]; ok {
 		parentDisplayName = value
 	}
 	parentHashName := helper.GetHashedName("runtimes.runtime.saurient.io", obj.Labels, parentDisplayName)
-	logger.Debugf("[deleteCallback] received for telemetryreadings.runtime.saurient.io name %s displayName %s parent runtimes.runtime.saurient.io name %s parentDisplayName %s", obj.Name, obj.DisplayName(), parentHashName, parentDisplayName)
+	logger.Debugf("[deleteCallback] received for telemetryreadings.runtime.saurient.io name %s parent runtimes.runtime.saurient.io name %s parentDisplayName %s", obj.Name, parentHashName, parentDisplayName)
 
 	c.client.children.RemoveChild("runtimes.runtime.saurient.io", parentHashName, "telemetryreadings.runtime.saurient.io", obj.Name)
 }
 
-func (c *telemetryreadingRuntimeSaurientV1Chainer) RegisterEventHandler(addCB func(obj *RuntimeTelemetryReading), updateCB func(oldObj, newObj *RuntimeTelemetryReading), deleteCB func(obj *RuntimeTelemetryReading)) (cache.ResourceEventHandlerRegistration, error) {
-	fmt.Println("RegisterEventHandler for RuntimeTelemetryReading")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-	key := "telemetryreadings.runtime.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for RuntimeTelemetryReading")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for RuntimeTelemetryReading, so creating a new one")
-		informer = informerruntimesaurientiov1.NewTelemetryReadingInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
+// eventResource unwraps deletion tombstones without copying. Internal hierarchy
+// bookkeeping only reads these objects; application callbacks use eventObject.
+func (c *telemetryreadingRuntimeSaurientV1Chainer) eventResource(obj interface{}) *baseruntimesaurientiov1.TelemetryReading {
+	resource, ok := subscriptionObject(obj).(*baseruntimesaurientiov1.TelemetryReading)
+	if !ok || resource == nil {
+		logger.Errorf("Ignoring invalid telemetryreadings.runtime.saurient.io notification: %T", obj)
+		return nil
 	}
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		AddFunc: func(obj interface{}) {
-			nc := &RuntimeTelemetryReading{
-				client:           c.client,
-				TelemetryReading: obj.(*baseruntimesaurientiov1.TelemetryReading).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler AddFunc] Got Add event for telemetryreadings.runtime.saurient.io name %s", nc.TelemetryReading.Name)
+	return resource
+}
 
-			var parent *RuntimeRuntime
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("runtimes.runtime.saurient.io", nc.Labels, nc.Labels["runtimes.runtime.saurient.io"])
-				parent, err = c.client.Runtime().ForceReadRuntimeByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-			if !c.client.children.IsChildExists("runtimes.runtime.saurient.io", parent.Name, "telemetryreadings.runtime.saurient.io", nc.Name) {
-				c.client.children.AddChild("runtimes.runtime.saurient.io", parent.Name, "telemetryreadings.runtime.saurient.io", nc.Name)
-			}
+// Every application callback receives its own copy of the cached object.
+func (c *telemetryreadingRuntimeSaurientV1Chainer) eventObject(obj interface{}) *RuntimeTelemetryReading {
+	resource := c.eventResource(obj)
+	if resource == nil {
+		return nil
+	}
+	return &RuntimeTelemetryReading{
+		client:           c.client,
+		TelemetryReading: resource.DeepCopy(),
+	}
+}
 
-			addCB(nc)
-		},
+// Only the internal handler maintains hierarchy state, in informer event order.
+// A delayed application callback must never reapply an old hierarchy change.
+func (c *telemetryreadingRuntimeSaurientV1Chainer) eventHandlers(addCB func(*RuntimeTelemetryReading), updateCB func(*RuntimeTelemetryReading, *RuntimeTelemetryReading), deleteCB func(*RuntimeTelemetryReading)) cache.ResourceEventHandlerFuncs {
+	handler := cache.ResourceEventHandlerFuncs{}
+	if addCB != nil {
+		handler.AddFunc = func(obj interface{}) {
+			if node := c.eventObject(obj); node != nil {
+				addCB(node)
+			}
+		}
+	}
+	if updateCB != nil {
+		handler.UpdateFunc = func(oldObj, newObj interface{}) {
+			oldNode, newNode := c.eventObject(oldObj), c.eventObject(newObj)
+			if oldNode != nil && newNode != nil {
+				updateCB(oldNode, newNode)
+			}
+		}
+	}
+	if deleteCB != nil {
+		handler.DeleteFunc = func(obj interface{}) {
+			if node := c.eventObject(obj); node != nil {
+				deleteCB(node)
+			}
+		}
+	}
+	return handler
+}
 
-		UpdateFunc: func(oldObj, newObj interface{}) {
-			oldData := &RuntimeTelemetryReading{
-				client:           c.client,
-				TelemetryReading: oldObj.(*baseruntimesaurientiov1.TelemetryReading).DeepCopy(),
-			}
-			newData := &RuntimeTelemetryReading{
-				client:           c.client,
-				TelemetryReading: newObj.(*baseruntimesaurientiov1.TelemetryReading).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler UpdateFunc] Got Update event for telemetryreadings.runtime.saurient.io name %s old version %s new version %s", oldData.TelemetryReading.Name, oldData.ResourceVersion, newData.ResourceVersion)
-			updateCB(oldData, newData)
-		},
-
-		DeleteFunc: func(obj interface{}) {
-			nc := &RuntimeTelemetryReading{
-				client:           c.client,
-				TelemetryReading: obj.(*baseruntimesaurientiov1.TelemetryReading).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler DeleteFunc] Got Delete event for telemetryreadings.runtime.saurient.io name %s", nc.TelemetryReading.Name)
-
-			var parent *RuntimeRuntime
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if errors.IsNotFound(err) {
-					break
-				} else if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("runtimes.runtime.saurient.io", nc.Labels, nc.Labels["runtimes.runtime.saurient.io"])
-				parent, err = c.client.Runtime().ForceReadRuntimeByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-
-			if c.client.children.IsChildExists("runtimes.runtime.saurient.io", parent.Name, "telemetryreadings.runtime.saurient.io", nc.Name) {
-				c.client.children.RemoveChild("runtimes.runtime.saurient.io", parent.Name, "telemetryreadings.runtime.saurient.io", nc.Name)
-			}
-
-			deleteCB(nc)
-		},
-	})
-	return registrationId, err
+func (c *telemetryreadingRuntimeSaurientV1Chainer) RegisterEventHandler(addCB func(obj *RuntimeTelemetryReading), updateCB func(oldObj, newObj *RuntimeTelemetryReading), deleteCB func(obj *RuntimeTelemetryReading)) (cache.ResourceEventHandlerRegistration, error) {
+	informer, err := c.informer()
+	if err != nil {
+		return nil, err
+	}
+	return informer.AddEventHandler(c.eventHandlers(addCB, updateCB, deleteCB))
 }
 
 func (c *telemetryreadingRuntimeSaurientV1Chainer) RegisterAddCallback(cbfn func(obj *RuntimeTelemetryReading)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterAddCallback] Received for RuntimeTelemetryReading")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "telemetryreadings.runtime.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for RuntimeTelemetryReading")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for RuntimeTelemetryReading, so creating a new one")
-		informer = informerruntimesaurientiov1.NewTelemetryReadingInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		AddFunc: func(obj interface{}) {
-			nc := &RuntimeTelemetryReading{
-				client:           c.client,
-				TelemetryReading: obj.(*baseruntimesaurientiov1.TelemetryReading).DeepCopy(),
-			}
-			logger.Debugf("[RegisterAddCallback] Got Add event for telemetryreadings.runtime.saurient.io name %s", nc.TelemetryReading.Name)
-
-			var parent *RuntimeRuntime
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("runtimes.runtime.saurient.io", nc.Labels, nc.Labels["runtimes.runtime.saurient.io"])
-				parent, err = c.client.Runtime().ForceReadRuntimeByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-
-			if !c.client.children.IsChildExists("runtimes.runtime.saurient.io", parent.Name, "telemetryreadings.runtime.saurient.io", nc.Name) {
-				c.client.children.AddChild("runtimes.runtime.saurient.io", parent.Name, "telemetryreadings.runtime.saurient.io", nc.Name)
-			}
-
-			cbfn(nc)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(cbfn, nil, nil)
 }
 
 func (c *telemetryreadingRuntimeSaurientV1Chainer) RegisterUpdateCallback(cbfn func(oldObj, newObj *RuntimeTelemetryReading)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterUpdateCallback] Received for RuntimeTelemetryReading")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "telemetryreadings.runtime.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for RuntimeTelemetryReading")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for RuntimeTelemetryReading, so creating a new one")
-		informer = informerruntimesaurientiov1.NewTelemetryReadingInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		UpdateFunc: func(oldObj, newObj interface{}) {
-			oldData := &RuntimeTelemetryReading{
-				client:           c.client,
-				TelemetryReading: oldObj.(*baseruntimesaurientiov1.TelemetryReading).DeepCopy(),
-			}
-			newData := &RuntimeTelemetryReading{
-				client:           c.client,
-				TelemetryReading: newObj.(*baseruntimesaurientiov1.TelemetryReading).DeepCopy(),
-			}
-			logger.Debugf("[RegisterUpdateCallback] Got Update event for telemetryreadings.runtime.saurient.io name %s old version %s new version %s", oldData.TelemetryReading.Name, oldData.ResourceVersion, newData.ResourceVersion)
-			cbfn(oldData, newData)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(nil, cbfn, nil)
 }
 
 func (c *telemetryreadingRuntimeSaurientV1Chainer) RegisterDeleteCallback(cbfn func(obj *RuntimeTelemetryReading)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterDeleteCallback] Received for RuntimeTelemetryReading")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "telemetryreadings.runtime.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for RuntimeTelemetryReading")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for RuntimeTelemetryReading, so creating a new one")
-		informer = informerruntimesaurientiov1.NewTelemetryReadingInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		DeleteFunc: func(obj interface{}) {
-			nc := &RuntimeTelemetryReading{
-				client:           c.client,
-				TelemetryReading: obj.(*baseruntimesaurientiov1.TelemetryReading).DeepCopy(),
-			}
-			logger.Debugf("[RegisterDeleteCallback] Got Delete event for telemetryreadings.runtime.saurient.io name %s", nc.TelemetryReading.Name)
-
-			var parent *RuntimeRuntime
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if errors.IsNotFound(err) {
-					break
-				} else if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-
-			if parent == nil {
-				hashedName := helper.GetHashedName("runtimes.runtime.saurient.io", nc.Labels, nc.Labels["runtimes.runtime.saurient.io"])
-				parent, err = c.client.Runtime().ForceReadRuntimeByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-			if c.client.children.IsChildExists("runtimes.runtime.saurient.io", parent.Name, "telemetryreadings.runtime.saurient.io", nc.Name) {
-				c.client.children.RemoveChild("runtimes.runtime.saurient.io", parent.Name, "telemetryreadings.runtime.saurient.io", nc.Name)
-			}
-
-			cbfn(nc)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(nil, nil, cbfn)
 }
 
 func (group *RuntimeSaurientV1) GetACVEngagementChildrenMap() map[string]baseruntimesaurientiov1.Child {
@@ -33440,7 +31654,7 @@ func (group *RuntimeSaurientV1) UpdateACVEngagementByName(ctx context.Context,
 func (group *RuntimeSaurientV1) ListACVEngagements(ctx context.Context,
 	opts metav1.ListOptions) (result []*RuntimeACVEngagement, err error) {
 	key := "acvengagements.runtime.saurient.io"
-	if s, ok := group.client.subscriptions.Load(key); ok {
+	if s, ok := group.client.subscriptions.Load(key); ok && s.(*subscription).informer.HasSynced() {
 		items := s.(*subscription).informer.GetStore().List()
 		result = make([]*RuntimeACVEngagement, len(items))
 		for k, v := range items {
@@ -33505,15 +31719,31 @@ type acvengagementRuntimeSaurientV1Chainer struct {
 	parentLabels map[string]string
 }
 
+// informer shares one watch and one set of hierarchy handlers per client/resource.
+func (c *acvengagementRuntimeSaurientV1Chainer) informer() (cache.SharedIndexInformer, error) {
+	var internal cache.ResourceEventHandler
+
+	internal = cache.ResourceEventHandlerFuncs{
+		AddFunc: func(obj interface{}) {
+			if resource := c.eventResource(obj); resource != nil {
+				c.addCallback(resource)
+			}
+		},
+		DeleteFunc: func(obj interface{}) {
+			if resource := c.eventResource(obj); resource != nil {
+				c.deleteCallback(resource)
+			}
+		},
+	}
+
+	return c.client.subscribe("acvengagements.runtime.saurient.io", func() cache.SharedIndexInformer {
+		return informerruntimesaurientiov1.NewACVEngagementInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
+	}, internal)
+}
+
 func (c *acvengagementRuntimeSaurientV1Chainer) Subscribe() {
-	key := "acvengagements.runtime.saurient.io"
-	if _, ok := c.client.subscriptions.Load(key); !ok {
-		informer := informerruntimesaurientiov1.NewACVEngagementInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
+	if _, err := c.informer(); err != nil {
+		logger.Errorf("Subscribe acvengagements.runtime.saurient.io: %v", err)
 	}
 }
 
@@ -33522,319 +31752,102 @@ func (c *acvengagementRuntimeSaurientV1Chainer) Unsubscribe() {
 }
 
 func (c *acvengagementRuntimeSaurientV1Chainer) IsSubscribed() bool {
-	key := "acvengagements.runtime.saurient.io"
-	_, ok := c.client.subscriptions.Load(key)
+	_, ok := c.client.subscriptions.Load("acvengagements.runtime.saurient.io")
 	return ok
 }
 
-func (c *acvengagementRuntimeSaurientV1Chainer) addCallback(obj *RuntimeACVEngagement) {
+func (c *acvengagementRuntimeSaurientV1Chainer) addCallback(obj *baseruntimesaurientiov1.ACVEngagement) {
 	parentDisplayName := helper.DefaultKey
 	if value, ok := obj.Labels["runtimes.runtime.saurient.io"]; ok {
 		parentDisplayName = value
 	}
 	parentHashName := helper.GetHashedName("runtimes.runtime.saurient.io", obj.Labels, parentDisplayName)
-	logger.Debugf("[addCallback] received for acvengagements.runtime.saurient.io name %s displayName %s parent runtimes.runtime.saurient.io name %s parentDisplayName %s", obj.Name, obj.DisplayName(), parentHashName, parentDisplayName)
+	logger.Debugf("[addCallback] received for acvengagements.runtime.saurient.io name %s parent runtimes.runtime.saurient.io name %s parentDisplayName %s", obj.Name, parentHashName, parentDisplayName)
 
 	c.client.children.AddChild("runtimes.runtime.saurient.io", parentHashName, "acvengagements.runtime.saurient.io", obj.Name)
 }
 
-func (c *acvengagementRuntimeSaurientV1Chainer) deleteCallback(obj *RuntimeACVEngagement) {
+func (c *acvengagementRuntimeSaurientV1Chainer) deleteCallback(obj *baseruntimesaurientiov1.ACVEngagement) {
 	parentDisplayName := helper.DefaultKey
 	if value, ok := obj.Labels["runtimes.runtime.saurient.io"]; ok {
 		parentDisplayName = value
 	}
 	parentHashName := helper.GetHashedName("runtimes.runtime.saurient.io", obj.Labels, parentDisplayName)
-	logger.Debugf("[deleteCallback] received for acvengagements.runtime.saurient.io name %s displayName %s parent runtimes.runtime.saurient.io name %s parentDisplayName %s", obj.Name, obj.DisplayName(), parentHashName, parentDisplayName)
+	logger.Debugf("[deleteCallback] received for acvengagements.runtime.saurient.io name %s parent runtimes.runtime.saurient.io name %s parentDisplayName %s", obj.Name, parentHashName, parentDisplayName)
 
 	c.client.children.RemoveChild("runtimes.runtime.saurient.io", parentHashName, "acvengagements.runtime.saurient.io", obj.Name)
 }
 
-func (c *acvengagementRuntimeSaurientV1Chainer) RegisterEventHandler(addCB func(obj *RuntimeACVEngagement), updateCB func(oldObj, newObj *RuntimeACVEngagement), deleteCB func(obj *RuntimeACVEngagement)) (cache.ResourceEventHandlerRegistration, error) {
-	fmt.Println("RegisterEventHandler for RuntimeACVEngagement")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-	key := "acvengagements.runtime.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for RuntimeACVEngagement")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for RuntimeACVEngagement, so creating a new one")
-		informer = informerruntimesaurientiov1.NewACVEngagementInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
+// eventResource unwraps deletion tombstones without copying. Internal hierarchy
+// bookkeeping only reads these objects; application callbacks use eventObject.
+func (c *acvengagementRuntimeSaurientV1Chainer) eventResource(obj interface{}) *baseruntimesaurientiov1.ACVEngagement {
+	resource, ok := subscriptionObject(obj).(*baseruntimesaurientiov1.ACVEngagement)
+	if !ok || resource == nil {
+		logger.Errorf("Ignoring invalid acvengagements.runtime.saurient.io notification: %T", obj)
+		return nil
 	}
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		AddFunc: func(obj interface{}) {
-			nc := &RuntimeACVEngagement{
-				client:        c.client,
-				ACVEngagement: obj.(*baseruntimesaurientiov1.ACVEngagement).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler AddFunc] Got Add event for acvengagements.runtime.saurient.io name %s", nc.ACVEngagement.Name)
+	return resource
+}
 
-			var parent *RuntimeRuntime
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("runtimes.runtime.saurient.io", nc.Labels, nc.Labels["runtimes.runtime.saurient.io"])
-				parent, err = c.client.Runtime().ForceReadRuntimeByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-			if !c.client.children.IsChildExists("runtimes.runtime.saurient.io", parent.Name, "acvengagements.runtime.saurient.io", nc.Name) {
-				c.client.children.AddChild("runtimes.runtime.saurient.io", parent.Name, "acvengagements.runtime.saurient.io", nc.Name)
-			}
+// Every application callback receives its own copy of the cached object.
+func (c *acvengagementRuntimeSaurientV1Chainer) eventObject(obj interface{}) *RuntimeACVEngagement {
+	resource := c.eventResource(obj)
+	if resource == nil {
+		return nil
+	}
+	return &RuntimeACVEngagement{
+		client:        c.client,
+		ACVEngagement: resource.DeepCopy(),
+	}
+}
 
-			addCB(nc)
-		},
+// Only the internal handler maintains hierarchy state, in informer event order.
+// A delayed application callback must never reapply an old hierarchy change.
+func (c *acvengagementRuntimeSaurientV1Chainer) eventHandlers(addCB func(*RuntimeACVEngagement), updateCB func(*RuntimeACVEngagement, *RuntimeACVEngagement), deleteCB func(*RuntimeACVEngagement)) cache.ResourceEventHandlerFuncs {
+	handler := cache.ResourceEventHandlerFuncs{}
+	if addCB != nil {
+		handler.AddFunc = func(obj interface{}) {
+			if node := c.eventObject(obj); node != nil {
+				addCB(node)
+			}
+		}
+	}
+	if updateCB != nil {
+		handler.UpdateFunc = func(oldObj, newObj interface{}) {
+			oldNode, newNode := c.eventObject(oldObj), c.eventObject(newObj)
+			if oldNode != nil && newNode != nil {
+				updateCB(oldNode, newNode)
+			}
+		}
+	}
+	if deleteCB != nil {
+		handler.DeleteFunc = func(obj interface{}) {
+			if node := c.eventObject(obj); node != nil {
+				deleteCB(node)
+			}
+		}
+	}
+	return handler
+}
 
-		UpdateFunc: func(oldObj, newObj interface{}) {
-			oldData := &RuntimeACVEngagement{
-				client:        c.client,
-				ACVEngagement: oldObj.(*baseruntimesaurientiov1.ACVEngagement).DeepCopy(),
-			}
-			newData := &RuntimeACVEngagement{
-				client:        c.client,
-				ACVEngagement: newObj.(*baseruntimesaurientiov1.ACVEngagement).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler UpdateFunc] Got Update event for acvengagements.runtime.saurient.io name %s old version %s new version %s", oldData.ACVEngagement.Name, oldData.ResourceVersion, newData.ResourceVersion)
-			updateCB(oldData, newData)
-		},
-
-		DeleteFunc: func(obj interface{}) {
-			nc := &RuntimeACVEngagement{
-				client:        c.client,
-				ACVEngagement: obj.(*baseruntimesaurientiov1.ACVEngagement).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler DeleteFunc] Got Delete event for acvengagements.runtime.saurient.io name %s", nc.ACVEngagement.Name)
-
-			var parent *RuntimeRuntime
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if errors.IsNotFound(err) {
-					break
-				} else if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("runtimes.runtime.saurient.io", nc.Labels, nc.Labels["runtimes.runtime.saurient.io"])
-				parent, err = c.client.Runtime().ForceReadRuntimeByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-
-			if c.client.children.IsChildExists("runtimes.runtime.saurient.io", parent.Name, "acvengagements.runtime.saurient.io", nc.Name) {
-				c.client.children.RemoveChild("runtimes.runtime.saurient.io", parent.Name, "acvengagements.runtime.saurient.io", nc.Name)
-			}
-
-			deleteCB(nc)
-		},
-	})
-	return registrationId, err
+func (c *acvengagementRuntimeSaurientV1Chainer) RegisterEventHandler(addCB func(obj *RuntimeACVEngagement), updateCB func(oldObj, newObj *RuntimeACVEngagement), deleteCB func(obj *RuntimeACVEngagement)) (cache.ResourceEventHandlerRegistration, error) {
+	informer, err := c.informer()
+	if err != nil {
+		return nil, err
+	}
+	return informer.AddEventHandler(c.eventHandlers(addCB, updateCB, deleteCB))
 }
 
 func (c *acvengagementRuntimeSaurientV1Chainer) RegisterAddCallback(cbfn func(obj *RuntimeACVEngagement)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterAddCallback] Received for RuntimeACVEngagement")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "acvengagements.runtime.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for RuntimeACVEngagement")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for RuntimeACVEngagement, so creating a new one")
-		informer = informerruntimesaurientiov1.NewACVEngagementInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		AddFunc: func(obj interface{}) {
-			nc := &RuntimeACVEngagement{
-				client:        c.client,
-				ACVEngagement: obj.(*baseruntimesaurientiov1.ACVEngagement).DeepCopy(),
-			}
-			logger.Debugf("[RegisterAddCallback] Got Add event for acvengagements.runtime.saurient.io name %s", nc.ACVEngagement.Name)
-
-			var parent *RuntimeRuntime
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("runtimes.runtime.saurient.io", nc.Labels, nc.Labels["runtimes.runtime.saurient.io"])
-				parent, err = c.client.Runtime().ForceReadRuntimeByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-
-			if !c.client.children.IsChildExists("runtimes.runtime.saurient.io", parent.Name, "acvengagements.runtime.saurient.io", nc.Name) {
-				c.client.children.AddChild("runtimes.runtime.saurient.io", parent.Name, "acvengagements.runtime.saurient.io", nc.Name)
-			}
-
-			cbfn(nc)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(cbfn, nil, nil)
 }
 
 func (c *acvengagementRuntimeSaurientV1Chainer) RegisterUpdateCallback(cbfn func(oldObj, newObj *RuntimeACVEngagement)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterUpdateCallback] Received for RuntimeACVEngagement")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "acvengagements.runtime.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for RuntimeACVEngagement")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for RuntimeACVEngagement, so creating a new one")
-		informer = informerruntimesaurientiov1.NewACVEngagementInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		UpdateFunc: func(oldObj, newObj interface{}) {
-			oldData := &RuntimeACVEngagement{
-				client:        c.client,
-				ACVEngagement: oldObj.(*baseruntimesaurientiov1.ACVEngagement).DeepCopy(),
-			}
-			newData := &RuntimeACVEngagement{
-				client:        c.client,
-				ACVEngagement: newObj.(*baseruntimesaurientiov1.ACVEngagement).DeepCopy(),
-			}
-			logger.Debugf("[RegisterUpdateCallback] Got Update event for acvengagements.runtime.saurient.io name %s old version %s new version %s", oldData.ACVEngagement.Name, oldData.ResourceVersion, newData.ResourceVersion)
-			cbfn(oldData, newData)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(nil, cbfn, nil)
 }
 
 func (c *acvengagementRuntimeSaurientV1Chainer) RegisterDeleteCallback(cbfn func(obj *RuntimeACVEngagement)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterDeleteCallback] Received for RuntimeACVEngagement")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "acvengagements.runtime.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for RuntimeACVEngagement")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for RuntimeACVEngagement, so creating a new one")
-		informer = informerruntimesaurientiov1.NewACVEngagementInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		DeleteFunc: func(obj interface{}) {
-			nc := &RuntimeACVEngagement{
-				client:        c.client,
-				ACVEngagement: obj.(*baseruntimesaurientiov1.ACVEngagement).DeepCopy(),
-			}
-			logger.Debugf("[RegisterDeleteCallback] Got Delete event for acvengagements.runtime.saurient.io name %s", nc.ACVEngagement.Name)
-
-			var parent *RuntimeRuntime
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if errors.IsNotFound(err) {
-					break
-				} else if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-
-			if parent == nil {
-				hashedName := helper.GetHashedName("runtimes.runtime.saurient.io", nc.Labels, nc.Labels["runtimes.runtime.saurient.io"])
-				parent, err = c.client.Runtime().ForceReadRuntimeByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-			if c.client.children.IsChildExists("runtimes.runtime.saurient.io", parent.Name, "acvengagements.runtime.saurient.io", nc.Name) {
-				c.client.children.RemoveChild("runtimes.runtime.saurient.io", parent.Name, "acvengagements.runtime.saurient.io", nc.Name)
-			}
-
-			cbfn(nc)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(nil, nil, cbfn)
 }
 
 func (group *RuntimeSaurientV1) GetCarbonPassportChildrenMap() map[string]baseruntimesaurientiov1.Child {
@@ -34634,7 +32647,7 @@ func (group *RuntimeSaurientV1) UpdateCarbonPassportByName(ctx context.Context,
 func (group *RuntimeSaurientV1) ListCarbonPassports(ctx context.Context,
 	opts metav1.ListOptions) (result []*RuntimeCarbonPassport, err error) {
 	key := "carbonpassports.runtime.saurient.io"
-	if s, ok := group.client.subscriptions.Load(key); ok {
+	if s, ok := group.client.subscriptions.Load(key); ok && s.(*subscription).informer.HasSynced() {
 		items := s.(*subscription).informer.GetStore().List()
 		result = make([]*RuntimeCarbonPassport, len(items))
 		for k, v := range items {
@@ -35013,15 +33026,31 @@ type carbonpassportRuntimeSaurientV1Chainer struct {
 	parentLabels map[string]string
 }
 
+// informer shares one watch and one set of hierarchy handlers per client/resource.
+func (c *carbonpassportRuntimeSaurientV1Chainer) informer() (cache.SharedIndexInformer, error) {
+	var internal cache.ResourceEventHandler
+
+	internal = cache.ResourceEventHandlerFuncs{
+		AddFunc: func(obj interface{}) {
+			if resource := c.eventResource(obj); resource != nil {
+				c.addCallback(resource)
+			}
+		},
+		DeleteFunc: func(obj interface{}) {
+			if resource := c.eventResource(obj); resource != nil {
+				c.deleteCallback(resource)
+			}
+		},
+	}
+
+	return c.client.subscribe("carbonpassports.runtime.saurient.io", func() cache.SharedIndexInformer {
+		return informerruntimesaurientiov1.NewCarbonPassportInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
+	}, internal)
+}
+
 func (c *carbonpassportRuntimeSaurientV1Chainer) Subscribe() {
-	key := "carbonpassports.runtime.saurient.io"
-	if _, ok := c.client.subscriptions.Load(key); !ok {
-		informer := informerruntimesaurientiov1.NewCarbonPassportInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
+	if _, err := c.informer(); err != nil {
+		logger.Errorf("Subscribe carbonpassports.runtime.saurient.io: %v", err)
 	}
 }
 
@@ -35030,319 +33059,102 @@ func (c *carbonpassportRuntimeSaurientV1Chainer) Unsubscribe() {
 }
 
 func (c *carbonpassportRuntimeSaurientV1Chainer) IsSubscribed() bool {
-	key := "carbonpassports.runtime.saurient.io"
-	_, ok := c.client.subscriptions.Load(key)
+	_, ok := c.client.subscriptions.Load("carbonpassports.runtime.saurient.io")
 	return ok
 }
 
-func (c *carbonpassportRuntimeSaurientV1Chainer) addCallback(obj *RuntimeCarbonPassport) {
+func (c *carbonpassportRuntimeSaurientV1Chainer) addCallback(obj *baseruntimesaurientiov1.CarbonPassport) {
 	parentDisplayName := helper.DefaultKey
 	if value, ok := obj.Labels["runtimes.runtime.saurient.io"]; ok {
 		parentDisplayName = value
 	}
 	parentHashName := helper.GetHashedName("runtimes.runtime.saurient.io", obj.Labels, parentDisplayName)
-	logger.Debugf("[addCallback] received for carbonpassports.runtime.saurient.io name %s displayName %s parent runtimes.runtime.saurient.io name %s parentDisplayName %s", obj.Name, obj.DisplayName(), parentHashName, parentDisplayName)
+	logger.Debugf("[addCallback] received for carbonpassports.runtime.saurient.io name %s parent runtimes.runtime.saurient.io name %s parentDisplayName %s", obj.Name, parentHashName, parentDisplayName)
 
 	c.client.children.AddChild("runtimes.runtime.saurient.io", parentHashName, "carbonpassports.runtime.saurient.io", obj.Name)
 }
 
-func (c *carbonpassportRuntimeSaurientV1Chainer) deleteCallback(obj *RuntimeCarbonPassport) {
+func (c *carbonpassportRuntimeSaurientV1Chainer) deleteCallback(obj *baseruntimesaurientiov1.CarbonPassport) {
 	parentDisplayName := helper.DefaultKey
 	if value, ok := obj.Labels["runtimes.runtime.saurient.io"]; ok {
 		parentDisplayName = value
 	}
 	parentHashName := helper.GetHashedName("runtimes.runtime.saurient.io", obj.Labels, parentDisplayName)
-	logger.Debugf("[deleteCallback] received for carbonpassports.runtime.saurient.io name %s displayName %s parent runtimes.runtime.saurient.io name %s parentDisplayName %s", obj.Name, obj.DisplayName(), parentHashName, parentDisplayName)
+	logger.Debugf("[deleteCallback] received for carbonpassports.runtime.saurient.io name %s parent runtimes.runtime.saurient.io name %s parentDisplayName %s", obj.Name, parentHashName, parentDisplayName)
 
 	c.client.children.RemoveChild("runtimes.runtime.saurient.io", parentHashName, "carbonpassports.runtime.saurient.io", obj.Name)
 }
 
-func (c *carbonpassportRuntimeSaurientV1Chainer) RegisterEventHandler(addCB func(obj *RuntimeCarbonPassport), updateCB func(oldObj, newObj *RuntimeCarbonPassport), deleteCB func(obj *RuntimeCarbonPassport)) (cache.ResourceEventHandlerRegistration, error) {
-	fmt.Println("RegisterEventHandler for RuntimeCarbonPassport")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-	key := "carbonpassports.runtime.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for RuntimeCarbonPassport")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for RuntimeCarbonPassport, so creating a new one")
-		informer = informerruntimesaurientiov1.NewCarbonPassportInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
+// eventResource unwraps deletion tombstones without copying. Internal hierarchy
+// bookkeeping only reads these objects; application callbacks use eventObject.
+func (c *carbonpassportRuntimeSaurientV1Chainer) eventResource(obj interface{}) *baseruntimesaurientiov1.CarbonPassport {
+	resource, ok := subscriptionObject(obj).(*baseruntimesaurientiov1.CarbonPassport)
+	if !ok || resource == nil {
+		logger.Errorf("Ignoring invalid carbonpassports.runtime.saurient.io notification: %T", obj)
+		return nil
 	}
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		AddFunc: func(obj interface{}) {
-			nc := &RuntimeCarbonPassport{
-				client:         c.client,
-				CarbonPassport: obj.(*baseruntimesaurientiov1.CarbonPassport).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler AddFunc] Got Add event for carbonpassports.runtime.saurient.io name %s", nc.CarbonPassport.Name)
+	return resource
+}
 
-			var parent *RuntimeRuntime
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("runtimes.runtime.saurient.io", nc.Labels, nc.Labels["runtimes.runtime.saurient.io"])
-				parent, err = c.client.Runtime().ForceReadRuntimeByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-			if !c.client.children.IsChildExists("runtimes.runtime.saurient.io", parent.Name, "carbonpassports.runtime.saurient.io", nc.Name) {
-				c.client.children.AddChild("runtimes.runtime.saurient.io", parent.Name, "carbonpassports.runtime.saurient.io", nc.Name)
-			}
+// Every application callback receives its own copy of the cached object.
+func (c *carbonpassportRuntimeSaurientV1Chainer) eventObject(obj interface{}) *RuntimeCarbonPassport {
+	resource := c.eventResource(obj)
+	if resource == nil {
+		return nil
+	}
+	return &RuntimeCarbonPassport{
+		client:         c.client,
+		CarbonPassport: resource.DeepCopy(),
+	}
+}
 
-			addCB(nc)
-		},
+// Only the internal handler maintains hierarchy state, in informer event order.
+// A delayed application callback must never reapply an old hierarchy change.
+func (c *carbonpassportRuntimeSaurientV1Chainer) eventHandlers(addCB func(*RuntimeCarbonPassport), updateCB func(*RuntimeCarbonPassport, *RuntimeCarbonPassport), deleteCB func(*RuntimeCarbonPassport)) cache.ResourceEventHandlerFuncs {
+	handler := cache.ResourceEventHandlerFuncs{}
+	if addCB != nil {
+		handler.AddFunc = func(obj interface{}) {
+			if node := c.eventObject(obj); node != nil {
+				addCB(node)
+			}
+		}
+	}
+	if updateCB != nil {
+		handler.UpdateFunc = func(oldObj, newObj interface{}) {
+			oldNode, newNode := c.eventObject(oldObj), c.eventObject(newObj)
+			if oldNode != nil && newNode != nil {
+				updateCB(oldNode, newNode)
+			}
+		}
+	}
+	if deleteCB != nil {
+		handler.DeleteFunc = func(obj interface{}) {
+			if node := c.eventObject(obj); node != nil {
+				deleteCB(node)
+			}
+		}
+	}
+	return handler
+}
 
-		UpdateFunc: func(oldObj, newObj interface{}) {
-			oldData := &RuntimeCarbonPassport{
-				client:         c.client,
-				CarbonPassport: oldObj.(*baseruntimesaurientiov1.CarbonPassport).DeepCopy(),
-			}
-			newData := &RuntimeCarbonPassport{
-				client:         c.client,
-				CarbonPassport: newObj.(*baseruntimesaurientiov1.CarbonPassport).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler UpdateFunc] Got Update event for carbonpassports.runtime.saurient.io name %s old version %s new version %s", oldData.CarbonPassport.Name, oldData.ResourceVersion, newData.ResourceVersion)
-			updateCB(oldData, newData)
-		},
-
-		DeleteFunc: func(obj interface{}) {
-			nc := &RuntimeCarbonPassport{
-				client:         c.client,
-				CarbonPassport: obj.(*baseruntimesaurientiov1.CarbonPassport).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler DeleteFunc] Got Delete event for carbonpassports.runtime.saurient.io name %s", nc.CarbonPassport.Name)
-
-			var parent *RuntimeRuntime
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if errors.IsNotFound(err) {
-					break
-				} else if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("runtimes.runtime.saurient.io", nc.Labels, nc.Labels["runtimes.runtime.saurient.io"])
-				parent, err = c.client.Runtime().ForceReadRuntimeByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-
-			if c.client.children.IsChildExists("runtimes.runtime.saurient.io", parent.Name, "carbonpassports.runtime.saurient.io", nc.Name) {
-				c.client.children.RemoveChild("runtimes.runtime.saurient.io", parent.Name, "carbonpassports.runtime.saurient.io", nc.Name)
-			}
-
-			deleteCB(nc)
-		},
-	})
-	return registrationId, err
+func (c *carbonpassportRuntimeSaurientV1Chainer) RegisterEventHandler(addCB func(obj *RuntimeCarbonPassport), updateCB func(oldObj, newObj *RuntimeCarbonPassport), deleteCB func(obj *RuntimeCarbonPassport)) (cache.ResourceEventHandlerRegistration, error) {
+	informer, err := c.informer()
+	if err != nil {
+		return nil, err
+	}
+	return informer.AddEventHandler(c.eventHandlers(addCB, updateCB, deleteCB))
 }
 
 func (c *carbonpassportRuntimeSaurientV1Chainer) RegisterAddCallback(cbfn func(obj *RuntimeCarbonPassport)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterAddCallback] Received for RuntimeCarbonPassport")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "carbonpassports.runtime.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for RuntimeCarbonPassport")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for RuntimeCarbonPassport, so creating a new one")
-		informer = informerruntimesaurientiov1.NewCarbonPassportInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		AddFunc: func(obj interface{}) {
-			nc := &RuntimeCarbonPassport{
-				client:         c.client,
-				CarbonPassport: obj.(*baseruntimesaurientiov1.CarbonPassport).DeepCopy(),
-			}
-			logger.Debugf("[RegisterAddCallback] Got Add event for carbonpassports.runtime.saurient.io name %s", nc.CarbonPassport.Name)
-
-			var parent *RuntimeRuntime
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("runtimes.runtime.saurient.io", nc.Labels, nc.Labels["runtimes.runtime.saurient.io"])
-				parent, err = c.client.Runtime().ForceReadRuntimeByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-
-			if !c.client.children.IsChildExists("runtimes.runtime.saurient.io", parent.Name, "carbonpassports.runtime.saurient.io", nc.Name) {
-				c.client.children.AddChild("runtimes.runtime.saurient.io", parent.Name, "carbonpassports.runtime.saurient.io", nc.Name)
-			}
-
-			cbfn(nc)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(cbfn, nil, nil)
 }
 
 func (c *carbonpassportRuntimeSaurientV1Chainer) RegisterUpdateCallback(cbfn func(oldObj, newObj *RuntimeCarbonPassport)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterUpdateCallback] Received for RuntimeCarbonPassport")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "carbonpassports.runtime.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for RuntimeCarbonPassport")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for RuntimeCarbonPassport, so creating a new one")
-		informer = informerruntimesaurientiov1.NewCarbonPassportInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		UpdateFunc: func(oldObj, newObj interface{}) {
-			oldData := &RuntimeCarbonPassport{
-				client:         c.client,
-				CarbonPassport: oldObj.(*baseruntimesaurientiov1.CarbonPassport).DeepCopy(),
-			}
-			newData := &RuntimeCarbonPassport{
-				client:         c.client,
-				CarbonPassport: newObj.(*baseruntimesaurientiov1.CarbonPassport).DeepCopy(),
-			}
-			logger.Debugf("[RegisterUpdateCallback] Got Update event for carbonpassports.runtime.saurient.io name %s old version %s new version %s", oldData.CarbonPassport.Name, oldData.ResourceVersion, newData.ResourceVersion)
-			cbfn(oldData, newData)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(nil, cbfn, nil)
 }
 
 func (c *carbonpassportRuntimeSaurientV1Chainer) RegisterDeleteCallback(cbfn func(obj *RuntimeCarbonPassport)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterDeleteCallback] Received for RuntimeCarbonPassport")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "carbonpassports.runtime.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for RuntimeCarbonPassport")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for RuntimeCarbonPassport, so creating a new one")
-		informer = informerruntimesaurientiov1.NewCarbonPassportInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		DeleteFunc: func(obj interface{}) {
-			nc := &RuntimeCarbonPassport{
-				client:         c.client,
-				CarbonPassport: obj.(*baseruntimesaurientiov1.CarbonPassport).DeepCopy(),
-			}
-			logger.Debugf("[RegisterDeleteCallback] Got Delete event for carbonpassports.runtime.saurient.io name %s", nc.CarbonPassport.Name)
-
-			var parent *RuntimeRuntime
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if errors.IsNotFound(err) {
-					break
-				} else if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-
-			if parent == nil {
-				hashedName := helper.GetHashedName("runtimes.runtime.saurient.io", nc.Labels, nc.Labels["runtimes.runtime.saurient.io"])
-				parent, err = c.client.Runtime().ForceReadRuntimeByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-			if c.client.children.IsChildExists("runtimes.runtime.saurient.io", parent.Name, "carbonpassports.runtime.saurient.io", nc.Name) {
-				c.client.children.RemoveChild("runtimes.runtime.saurient.io", parent.Name, "carbonpassports.runtime.saurient.io", nc.Name)
-			}
-
-			cbfn(nc)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(nil, nil, cbfn)
 }
 
 func (c *carbonpassportRuntimeSaurientV1Chainer) AuditRecords(name string) *auditrecordRuntimeSaurientV1Chainer {
@@ -35904,7 +33716,7 @@ func (group *RuntimeSaurientV1) UpdateAuditRecordByName(ctx context.Context,
 func (group *RuntimeSaurientV1) ListAuditRecords(ctx context.Context,
 	opts metav1.ListOptions) (result []*RuntimeAuditRecord, err error) {
 	key := "auditrecords.runtime.saurient.io"
-	if s, ok := group.client.subscriptions.Load(key); ok {
+	if s, ok := group.client.subscriptions.Load(key); ok && s.(*subscription).informer.HasSynced() {
 		items := s.(*subscription).informer.GetStore().List()
 		result = make([]*RuntimeAuditRecord, len(items))
 		for k, v := range items {
@@ -35969,15 +33781,31 @@ type auditrecordRuntimeSaurientV1Chainer struct {
 	parentLabels map[string]string
 }
 
+// informer shares one watch and one set of hierarchy handlers per client/resource.
+func (c *auditrecordRuntimeSaurientV1Chainer) informer() (cache.SharedIndexInformer, error) {
+	var internal cache.ResourceEventHandler
+
+	internal = cache.ResourceEventHandlerFuncs{
+		AddFunc: func(obj interface{}) {
+			if resource := c.eventResource(obj); resource != nil {
+				c.addCallback(resource)
+			}
+		},
+		DeleteFunc: func(obj interface{}) {
+			if resource := c.eventResource(obj); resource != nil {
+				c.deleteCallback(resource)
+			}
+		},
+	}
+
+	return c.client.subscribe("auditrecords.runtime.saurient.io", func() cache.SharedIndexInformer {
+		return informerruntimesaurientiov1.NewAuditRecordInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
+	}, internal)
+}
+
 func (c *auditrecordRuntimeSaurientV1Chainer) Subscribe() {
-	key := "auditrecords.runtime.saurient.io"
-	if _, ok := c.client.subscriptions.Load(key); !ok {
-		informer := informerruntimesaurientiov1.NewAuditRecordInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
+	if _, err := c.informer(); err != nil {
+		logger.Errorf("Subscribe auditrecords.runtime.saurient.io: %v", err)
 	}
 }
 
@@ -35986,317 +33814,100 @@ func (c *auditrecordRuntimeSaurientV1Chainer) Unsubscribe() {
 }
 
 func (c *auditrecordRuntimeSaurientV1Chainer) IsSubscribed() bool {
-	key := "auditrecords.runtime.saurient.io"
-	_, ok := c.client.subscriptions.Load(key)
+	_, ok := c.client.subscriptions.Load("auditrecords.runtime.saurient.io")
 	return ok
 }
 
-func (c *auditrecordRuntimeSaurientV1Chainer) addCallback(obj *RuntimeAuditRecord) {
+func (c *auditrecordRuntimeSaurientV1Chainer) addCallback(obj *baseruntimesaurientiov1.AuditRecord) {
 	parentDisplayName := helper.DefaultKey
 	if value, ok := obj.Labels["carbonpassports.runtime.saurient.io"]; ok {
 		parentDisplayName = value
 	}
 	parentHashName := helper.GetHashedName("carbonpassports.runtime.saurient.io", obj.Labels, parentDisplayName)
-	logger.Debugf("[addCallback] received for auditrecords.runtime.saurient.io name %s displayName %s parent carbonpassports.runtime.saurient.io name %s parentDisplayName %s", obj.Name, obj.DisplayName(), parentHashName, parentDisplayName)
+	logger.Debugf("[addCallback] received for auditrecords.runtime.saurient.io name %s parent carbonpassports.runtime.saurient.io name %s parentDisplayName %s", obj.Name, parentHashName, parentDisplayName)
 
 	c.client.children.AddChild("carbonpassports.runtime.saurient.io", parentHashName, "auditrecords.runtime.saurient.io", obj.Name)
 }
 
-func (c *auditrecordRuntimeSaurientV1Chainer) deleteCallback(obj *RuntimeAuditRecord) {
+func (c *auditrecordRuntimeSaurientV1Chainer) deleteCallback(obj *baseruntimesaurientiov1.AuditRecord) {
 	parentDisplayName := helper.DefaultKey
 	if value, ok := obj.Labels["carbonpassports.runtime.saurient.io"]; ok {
 		parentDisplayName = value
 	}
 	parentHashName := helper.GetHashedName("carbonpassports.runtime.saurient.io", obj.Labels, parentDisplayName)
-	logger.Debugf("[deleteCallback] received for auditrecords.runtime.saurient.io name %s displayName %s parent carbonpassports.runtime.saurient.io name %s parentDisplayName %s", obj.Name, obj.DisplayName(), parentHashName, parentDisplayName)
+	logger.Debugf("[deleteCallback] received for auditrecords.runtime.saurient.io name %s parent carbonpassports.runtime.saurient.io name %s parentDisplayName %s", obj.Name, parentHashName, parentDisplayName)
 
 	c.client.children.RemoveChild("carbonpassports.runtime.saurient.io", parentHashName, "auditrecords.runtime.saurient.io", obj.Name)
 }
 
-func (c *auditrecordRuntimeSaurientV1Chainer) RegisterEventHandler(addCB func(obj *RuntimeAuditRecord), updateCB func(oldObj, newObj *RuntimeAuditRecord), deleteCB func(obj *RuntimeAuditRecord)) (cache.ResourceEventHandlerRegistration, error) {
-	fmt.Println("RegisterEventHandler for RuntimeAuditRecord")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-	key := "auditrecords.runtime.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for RuntimeAuditRecord")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for RuntimeAuditRecord, so creating a new one")
-		informer = informerruntimesaurientiov1.NewAuditRecordInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
+// eventResource unwraps deletion tombstones without copying. Internal hierarchy
+// bookkeeping only reads these objects; application callbacks use eventObject.
+func (c *auditrecordRuntimeSaurientV1Chainer) eventResource(obj interface{}) *baseruntimesaurientiov1.AuditRecord {
+	resource, ok := subscriptionObject(obj).(*baseruntimesaurientiov1.AuditRecord)
+	if !ok || resource == nil {
+		logger.Errorf("Ignoring invalid auditrecords.runtime.saurient.io notification: %T", obj)
+		return nil
 	}
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		AddFunc: func(obj interface{}) {
-			nc := &RuntimeAuditRecord{
-				client:      c.client,
-				AuditRecord: obj.(*baseruntimesaurientiov1.AuditRecord).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler AddFunc] Got Add event for auditrecords.runtime.saurient.io name %s", nc.AuditRecord.Name)
+	return resource
+}
 
-			var parent *RuntimeCarbonPassport
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("carbonpassports.runtime.saurient.io", nc.Labels, nc.Labels["carbonpassports.runtime.saurient.io"])
-				parent, err = c.client.Runtime().ForceReadCarbonPassportByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-			if !c.client.children.IsChildExists("carbonpassports.runtime.saurient.io", parent.Name, "auditrecords.runtime.saurient.io", nc.Name) {
-				c.client.children.AddChild("carbonpassports.runtime.saurient.io", parent.Name, "auditrecords.runtime.saurient.io", nc.Name)
-			}
+// Every application callback receives its own copy of the cached object.
+func (c *auditrecordRuntimeSaurientV1Chainer) eventObject(obj interface{}) *RuntimeAuditRecord {
+	resource := c.eventResource(obj)
+	if resource == nil {
+		return nil
+	}
+	return &RuntimeAuditRecord{
+		client:      c.client,
+		AuditRecord: resource.DeepCopy(),
+	}
+}
 
-			addCB(nc)
-		},
+// Only the internal handler maintains hierarchy state, in informer event order.
+// A delayed application callback must never reapply an old hierarchy change.
+func (c *auditrecordRuntimeSaurientV1Chainer) eventHandlers(addCB func(*RuntimeAuditRecord), updateCB func(*RuntimeAuditRecord, *RuntimeAuditRecord), deleteCB func(*RuntimeAuditRecord)) cache.ResourceEventHandlerFuncs {
+	handler := cache.ResourceEventHandlerFuncs{}
+	if addCB != nil {
+		handler.AddFunc = func(obj interface{}) {
+			if node := c.eventObject(obj); node != nil {
+				addCB(node)
+			}
+		}
+	}
+	if updateCB != nil {
+		handler.UpdateFunc = func(oldObj, newObj interface{}) {
+			oldNode, newNode := c.eventObject(oldObj), c.eventObject(newObj)
+			if oldNode != nil && newNode != nil {
+				updateCB(oldNode, newNode)
+			}
+		}
+	}
+	if deleteCB != nil {
+		handler.DeleteFunc = func(obj interface{}) {
+			if node := c.eventObject(obj); node != nil {
+				deleteCB(node)
+			}
+		}
+	}
+	return handler
+}
 
-		UpdateFunc: func(oldObj, newObj interface{}) {
-			oldData := &RuntimeAuditRecord{
-				client:      c.client,
-				AuditRecord: oldObj.(*baseruntimesaurientiov1.AuditRecord).DeepCopy(),
-			}
-			newData := &RuntimeAuditRecord{
-				client:      c.client,
-				AuditRecord: newObj.(*baseruntimesaurientiov1.AuditRecord).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler UpdateFunc] Got Update event for auditrecords.runtime.saurient.io name %s old version %s new version %s", oldData.AuditRecord.Name, oldData.ResourceVersion, newData.ResourceVersion)
-			updateCB(oldData, newData)
-		},
-
-		DeleteFunc: func(obj interface{}) {
-			nc := &RuntimeAuditRecord{
-				client:      c.client,
-				AuditRecord: obj.(*baseruntimesaurientiov1.AuditRecord).DeepCopy(),
-			}
-			logger.Debugf("[RegisterEventHandler DeleteFunc] Got Delete event for auditrecords.runtime.saurient.io name %s", nc.AuditRecord.Name)
-
-			var parent *RuntimeCarbonPassport
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if errors.IsNotFound(err) {
-					break
-				} else if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("carbonpassports.runtime.saurient.io", nc.Labels, nc.Labels["carbonpassports.runtime.saurient.io"])
-				parent, err = c.client.Runtime().ForceReadCarbonPassportByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-
-			if c.client.children.IsChildExists("carbonpassports.runtime.saurient.io", parent.Name, "auditrecords.runtime.saurient.io", nc.Name) {
-				c.client.children.RemoveChild("carbonpassports.runtime.saurient.io", parent.Name, "auditrecords.runtime.saurient.io", nc.Name)
-			}
-
-			deleteCB(nc)
-		},
-	})
-	return registrationId, err
+func (c *auditrecordRuntimeSaurientV1Chainer) RegisterEventHandler(addCB func(obj *RuntimeAuditRecord), updateCB func(oldObj, newObj *RuntimeAuditRecord), deleteCB func(obj *RuntimeAuditRecord)) (cache.ResourceEventHandlerRegistration, error) {
+	informer, err := c.informer()
+	if err != nil {
+		return nil, err
+	}
+	return informer.AddEventHandler(c.eventHandlers(addCB, updateCB, deleteCB))
 }
 
 func (c *auditrecordRuntimeSaurientV1Chainer) RegisterAddCallback(cbfn func(obj *RuntimeAuditRecord)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterAddCallback] Received for RuntimeAuditRecord")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "auditrecords.runtime.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for RuntimeAuditRecord")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for RuntimeAuditRecord, so creating a new one")
-		informer = informerruntimesaurientiov1.NewAuditRecordInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		AddFunc: func(obj interface{}) {
-			nc := &RuntimeAuditRecord{
-				client:      c.client,
-				AuditRecord: obj.(*baseruntimesaurientiov1.AuditRecord).DeepCopy(),
-			}
-			logger.Debugf("[RegisterAddCallback] Got Add event for auditrecords.runtime.saurient.io name %s", nc.AuditRecord.Name)
-
-			var parent *RuntimeCarbonPassport
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-			if parent == nil {
-				hashedName := helper.GetHashedName("carbonpassports.runtime.saurient.io", nc.Labels, nc.Labels["carbonpassports.runtime.saurient.io"])
-				parent, err = c.client.Runtime().ForceReadCarbonPassportByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-
-			if !c.client.children.IsChildExists("carbonpassports.runtime.saurient.io", parent.Name, "auditrecords.runtime.saurient.io", nc.Name) {
-				c.client.children.AddChild("carbonpassports.runtime.saurient.io", parent.Name, "auditrecords.runtime.saurient.io", nc.Name)
-			}
-
-			cbfn(nc)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(cbfn, nil, nil)
 }
 
 func (c *auditrecordRuntimeSaurientV1Chainer) RegisterUpdateCallback(cbfn func(oldObj, newObj *RuntimeAuditRecord)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterUpdateCallback] Received for RuntimeAuditRecord")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "auditrecords.runtime.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for RuntimeAuditRecord")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for RuntimeAuditRecord, so creating a new one")
-		informer = informerruntimesaurientiov1.NewAuditRecordInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		UpdateFunc: func(oldObj, newObj interface{}) {
-			oldData := &RuntimeAuditRecord{
-				client:      c.client,
-				AuditRecord: oldObj.(*baseruntimesaurientiov1.AuditRecord).DeepCopy(),
-			}
-			newData := &RuntimeAuditRecord{
-				client:      c.client,
-				AuditRecord: newObj.(*baseruntimesaurientiov1.AuditRecord).DeepCopy(),
-			}
-			logger.Debugf("[RegisterUpdateCallback] Got Update event for auditrecords.runtime.saurient.io name %s old version %s new version %s", oldData.AuditRecord.Name, oldData.ResourceVersion, newData.ResourceVersion)
-			cbfn(oldData, newData)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(nil, cbfn, nil)
 }
 
 func (c *auditrecordRuntimeSaurientV1Chainer) RegisterDeleteCallback(cbfn func(obj *RuntimeAuditRecord)) (cache.ResourceEventHandlerRegistration, error) {
-	logger.Debugf("[RegisterDeleteCallback] Received for RuntimeAuditRecord")
-	var (
-		registrationId cache.ResourceEventHandlerRegistration
-		err            error
-		informer       cache.SharedIndexInformer
-	)
-
-	key := "auditrecords.runtime.saurient.io"
-	if s, ok := c.client.subscriptions.Load(key); ok {
-		fmt.Println("Informer exists for RuntimeAuditRecord")
-		sub := s.(*subscription)
-		informer = sub.informer
-	} else {
-		fmt.Println("Informer doesn't exists for RuntimeAuditRecord, so creating a new one")
-		informer = informerruntimesaurientiov1.NewAuditRecordInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
-		informer = c.client.subscribe(key, informer)
-
-		c.RegisterAddCallback(c.addCallback)
-		c.RegisterDeleteCallback(c.deleteCallback)
-
-	}
-
-	registrationId, err = informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		DeleteFunc: func(obj interface{}) {
-			nc := &RuntimeAuditRecord{
-				client:      c.client,
-				AuditRecord: obj.(*baseruntimesaurientiov1.AuditRecord).DeepCopy(),
-			}
-			logger.Debugf("[RegisterDeleteCallback] Got Delete event for auditrecords.runtime.saurient.io name %s", nc.AuditRecord.Name)
-
-			var parent *RuntimeCarbonPassport
-			for i := 0; i < 600; i++ {
-				// Check if parent exists
-				p, err := nc.GetParent(context.TODO())
-				if errors.IsNotFound(err) {
-					break
-				} else if err != nil || p == nil {
-					time.Sleep(500 * time.Millisecond)
-					continue
-				}
-				parent = p
-				break
-			}
-
-			if parent == nil {
-				hashedName := helper.GetHashedName("carbonpassports.runtime.saurient.io", nc.Labels, nc.Labels["carbonpassports.runtime.saurient.io"])
-				parent, err = c.client.Runtime().ForceReadCarbonPassportByName(context.TODO(), hashedName)
-				if err != nil {
-					if errors.IsNotFound(err) {
-						return
-					}
-
-					panic("error occurred while fetching parent " + err.Error())
-				}
-				panic("parent found (event loop is stalled) " + nc.DisplayName())
-			}
-			if c.client.children.IsChildExists("carbonpassports.runtime.saurient.io", parent.Name, "auditrecords.runtime.saurient.io", nc.Name) {
-				c.client.children.RemoveChild("carbonpassports.runtime.saurient.io", parent.Name, "auditrecords.runtime.saurient.io", nc.Name)
-			}
-
-			cbfn(nc)
-		},
-	})
-
-	return registrationId, err
+	return c.RegisterEventHandler(nil, nil, cbfn)
 }

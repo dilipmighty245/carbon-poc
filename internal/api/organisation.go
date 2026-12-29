@@ -22,6 +22,7 @@ import (
 )
 
 type OrganisationHandler struct {
+	Utilities *FacilityUtilityHandler
 	client    *nexus_client.Clientset
 	engine    *nexus.NexusGraphEngine
 	Telemetry *telemetry.Store
@@ -672,6 +673,14 @@ func (h *OrganisationHandler) HandleProfile(w http.ResponseWriter, r *http.Reque
 
 // 3. Facilities Handlers (GET, POST, PUT, DELETE)
 func (h *OrganisationHandler) HandleFacilities(w http.ResponseWriter, r *http.Request) {
+	if utilityRoute(r.URL.Path) {
+		if h.Utilities == nil {
+			writeJSONError(w, "utility configuration unavailable", 503)
+		} else {
+			h.Utilities.Handle(w, r)
+		}
+		return
+	}
 	setCORSHeaders(w)
 	if r.Method == http.MethodOptions {
 		w.WriteHeader(http.StatusOK)

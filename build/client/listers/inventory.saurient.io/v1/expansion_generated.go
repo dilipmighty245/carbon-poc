@@ -28,6 +28,10 @@ type EngagementTeamMemberListerExpansion interface{}
 // FacilityLister.
 type FacilityListerExpansion interface{}
 
+// FacilityAssetListerExpansion allows custom methods to be added to
+// FacilityAssetLister.
+type FacilityAssetListerExpansion interface{}
+
 // FindingListerExpansion allows custom methods to be added to
 // FindingLister.
 type FindingListerExpansion interface{}
@@ -48,9 +52,17 @@ type LocalisationListerExpansion interface{}
 // LogisticsLegLister.
 type LogisticsLegListerExpansion interface{}
 
+// MappingRevisionListerExpansion allows custom methods to be added to
+// MappingRevisionLister.
+type MappingRevisionListerExpansion interface{}
+
 // MeterListerExpansion allows custom methods to be added to
 // MeterLister.
 type MeterListerExpansion interface{}
+
+// MeterBindingListerExpansion allows custom methods to be added to
+// MeterBindingLister.
+type MeterBindingListerExpansion interface{}
 
 // ProcessListerExpansion allows custom methods to be added to
 // ProcessLister.
@@ -79,6 +91,10 @@ type TenantListerExpansion interface{}
 // UserListerExpansion allows custom methods to be added to
 // UserLister.
 type UserListerExpansion interface{}
+
+// UtilitySetupListerExpansion allows custom methods to be added to
+// UtilitySetupLister.
+type UtilitySetupListerExpansion interface{}
 
 // VerificationAgencyListerExpansion allows custom methods to be added to
 // VerificationAgencyLister.

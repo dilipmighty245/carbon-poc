@@ -31,6 +31,10 @@ type Tenant struct {
 	Country                 string                 `json:"country,omitempty" mapstructure:"country,omitempty"`
 	Industry                string                 `json:"industry,omitempty" mapstructure:"industry,omitempty"`
 	ProfileRaw              string                 `json:"profileRaw,omitempty" mapstructure:"profileRaw,omitempty"`
+	UtilitySetups           UtilitySetup           `nexus:"children"`
+	FacilityAssets          FacilityAsset          `nexus:"children"`
+	MeterBindings           MeterBinding           `nexus:"children"`
+	MappingRevisions        MappingRevision        `nexus:"children"`
 	Facilities              Facility               `nexus:"children"`
 	Processes               Process                `nexus:"children"`
 	ReportingPeriods        ReportingPeriod        `nexus:"children"`

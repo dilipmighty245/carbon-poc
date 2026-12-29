@@ -56,6 +56,14 @@ models:
         resolver: true
   inventory_Tenant:
     fields:
+      UtilitySetups:
+        resolver: true
+      FacilityAssets:
+        resolver: true
+      MeterBindings:
+        resolver: true
+      MappingRevisions:
+        resolver: true
       Facilities:
         resolver: true
       Processes:

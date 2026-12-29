@@ -108,3 +108,6 @@ CREATE TABLE IF NOT EXISTS emission_calculations (
 );
 CREATE INDEX IF NOT EXISTS emission_calculations_facility ON emission_calculations
   (tenant_id, facility_id, created_at DESC);
+
+-- Preserve interpretation even if facility mappings are subsequently revised.
+ALTER TABLE emission_calculations ADD COLUMN IF NOT EXISTS mapping_snapshots jsonb NOT NULL DEFAULT '[]'::jsonb;

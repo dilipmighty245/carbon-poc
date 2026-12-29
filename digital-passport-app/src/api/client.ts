@@ -946,6 +946,8 @@ export interface MeterEmissions {
 }
 
 export interface MeterConsumption {
+  source_mode?: string; meter_role?: string; asset_id?: string;
+  mapping_snapshots?: { From: string; To: string; BindingID: string; SourceID: string; Profile: { Version: string; Registers?: {Field:string;SourceUnit:string;Multiplier:number;EquipmentMultiplier?:number;UnitConversion?:number}[] } }[];
   simulated?: boolean;
   meter_id: string; kind?: string; description?: string; profile_version?: string;
   assumptions?: string[];
@@ -995,5 +997,12 @@ export function saveMeterCalculation(facilityId: string, meterId: string, period
   return consumptionFetch('/telemetry/emissions/calculate', {
     method: 'POST',
     body: JSON.stringify({ facility_id: facilityId, meter_id: meterId, ...window }),
+  });
+}
+
+/** Persisted facility configuration uses the same signed tenant/session headers. */
+export function facilityUtilityRequest<T>(facilityId: string, path: string, method = 'GET', body?: unknown, signal?: AbortSignal): Promise<T> {
+  return consumptionFetch(`/organisation/facilities/${encodeURIComponent(facilityId)}/${path}`, {
+    method, signal, ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
 }

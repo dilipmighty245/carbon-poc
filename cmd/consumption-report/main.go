@@ -24,10 +24,11 @@ type record struct {
 }
 
 func main() {
+	legacy := flag.Bool("legacy-profiles", false, "explicitly use historical review fixtures, not persisted facility mappings")
 	country := flag.String("country", "IN", "ISO country code selecting the grid emission factor")
 	flag.Parse()
-	if flag.NArg() == 0 {
-		fmt.Fprintln(os.Stderr, "usage: consumption-report [-country IN] capture.jsonl...")
+	if flag.NArg() == 0 || !*legacy {
+		fmt.Fprintln(os.Stderr, "usage: consumption-report -legacy-profiles [-country IN] capture.jsonl... (historical review only; use the API for configured facility calculations)")
 		os.Exit(2)
 	}
 	profiles, factors := consumption.DefaultProfiles(), consumption.DefaultFactors()

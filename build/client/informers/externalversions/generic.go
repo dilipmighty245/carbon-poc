@@ -64,6 +64,8 @@ func (f *sharedInformerFactory) ForResource(resource schema.GroupVersionResource
 		return &genericInformer{resource: resource.GroupResource(), informer: f.InventorySaurient().V1().EngagementTeamMembers().Informer()}, nil
 	case inventorysaurientiov1.SchemeGroupVersion.WithResource("facilities"):
 		return &genericInformer{resource: resource.GroupResource(), informer: f.InventorySaurient().V1().Facilities().Informer()}, nil
+	case inventorysaurientiov1.SchemeGroupVersion.WithResource("facilityassets"):
+		return &genericInformer{resource: resource.GroupResource(), informer: f.InventorySaurient().V1().FacilityAssets().Informer()}, nil
 	case inventorysaurientiov1.SchemeGroupVersion.WithResource("findings"):
 		return &genericInformer{resource: resource.GroupResource(), informer: f.InventorySaurient().V1().Findings().Informer()}, nil
 	case inventorysaurientiov1.SchemeGroupVersion.WithResource("inputcorrections"):
@@ -74,8 +76,12 @@ func (f *sharedInformerFactory) ForResource(resource schema.GroupVersionResource
 		return &genericInformer{resource: resource.GroupResource(), informer: f.InventorySaurient().V1().Localisations().Informer()}, nil
 	case inventorysaurientiov1.SchemeGroupVersion.WithResource("logisticslegs"):
 		return &genericInformer{resource: resource.GroupResource(), informer: f.InventorySaurient().V1().LogisticsLegs().Informer()}, nil
+	case inventorysaurientiov1.SchemeGroupVersion.WithResource("mappingrevisions"):
+		return &genericInformer{resource: resource.GroupResource(), informer: f.InventorySaurient().V1().MappingRevisions().Informer()}, nil
 	case inventorysaurientiov1.SchemeGroupVersion.WithResource("meters"):
 		return &genericInformer{resource: resource.GroupResource(), informer: f.InventorySaurient().V1().Meters().Informer()}, nil
+	case inventorysaurientiov1.SchemeGroupVersion.WithResource("meterbindings"):
+		return &genericInformer{resource: resource.GroupResource(), informer: f.InventorySaurient().V1().MeterBindings().Informer()}, nil
 	case inventorysaurientiov1.SchemeGroupVersion.WithResource("processes"):
 		return &genericInformer{resource: resource.GroupResource(), informer: f.InventorySaurient().V1().Processes().Informer()}, nil
 	case inventorysaurientiov1.SchemeGroupVersion.WithResource("products"):
@@ -90,6 +96,8 @@ func (f *sharedInformerFactory) ForResource(resource schema.GroupVersionResource
 		return &genericInformer{resource: resource.GroupResource(), informer: f.InventorySaurient().V1().Tenants().Informer()}, nil
 	case inventorysaurientiov1.SchemeGroupVersion.WithResource("users"):
 		return &genericInformer{resource: resource.GroupResource(), informer: f.InventorySaurient().V1().Users().Informer()}, nil
+	case inventorysaurientiov1.SchemeGroupVersion.WithResource("utilitysetups"):
+		return &genericInformer{resource: resource.GroupResource(), informer: f.InventorySaurient().V1().UtilitySetups().Informer()}, nil
 	case inventorysaurientiov1.SchemeGroupVersion.WithResource("verificationagencies"):
 		return &genericInformer{resource: resource.GroupResource(), informer: f.InventorySaurient().V1().VerificationAgencies().Informer()}, nil
 	case inventorysaurientiov1.SchemeGroupVersion.WithResource("verificationengagements"):

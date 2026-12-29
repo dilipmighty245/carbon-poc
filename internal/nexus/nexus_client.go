@@ -117,6 +117,12 @@ func NewNexusClient(kubeconfigPath string) (*nexus_client.Clientset, error) {
 	if err == nil && cfg != nil {
 		client, clientErr := nexus_client.NewForConfig(cfg)
 		if clientErr == nil {
+			syncCtx, cancelSync := context.WithTimeout(context.Background(), 30*time.Second)
+			syncErr := client.SubscribeFacilityConfiguration(syncCtx)
+			cancelSync()
+			if syncErr != nil {
+				return nil, syncErr
+			}
 			if err := subscribeGraphRelationships(context.Background(), client); err != nil {
 				return nil, err
 			}

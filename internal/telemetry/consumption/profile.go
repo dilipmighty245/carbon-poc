@@ -9,6 +9,7 @@ type Kind string
 const (
 	KindElectricity Kind = "electricity"
 	KindWaterFlow   Kind = "water_flow"
+	KindMonitoring  Kind = "monitoring"     // configured signals without consumption
 	KindBoiler      Kind = "boiler_process" // process signals, not a consumption register
 )
 
@@ -24,17 +25,30 @@ const (
 
 // Register maps one cumulative payload field to a base unit (kWh, kVAh, m3).
 type Register struct {
-	Field      string
-	Role       RegisterRole
-	SourceUnit string
-	BaseUnit   string
-	Multiplier float64 // base = raw * Multiplier
+	Field               string
+	Role                RegisterRole
+	SourceUnit          string
+	BaseUnit            string
+	Multiplier          float64 // base = raw * Multiplier
+	EquipmentMultiplier float64 `json:",omitempty"`
+	UnitConversion      float64 `json:",omitempty"`
 }
 
 // MeterProfile is the versioned interpretation of one gateway device. Change
 // the Version whenever a mapping, unit or limit changes so older results stay
 // explainable.
+type MappedTag struct {
+	Metric, Field, Unit string
+	Scale, Offset       float64
+}
+
 type MeterProfile struct {
+	Tags          []MappedTag
+	AssetID       string
+	MeterRole     string
+	SourceMode    string
+	CommField     string
+	OnlineValue   string
 	Version       string
 	GatewaySerial string
 	DeviceID      string // normalized, no leading zeros

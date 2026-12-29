@@ -9,6 +9,9 @@ Go to **Organisation → Facilities → Open Utility Intelligence**. The link is
 ```text
 /organisation/facilities/:facilityId/utility-intelligence
 /organisation/facilities/:facilityId/utility-intelligence/utilities
+/organisation/facilities/:facilityId/utility-intelligence/setup
+/organisation/facilities/:facilityId/utility-intelligence/assets
+/organisation/facilities/:facilityId/utility-intelligence/mappings
 /organisation/facilities/:facilityId/utility-intelligence/telemetry?meter=0001
 /organisation/facilities/:facilityId/utility-intelligence/energy
 ```
@@ -19,6 +22,7 @@ The Facilities landing page also uses the existing telemetry APIs directly. Card
 
 ## Implemented
 
+- **Industry setup, Assets and Meter mappings:** persisted industry/utility selection, equipment registry, field/tag configuration, preview and immutable activation history. See [configuration and migration](facility_configuration.md).
 - **Overview:** source status, counts of meters observed in the selected period, usable intervals, review needs, and per-meter electricity/water results.
 - **Utility explorer:** nine utility categories from the reviewed design. Availability comes from server meter profiles and stored readings. A category is not an installed asset or an activated template. Boiler process-only and unknown meters remain visible with their limitations.
 - **Telemetry:** shared raw-reading inspector with the existing facility modal, meter deep links, polling, time windows, SIAS electricity and flow charts, original fields and delivery metadata.
@@ -26,7 +30,7 @@ The Facilities landing page also uses the existing telemetry APIs directly. Card
 
 Overview and explorer support 1-hour, 24-hour and 7-day consumption windows. Telemetry retains its existing 1,000-delivery limit. Source freshness and consumption coverage are separate: old stored readings can produce historical results even when the source is currently disconnected.
 
-The consumption response now includes optional per-meter `assumptions`, independently of emissions, so water profile assumptions are visible as well as electricity warnings. There are no new tables or graph model changes in this increment.
+The consumption response now includes optional per-meter `assumptions`, independently of emissions, so water profile assumptions are visible as well as electricity warnings. The configuration increment adds four typed Nexus records and a mapping-snapshot column to saved emissions calculations.
 
 ## Measurement boundaries
 
@@ -36,7 +40,7 @@ Creating a facility calculation record is separate from creating a product batch
 
 ## Remaining increments
 
-Persisted facility industry/utility configuration, editable asset registries and tag mappings, commissioning approvals, operational findings and maintenance, measured savings, and utility evidence review are not implemented by this workspace. These require the backend extensions described in the architecture and implementation roadmap; no browser-local simulated approvals or evidence are presented as real operations.
+Commissioning approvals, operational findings and maintenance, measured savings, and utility evidence review remain separate increments. Industry setup, asset registries and tag mappings are now implemented. These require the backend extensions described in the architecture and implementation roadmap; no browser-local simulated approvals or evidence are presented as real operations.
 
 ## Verification
 
@@ -47,4 +51,6 @@ Facility display update: cards and table include latest raw per-meter registers 
 
 Energy & Emissions supports custom start/end date-times in the browser's displayed local timezone. Apply with Calculate selected period; timestamps are converted to UTC for the existing API. Windows must be ordered, at most31 days, and end no later than now. Editing clears old results until applied; custom refresh retains exact bounds and Save calculation record posts the returned bounds. Quick1h/24h/7d presets remain available. Verified live29Dec2026 06:03–06:10 Asia/Kolkata =>00:33–00:40UTC,00101/0001 returned7.336kWh.20 focused browser tests and production build passed.
 
-Gateway 09001 calculation mapping: the 11 vendor-listed electricity submeters now use differences of the raw kWh register, multiplier1, version instrutel-demo-2026-12-29.1. Vendor block names appear with results. The cumulative-register interpretation is explicit; the vendor declares this source simulated. Cards, workspace and energy panel label demonstration results, and saved calculation warnings retain this provenance. Offline samples, decreasing counters, gaps over5minutes and rates over the provisional2000kW limit remain excluded. No totals across meters are introduced. Live verification matched0001 to96.56kWh/65.178kgCO2 over2026-12-29T00:39:28.651Z–00:54:28.651Z; all11 meters returned results.21 browser regressions, consumption/API tests and frontend build passed. Local kind API updated without resetting storage.
+**Historical verification before the persisted-mapping cutover:** Gateway 09001 calculation mapping: the 11 vendor-listed electricity submeters now use differences of the raw kWh register, multiplier1, version instrutel-demo-2026-12-29.1. Vendor block names appear with results. The cumulative-register interpretation is explicit; the vendor declares this source simulated. Cards, workspace and energy panel label demonstration results, and saved calculation warnings retain this provenance. Offline samples, decreasing counters, gaps over5minutes and rates over the provisional2000kW limit remain excluded. No totals across meters are introduced. Live verification matched0001 to96.56kWh/65.178kgCO2 over2026-12-29T00:39:28.651Z–00:54:28.651Z; all11 meters returned results.21 browser regressions, consumption/API tests and frontend build passed. Local kind API updated without resetting storage.
+
+Current API and passport calculations require an explicitly activated persisted mapping. Historical profiles are suggestions available through **Review legacy mapping suggestions**, never a runtime fallback. Existing saved calculations remain readable.

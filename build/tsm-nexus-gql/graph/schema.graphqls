@@ -71,6 +71,10 @@ type Inventory_ACVAgency @nexus(group:"inventory.saurient.io",version:"v1",kind:
 
 type Inventory_Tenant @nexus(group:"inventory.saurient.io",version:"v1",kind:"Tenant",resource:"tenants",name:"Tenant",crdName:"tenants.inventory.saurient.io",singleton:"false"){
     id: ID
+    utilitySetups(id: ID): [Inventory_UtilitySetup!]
+    facilityAssets(id: ID): [Inventory_FacilityAsset!]
+    meterBindings(id: ID): [Inventory_MeterBinding!]
+    mappingRevisions(id: ID): [Inventory_MappingRevision!]
     facilities(id: ID): [Inventory_Facility!]
     processes(id: ID): [Inventory_Process!]
     reportingPeriods(id: ID): [Inventory_ReportingPeriod!]
@@ -155,6 +159,62 @@ type Inventory_Declaration @nexus(group:"inventory.saurient.io",version:"v1",kin
     claimedPcfIntensity: Float
     unit: String
     dataClassification: String
+}
+
+type Inventory_UtilitySetup @nexus(group:"inventory.saurient.io",version:"v1",kind:"UtilitySetup",resource:"utilitysetups",name:"UtilitySetup",crdName:"utilitysetups.inventory.saurient.io",singleton:"false"){
+    id: ID
+    recordID: String
+    tenantID: String
+    facilityID: String
+    revision: Int
+    updatedBy: String
+    updatedAt: String
+    industry: String
+    utilities: [String]
+}
+
+type Inventory_FacilityAsset @nexus(group:"inventory.saurient.io",version:"v1",kind:"FacilityAsset",resource:"facilityassets",name:"FacilityAsset",crdName:"facilityassets.inventory.saurient.io",singleton:"false"){
+    id: ID
+    recordID: String
+    tenantID: String
+    facilityID: String
+    revision: Int
+    updatedBy: String
+    updatedAt: String
+    name: String
+    utility: String
+    location: String
+    equipmentType: String
+    manufacturer: String
+    model: String
+    archived: Boolean
+}
+
+type Inventory_MeterBinding @nexus(group:"inventory.saurient.io",version:"v1",kind:"MeterBinding",resource:"meterbindings",name:"MeterBinding",crdName:"meterbindings.inventory.saurient.io",singleton:"false"){
+    id: ID
+    recordID: String
+    tenantID: String
+    facilityID: String
+    revision: Int
+    updatedBy: String
+    updatedAt: String
+    sourceID: String
+    gatewaySerial: String
+    meterID: String
+    timeline: String
+}
+
+type Inventory_MappingRevision @nexus(group:"inventory.saurient.io",version:"v1",kind:"MappingRevision",resource:"mappingrevisions",name:"MappingRevision",crdName:"mappingrevisions.inventory.saurient.io",singleton:"false"){
+    id: ID
+    recordID: String
+    tenantID: String
+    facilityID: String
+    revision: Int
+    updatedBy: String
+    updatedAt: String
+    bindingID: String
+    assetID: String
+    definition: String
 }
 
 type Inventory_Process @nexus(group:"inventory.saurient.io",version:"v1",kind:"Process",resource:"processes",name:"Process",crdName:"processes.inventory.saurient.io",singleton:"false"){
