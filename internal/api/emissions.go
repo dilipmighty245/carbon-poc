@@ -33,6 +33,7 @@ func (h *EmissionsHandler) RegisterRoutes(mux *http.ServeMux) {
 }
 
 type meterResult struct {
+	Simulated      bool                       `json:"simulated,omitempty"`
 	MeterID        string                     `json:"meter_id"`
 	Kind           consumption.Kind           `json:"kind"`
 	Description    string                     `json:"description,omitempty"`
@@ -70,7 +71,7 @@ type emissionsResult struct {
 }
 
 func meterFrom(meterID string, p consumption.MeterProfile, st *consumption.Stored) meterResult {
-	m := meterResult{MeterID: meterID, Kind: p.Kind, Description: p.Description, ProfileVersion: p.Version,
+	m := meterResult{Simulated: p.Simulated, MeterID: meterID, Kind: p.Kind, Description: p.Description, ProfileVersion: p.Version,
 		Assumptions:    p.Assumptions,
 		IntervalCounts: map[consumption.Status]int{}}
 	for _, iv := range st.Intervals {
@@ -199,14 +200,14 @@ func (h *EmissionsHandler) handleConsumption(w http.ResponseWriter, r *http.Requ
 			continue
 		}
 		if profile.Ignored {
-			meters = append(meters, meterResult{MeterID: id, Kind: profile.Kind, ProfileVersion: profile.Version,
+			meters = append(meters, meterResult{Simulated: profile.Simulated, MeterID: id, Kind: profile.Kind, ProfileVersion: profile.Version,
 				Assumptions: profile.Assumptions, Ignored: true, IgnoreReason: profile.IgnoreReason})
 			continue
 		}
 		req := consumption.Request{TenantID: tenant, FacilityID: facility, GatewaySerial: source.GatewaySerial, DeviceID: id,
 			Country: country, From: from, To: to}
 		if profile.Kind == consumption.KindElectricity && !haveCountry {
-			meters = append(meters, meterResult{MeterID: id, Kind: profile.Kind, Description: profile.Description,
+			meters = append(meters, meterResult{Simulated: profile.Simulated, MeterID: id, Kind: profile.Kind, Description: profile.Description,
 				ProfileVersion: profile.Version, Assumptions: profile.Assumptions,
 				Error: "facility country has no emission factor: set the facility country or pass country"})
 			continue
@@ -219,7 +220,7 @@ func (h *EmissionsHandler) handleConsumption(w http.ResponseWriter, r *http.Requ
 			} else if errors.Is(err, consumption.ErrNoFactor) {
 				msg = "no emission factor is available for this country and period"
 			}
-			meters = append(meters, meterResult{MeterID: id, Kind: profile.Kind, Description: profile.Description,
+			meters = append(meters, meterResult{Simulated: profile.Simulated, MeterID: id, Kind: profile.Kind, Description: profile.Description,
 				ProfileVersion: profile.Version, Assumptions: profile.Assumptions, Error: msg})
 			continue
 		}

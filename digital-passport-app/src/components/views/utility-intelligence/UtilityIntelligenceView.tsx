@@ -213,6 +213,7 @@ function UtilityMeter({ meter, base }: { meter: MeterConsumption; base: string }
         {meter.ignored ? 'Excluded' : available ? 'Usable intervals' : 'Unavailable'}
       </span>
     </div>
+    {meter.simulated && <p className="font-semibold text-xs text-amber-800">Simulated source · demonstration calculation</p>}
     {meter.description && <p className="text-xs text-slate-500">{meter.description}</p>}
     {available ? <>
       <p className="text-2xl font-bold text-slate-900">{format(meter.valid_quantity)} <span className="text-base">{meter.unit}</span></p>

@@ -18,6 +18,7 @@ type FactorUse struct {
 
 // Calculation is a location-based Scope 2 result for one meter.
 type Calculation struct {
+	Simulated      bool
 	Country        string
 	ProfileVersion string
 	GatewaySerial  string
@@ -42,8 +43,11 @@ func CalculateElectricity(p MeterProfile, intervals []Interval, factors *FactorR
 		return Calculation{}, fmt.Errorf("profile %s/%s measures %s, not electricity", p.GatewaySerial, p.DeviceID, p.Kind)
 	}
 	c := Calculation{
-		Country: country, ProfileVersion: p.Version, GatewaySerial: p.GatewaySerial, DeviceID: p.DeviceID,
+		Simulated: p.Simulated, Country: country, ProfileVersion: p.Version, GatewaySerial: p.GatewaySerial, DeviceID: p.DeviceID,
 		ExcludedKWh: map[Status]float64{}, ExcludedCount: map[Status]int{},
+	}
+	if p.Simulated {
+		c.Warnings = append(c.Warnings, "Simulated source: demonstration calculation, not measured site emissions")
 	}
 	used := map[string]*FactorUse{}
 	coverage := ""

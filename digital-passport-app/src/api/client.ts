@@ -946,6 +946,7 @@ export interface MeterEmissions {
 }
 
 export interface MeterConsumption {
+  simulated?: boolean;
   meter_id: string; kind?: string; description?: string; profile_version?: string;
   assumptions?: string[];
   ignored?: boolean; ignore_reason?: string; error?: string; unit?: string; valid_quantity: number;

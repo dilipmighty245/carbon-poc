@@ -40,6 +40,8 @@ function MeterSummary({ meter }: { meter: MeterConsumption }) {
         {available ? `${format(meter.valid_quantity)} ${meter.unit}` : meter.ignored ? 'Excluded from consumption' : 'Unavailable for consumption'}
       </strong>
     </div>
+    {meter.description && <p className="text-slate-600">{meter.description}</p>}
+    {meter.simulated && <p className="font-semibold text-amber-800">Simulated source · demonstration calculation</p>}
     {!available && <p className="text-slate-500">{meter.ignore_reason || meter.error || 'No usable consumption intervals.'}</p>}
     {available && e && <p className="text-slate-600">{format(e.kg_co2)} kg CO₂ · {e.gas_coverage} only · {e.complete ? 'Complete period' : 'Partial period'}</p>}
     {available && !e && <p className="text-slate-500">No emissions method for this meter type.</p>}

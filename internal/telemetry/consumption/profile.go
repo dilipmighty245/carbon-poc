@@ -39,6 +39,7 @@ type MeterProfile struct {
 	GatewaySerial string
 	DeviceID      string // normalized, no leading zeros
 	Kind          Kind
+	Simulated     bool // vendor-declared demo source
 	Description   string
 	Registers     []Register
 	// MaxRate is the largest believable consumption rate in base units per hour
@@ -132,6 +133,25 @@ func DefaultProfiles() *ProfileSet {
 			Assumptions: []string{
 				"FT is a cumulative totalizer in m3 (the PDF lists DEVID 1, live data shows 21-29: confirm the mapping)",
 				"the pipe each device measures is unknown",
+			},
+		})
+	}
+	// Vendor email dated 2026-12-26: 09001 contains simulated electricity
+	// submeters, with kWh values and the following block assignments.
+	blocks := []struct{ id, name string }{
+		{"1", "A-Block"}, {"3", "B-Block"}, {"4", "I-Block"}, {"5", "D-Block"},
+		{"6", "F-Block"}, {"7", "E-Block"}, {"8", "Production Block"}, {"9", "G-Block"},
+		{"10", "H-Block"}, {"11", "C-Block"}, {"12", "K-Block"},
+	}
+	for _, block := range blocks {
+		ps = append(ps, MeterProfile{
+			Version: "instrutel-demo-2026-12-29.1", GatewaySerial: "09001", DeviceID: block.id,
+			Kind: KindElectricity, Simulated: true, Description: block.name + " electricity submeter",
+			Registers: []Register{{Field: "kWh", Role: RoleImport, SourceUnit: "kWh", BaseUnit: "kWh", Multiplier: 1}},
+			MaxRate:   2000, MaxGap: 5 * time.Minute,
+			Assumptions: []string{
+				"kWh is interpreted as a cumulative register for this demonstration; no additional multiplier is applied",
+				"MaxRate of 2000 kW is a demonstration limit, not a confirmed rated load",
 			},
 		})
 	}

@@ -108,3 +108,15 @@ test('empty readings and no source never use profile fallback data', async ({ pa
   await expect(page.getByText('99999 tCO₂e')).toHaveCount(0);
   expect(requested).toBeGreaterThan(0);
 });
+
+test('mapped demonstration meters display consumption and source provenance', async ({ page }) => {
+  await page.route('**/api/v1/telemetry/consumption?**', route => route.fulfill({ json: { ...response, meters: [
+    { ...electricity, simulated: true, description: 'A-Block electricity submeter' },
+  ] } }));
+  await page.goto('/organisation?tab=facilities');
+  const meter = page.getByTestId('facility-meter-0001');
+  await expect(meter).toContainText('27.24 kWh');
+  await expect(meter).toContainText('A-Block electricity submeter');
+  await expect(meter).toContainText('Simulated source · demonstration calculation');
+  await expect(meter).not.toContainText('Unavailable for consumption');
+});

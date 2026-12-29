@@ -146,6 +146,7 @@ const MeterCard: React.FC<{ m: MeterConsumption; savedId?: string; saving: boole
         )}
       </div>
 
+      {m.simulated && <p className="font-semibold text-amber-800">Simulated source · demonstration calculation</p>}
       {m.error ? (
         <p className="text-slate-600">{m.error}</p>
       ) : !hasIntervals ? (

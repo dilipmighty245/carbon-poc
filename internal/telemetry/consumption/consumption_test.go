@@ -353,3 +353,48 @@ func TestEngineInputsRefuseIncompleteData(t *testing.T) {
 		t.Fatal("no data must never become zero emissions")
 	}
 }
+
+func TestSimulatedSubmeterConsumption(t *testing.T) {
+	p, ok := DefaultProfiles().Lookup("09001", "0001")
+	if !ok || !p.Simulated || p.Description != "A-Block electricity submeter" {
+		t.Fatalf("missing demo mapping: %+v", p)
+	}
+	at := time.Date(2026, 12, 29, 0, 0, 0, 0, time.UTC)
+	samples := []Sample{
+		{At: at, CommOK: true, Values: map[string]float64{"kWh": 100}},
+		{At: at.Add(time.Minute), CommOK: true, Values: map[string]float64{"kWh": 102}},
+		{At: at.Add(2 * time.Minute), CommOK: true, Values: map[string]float64{"kWh": 1}},
+		{At: at.Add(3 * time.Minute), CommOK: false, Values: map[string]float64{"kWh": 500}},
+		{At: at.Add(10 * time.Minute), CommOK: true, Values: map[string]float64{"kWh": 2}},
+	}
+	result, err := ComputeIntervals(p, samples)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Intervals) != 3 || result.SkippedComm != 1 {
+		t.Fatalf("unexpected intervals: %+v", result)
+	}
+	if result.Intervals[0].Quantity != 2 || result.Intervals[0].Unit != "kWh" || result.Intervals[0].Status != StatusOK {
+		t.Fatalf("kWh should not be divided by 1000: %+v", result.Intervals[0])
+	}
+	if result.Intervals[1].Status != StatusResetSuspected || result.Intervals[2].Status != StatusGap {
+		t.Fatalf("quality checks lost: %+v", result.Intervals)
+	}
+	calc, err := CalculateElectricity(p, result.Intervals, DefaultFactors(), "IN")
+	if err != nil {
+		t.Fatal(err)
+	}
+	near(t, "demo kWh", calc.CountedKWh, 2, 1e-9)
+	near(t, "demo CO2", calc.KgCO2, 1.35, 1e-9)
+	if !calc.Simulated || !contains(calc.Warnings, "Simulated source") || calc.Complete {
+		t.Fatalf("missing provenance or exclusions: %+v", calc)
+	}
+	for _, id := range []string{"0001", "0003", "0004", "0005", "0006", "0007", "0008", "0009", "0010", "0011", "0012"} {
+		if profile, found := DefaultProfiles().Lookup("09001", id); !found || !profile.Simulated {
+			t.Fatalf("missing profile %s", id)
+		}
+	}
+	if _, found := DefaultProfiles().Lookup("09001", "0002"); found {
+		t.Fatal("invented a meter not supplied by vendor")
+	}
+}
