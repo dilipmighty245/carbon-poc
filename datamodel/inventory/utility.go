@@ -57,3 +57,13 @@ type MappingRevision struct {
 	AssetID    string `json:"asset_id,omitempty" mapstructure:"asset_id,omitempty"`
 	Definition string `json:"definition,omitempty" mapstructure:"definition,omitempty"`
 }
+
+// ElectricityContribution holds business context; derived evidence remains in Timescale.
+type ElectricityContribution struct {
+	nexus.Node
+	RecordID   string `json:"recordID,omitempty" mapstructure:"recordID,omitempty"`
+	TenantID   string `json:"tenant_id,omitempty" mapstructure:"tenant_id,omitempty"`
+	FacilityID string `json:"facility_id,omitempty" mapstructure:"facility_id,omitempty"`
+	Revision   int    `json:"revision,omitempty" mapstructure:"revision,omitempty"`
+	Definition string `json:"definition,omitempty" mapstructure:"definition,omitempty"`
+}

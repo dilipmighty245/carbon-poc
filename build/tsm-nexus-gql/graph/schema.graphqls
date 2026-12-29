@@ -71,6 +71,7 @@ type Inventory_ACVAgency @nexus(group:"inventory.saurient.io",version:"v1",kind:
 
 type Inventory_Tenant @nexus(group:"inventory.saurient.io",version:"v1",kind:"Tenant",resource:"tenants",name:"Tenant",crdName:"tenants.inventory.saurient.io",singleton:"false"){
     id: ID
+    electricityContributions(id: ID): [Inventory_ElectricityContribution!]
     utilitySetups(id: ID): [Inventory_UtilitySetup!]
     facilityAssets(id: ID): [Inventory_FacilityAsset!]
     meterBindings(id: ID): [Inventory_MeterBinding!]
@@ -214,6 +215,15 @@ type Inventory_MappingRevision @nexus(group:"inventory.saurient.io",version:"v1"
     updatedAt: String
     bindingID: String
     assetID: String
+    definition: String
+}
+
+type Inventory_ElectricityContribution @nexus(group:"inventory.saurient.io",version:"v1",kind:"ElectricityContribution",resource:"electricitycontributions",name:"ElectricityContribution",crdName:"electricitycontributions.inventory.saurient.io",singleton:"false"){
+    id: ID
+    recordID: String
+    tenantID: String
+    facilityID: String
+    revision: Int
     definition: String
 }
 

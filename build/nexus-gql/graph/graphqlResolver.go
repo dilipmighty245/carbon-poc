@@ -753,6 +753,93 @@ vTier := string(vSupplier.Spec.Tier)
 
 //////////////////////////////////////
 // CHILDREN RESOLVER
+// FieldName: ElectricityContributions Node: Tenant PKG: Inventory
+//////////////////////////////////////
+func getInventoryTenantElectricityContributionsResolver(obj *model.InventoryTenant, id *string) ([]*model.InventoryElectricityContribution, error) {
+	log.Debugf("[getInventoryTenantElectricityContributionsResolver]Parent Object %+v", obj)
+	var vInventoryElectricityContributionList []*model.InventoryElectricityContribution
+	if id != nil && *id != "" {
+		log.Debugf("[getInventoryTenantElectricityContributionsResolver]Id %q", *id)
+		vElectricityContribution, err := nc.RootRoot().Inventory().Tenants(getParentName(obj.ParentLabels, "tenants.inventory.saurient.io")).GetElectricityContributions(context.TODO(), *id)
+		if err != nil {
+			log.Errorf("[getInventoryTenantElectricityContributionsResolver]Error getting ElectricityContributions node %q : %s", *id, err)
+            return vInventoryElectricityContributionList, nil
+        }
+		dn := vElectricityContribution.DisplayName()
+parentLabels := map[string]interface{}{"electricitycontributions.inventory.saurient.io":dn}
+vRecordID := string(vElectricityContribution.Spec.RecordID)
+vTenantID := string(vElectricityContribution.Spec.TenantID)
+vFacilityID := string(vElectricityContribution.Spec.FacilityID)
+vRevision := int(vElectricityContribution.Spec.Revision)
+vDefinition := string(vElectricityContribution.Spec.Definition)
+
+        for k, v := range obj.ParentLabels {
+            parentLabels[k] = v
+        }
+		ret := &model.InventoryElectricityContribution {
+	Id: &dn,
+	ParentLabels: parentLabels,
+	RecordID: &vRecordID,
+	TenantID: &vTenantID,
+	FacilityID: &vFacilityID,
+	Revision: &vRevision,
+	Definition: &vDefinition,
+	}
+		vInventoryElectricityContributionList = append(vInventoryElectricityContributionList, ret)
+
+		log.Debugf("[getInventoryTenantElectricityContributionsResolver]Output ElectricityContributions objects %v", vInventoryElectricityContributionList)
+
+		return vInventoryElectricityContributionList, nil
+	}
+
+	log.Debug("[getInventoryTenantElectricityContributionsResolver]Id is empty, process all ElectricityContributionss")
+
+	vElectricityContributionParent, err := nc.RootRoot().Inventory().GetTenants(context.TODO(), getParentName(obj.ParentLabels, "tenants.inventory.saurient.io"))
+	if err != nil {
+	    log.Errorf("[getInventoryTenantElectricityContributionsResolver]Error getting parent node %s", err)
+        return vInventoryElectricityContributionList, nil
+    }
+	vElectricityContributionAllObj, err := vElectricityContributionParent.GetAllElectricityContributions(context.TODO())
+	if err != nil {
+	    log.Errorf("[getInventoryTenantElectricityContributionsResolver]Error getting ElectricityContributions objects %s", err)
+        return vInventoryElectricityContributionList, nil
+    }
+	for _, i := range vElectricityContributionAllObj {
+		vElectricityContribution, err := nc.RootRoot().Inventory().Tenants(getParentName(obj.ParentLabels, "tenants.inventory.saurient.io")).GetElectricityContributions(context.TODO(), i.DisplayName())
+		if err != nil {
+	        log.Errorf("[getInventoryTenantElectricityContributionsResolver]Error getting ElectricityContributions node %q : %s", i.DisplayName(), err)
+            continue
+		}
+		dn := vElectricityContribution.DisplayName()
+parentLabels := map[string]interface{}{"electricitycontributions.inventory.saurient.io":dn}
+vRecordID := string(vElectricityContribution.Spec.RecordID)
+vTenantID := string(vElectricityContribution.Spec.TenantID)
+vFacilityID := string(vElectricityContribution.Spec.FacilityID)
+vRevision := int(vElectricityContribution.Spec.Revision)
+vDefinition := string(vElectricityContribution.Spec.Definition)
+
+		for k, v := range obj.ParentLabels {
+            parentLabels[k] = v
+        }
+		ret := &model.InventoryElectricityContribution {
+	Id: &dn,
+	ParentLabels: parentLabels,
+	RecordID: &vRecordID,
+	TenantID: &vTenantID,
+	FacilityID: &vFacilityID,
+	Revision: &vRevision,
+	Definition: &vDefinition,
+	}
+		vInventoryElectricityContributionList = append(vInventoryElectricityContributionList, ret)
+	}
+
+	log.Debugf("[getInventoryTenantElectricityContributionsResolver]Output ElectricityContributions objects %v", vInventoryElectricityContributionList)
+
+	return vInventoryElectricityContributionList, nil
+}
+
+//////////////////////////////////////
+// CHILDREN RESOLVER
 // FieldName: UtilitySetups Node: Tenant PKG: Inventory
 //////////////////////////////////////
 func getInventoryTenantUtilitySetupsResolver(obj *model.InventoryTenant, id *string) ([]*model.InventoryUtilitySetup, error) {

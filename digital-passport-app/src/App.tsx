@@ -15,7 +15,7 @@ import { DigitalPassportOutput } from './components/views/DigitalPassportOutput'
 import { OrganisationView } from './components/views/OrganisationView';
 import { UtilityIntelligenceView } from './components/views/utility-intelligence/UtilityIntelligenceView';
 import { IntegrationHubView } from './components/views/IntegrationHubView';
-import { GHGInventoryView } from './components/views/GHGInventoryView';
+import { ElectricityAccountingView } from './components/views/electricity/ElectricityAccountingView';
 import { PCFView } from './components/views/PCFView';
 import { SuppliersView } from './components/views/SuppliersView';
 import { CBAMView } from './components/views/CBAMView';
@@ -65,9 +65,10 @@ export function App() {
           <Route path="/data" element={<Shell><IntegrationHubView /></Shell>} />
           
           {/* Carbon Accounting tab -> Product Carbon Footprint */}
-          <Route path="/carbon-accounting" element={<Shell><PCFView /></Shell>} />
+          <Route path="/carbon-accounting" element={<Shell><ElectricityAccountingView /></Shell>} />
+          <Route path="/pcf/electricity" element={<Shell><ElectricityAccountingView initialTab="batch" /></Shell>} />
           <Route path="/pcf" element={<Shell><PCFView /></Shell>} />
-          <Route path="/ghg" element={<Shell><GHGInventoryView /></Shell>} />
+          <Route path="/ghg" element={<Shell><ElectricityAccountingView /></Shell>} />
 
           {/* Value Chain tab -> Supplier & Customer Network */}
           <Route path="/value-chain" element={<Shell><SuppliersView /></Shell>} />

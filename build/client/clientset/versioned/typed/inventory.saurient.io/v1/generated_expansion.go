@@ -12,6 +12,8 @@ type COIDeclarationExpansion interface{}
 
 type DeclarationExpansion interface{}
 
+type ElectricityContributionExpansion interface{}
+
 type EngagementTeamMemberExpansion interface{}
 
 type FacilityExpansion interface{}

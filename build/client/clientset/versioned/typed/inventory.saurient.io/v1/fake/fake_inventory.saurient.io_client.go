@@ -31,6 +31,10 @@ func (c *FakeInventorySaurientV1) Declarations() v1.DeclarationInterface {
 	return &FakeDeclarations{c}
 }
 
+func (c *FakeInventorySaurientV1) ElectricityContributions() v1.ElectricityContributionInterface {
+	return &FakeElectricityContributions{c}
+}
+
 func (c *FakeInventorySaurientV1) EngagementTeamMembers() v1.EngagementTeamMemberInterface {
 	return &FakeEngagementTeamMembers{c}
 }

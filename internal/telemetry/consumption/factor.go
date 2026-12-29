@@ -157,3 +157,6 @@ func DefaultFactors() *FactorRegistry {
 	}
 	return r
 }
+
+// Snapshot returns immutable factor definitions for a reproducible evidence package.
+func (r *FactorRegistry) Snapshot() []EmissionFactor { return append([]EmissionFactor{}, r.factors...) }

@@ -90,6 +90,7 @@ type inventory_Tenant {
     Id: ID
 	ParentLabels: Map
 
+    ElectricityContributions(Id: ID): [inventory_ElectricityContribution!]
     UtilitySetups(Id: ID): [inventory_UtilitySetup!]
     FacilityAssets(Id: ID): [inventory_FacilityAsset!]
     MeterBindings(Id: ID): [inventory_MeterBinding!]
@@ -253,6 +254,17 @@ type inventory_MappingRevision {
     UpdatedAt: String
     BindingID: String
     AssetID: String
+    Definition: String
+}
+
+type inventory_ElectricityContribution {
+    Id: ID
+	ParentLabels: Map
+
+    RecordID: String
+    TenantID: String
+    FacilityID: String
+    Revision: Int
     Definition: String
 }
 

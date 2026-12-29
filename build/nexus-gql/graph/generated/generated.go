@@ -175,6 +175,16 @@ type ComplexityRoot struct {
 		Unit                func(childComplexity int) int
 	}
 
+	Inventory_ElectricityContribution struct {
+		Definition   func(childComplexity int) int
+		FacilityID   func(childComplexity int) int
+		Id           func(childComplexity int) int
+		ParentLabels func(childComplexity int) int
+		RecordID     func(childComplexity int) int
+		Revision     func(childComplexity int) int
+		TenantID     func(childComplexity int) int
+	}
+
 	Inventory_EngagementTeamMember struct {
 		AssignedAt   func(childComplexity int) int
 		Email        func(childComplexity int) int
@@ -407,30 +417,31 @@ type ComplexityRoot struct {
 	}
 
 	Inventory_Tenant struct {
-		Approvals               func(childComplexity int, id *string) int
-		COIDeclarations         func(childComplexity int, id *string) int
-		Country                 func(childComplexity int) int
-		EngagementTeamMembers   func(childComplexity int, id *string) int
-		Facilities              func(childComplexity int, id *string) int
-		FacilityAssets          func(childComplexity int, id *string) int
-		Findings                func(childComplexity int, id *string) int
-		Id                      func(childComplexity int) int
-		Industry                func(childComplexity int) int
-		InputCorrections        func(childComplexity int, id *string) int
-		LegalName               func(childComplexity int) int
-		Localisation            func(childComplexity int, id *string) int
-		MappingRevisions        func(childComplexity int, id *string) int
-		MeterBindings           func(childComplexity int, id *string) int
-		ParentLabels            func(childComplexity int) int
-		Processes               func(childComplexity int, id *string) int
-		Products                func(childComplexity int, id *string) int
-		ProfileRaw              func(childComplexity int) int
-		ReportingPeriods        func(childComplexity int, id *string) int
-		ReviewSignoffs          func(childComplexity int, id *string) int
-		TenantID                func(childComplexity int) int
-		UtilitySetups           func(childComplexity int, id *string) int
-		VerificationAgencies    func(childComplexity int, id *string) int
-		VerificationEngagements func(childComplexity int, id *string) int
+		Approvals                func(childComplexity int, id *string) int
+		COIDeclarations          func(childComplexity int, id *string) int
+		Country                  func(childComplexity int) int
+		ElectricityContributions func(childComplexity int, id *string) int
+		EngagementTeamMembers    func(childComplexity int, id *string) int
+		Facilities               func(childComplexity int, id *string) int
+		FacilityAssets           func(childComplexity int, id *string) int
+		Findings                 func(childComplexity int, id *string) int
+		Id                       func(childComplexity int) int
+		Industry                 func(childComplexity int) int
+		InputCorrections         func(childComplexity int, id *string) int
+		LegalName                func(childComplexity int) int
+		Localisation             func(childComplexity int, id *string) int
+		MappingRevisions         func(childComplexity int, id *string) int
+		MeterBindings            func(childComplexity int, id *string) int
+		ParentLabels             func(childComplexity int) int
+		Processes                func(childComplexity int, id *string) int
+		Products                 func(childComplexity int, id *string) int
+		ProfileRaw               func(childComplexity int) int
+		ReportingPeriods         func(childComplexity int, id *string) int
+		ReviewSignoffs           func(childComplexity int, id *string) int
+		TenantID                 func(childComplexity int) int
+		UtilitySetups            func(childComplexity int, id *string) int
+		VerificationAgencies     func(childComplexity int, id *string) int
+		VerificationEngagements  func(childComplexity int, id *string) int
 	}
 
 	Inventory_UtilitySetup struct {
@@ -584,6 +595,7 @@ type Inventory_SupplierResolver interface {
 	Declarations(ctx context.Context, obj *model.InventorySupplier, id *string) ([]*model.InventoryDeclaration, error)
 }
 type Inventory_TenantResolver interface {
+	ElectricityContributions(ctx context.Context, obj *model.InventoryTenant, id *string) ([]*model.InventoryElectricityContribution, error)
 	UtilitySetups(ctx context.Context, obj *model.InventoryTenant, id *string) ([]*model.InventoryUtilitySetup, error)
 	FacilityAssets(ctx context.Context, obj *model.InventoryTenant, id *string) ([]*model.InventoryFacilityAsset, error)
 	MeterBindings(ctx context.Context, obj *model.InventoryTenant, id *string) ([]*model.InventoryMeterBinding, error)
@@ -1246,6 +1258,55 @@ func (e *executableSchema) Complexity(typeName, field string, childComplexity in
 		}
 
 		return e.complexity.Inventory_Declaration.Unit(childComplexity), true
+
+	case "inventory_ElectricityContribution.Definition":
+		if e.complexity.Inventory_ElectricityContribution.Definition == nil {
+			break
+		}
+
+		return e.complexity.Inventory_ElectricityContribution.Definition(childComplexity), true
+
+	case "inventory_ElectricityContribution.FacilityID":
+		if e.complexity.Inventory_ElectricityContribution.FacilityID == nil {
+			break
+		}
+
+		return e.complexity.Inventory_ElectricityContribution.FacilityID(childComplexity), true
+
+	case "inventory_ElectricityContribution.Id":
+		if e.complexity.Inventory_ElectricityContribution.Id == nil {
+			break
+		}
+
+		return e.complexity.Inventory_ElectricityContribution.Id(childComplexity), true
+
+	case "inventory_ElectricityContribution.ParentLabels":
+		if e.complexity.Inventory_ElectricityContribution.ParentLabels == nil {
+			break
+		}
+
+		return e.complexity.Inventory_ElectricityContribution.ParentLabels(childComplexity), true
+
+	case "inventory_ElectricityContribution.RecordID":
+		if e.complexity.Inventory_ElectricityContribution.RecordID == nil {
+			break
+		}
+
+		return e.complexity.Inventory_ElectricityContribution.RecordID(childComplexity), true
+
+	case "inventory_ElectricityContribution.Revision":
+		if e.complexity.Inventory_ElectricityContribution.Revision == nil {
+			break
+		}
+
+		return e.complexity.Inventory_ElectricityContribution.Revision(childComplexity), true
+
+	case "inventory_ElectricityContribution.TenantID":
+		if e.complexity.Inventory_ElectricityContribution.TenantID == nil {
+			break
+		}
+
+		return e.complexity.Inventory_ElectricityContribution.TenantID(childComplexity), true
 
 	case "inventory_EngagementTeamMember.AssignedAt":
 		if e.complexity.Inventory_EngagementTeamMember.AssignedAt == nil {
@@ -2589,6 +2650,18 @@ func (e *executableSchema) Complexity(typeName, field string, childComplexity in
 
 		return e.complexity.Inventory_Tenant.Country(childComplexity), true
 
+	case "inventory_Tenant.ElectricityContributions":
+		if e.complexity.Inventory_Tenant.ElectricityContributions == nil {
+			break
+		}
+
+		args, err := ec.field_inventory_Tenant_ElectricityContributions_args(context.TODO(), rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.complexity.Inventory_Tenant.ElectricityContributions(childComplexity, args["Id"].(*string)), true
+
 	case "inventory_Tenant.EngagementTeamMembers":
 		if e.complexity.Inventory_Tenant.EngagementTeamMembers == nil {
 			break
@@ -3675,6 +3748,7 @@ type inventory_Tenant {
     Id: ID
 	ParentLabels: Map
 
+    ElectricityContributions(Id: ID): [inventory_ElectricityContribution!]
     UtilitySetups(Id: ID): [inventory_UtilitySetup!]
     FacilityAssets(Id: ID): [inventory_FacilityAsset!]
     MeterBindings(Id: ID): [inventory_MeterBinding!]
@@ -3838,6 +3912,17 @@ type inventory_MappingRevision {
     UpdatedAt: String
     BindingID: String
     AssetID: String
+    Definition: String
+}
+
+type inventory_ElectricityContribution {
+    Id: ID
+	ParentLabels: Map
+
+    RecordID: String
+    TenantID: String
+    FacilityID: String
+    Revision: Int
     Definition: String
 }
 
@@ -4452,6 +4537,21 @@ func (ec *executionContext) field_inventory_Tenant_Approvals_args(ctx context.Co
 }
 
 func (ec *executionContext) field_inventory_Tenant_COIDeclarations_args(ctx context.Context, rawArgs map[string]interface{}) (map[string]interface{}, error) {
+	var err error
+	args := map[string]interface{}{}
+	var arg0 *string
+	if tmp, ok := rawArgs["Id"]; ok {
+		ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("Id"))
+		arg0, err = ec.unmarshalOID2ᚖstring(ctx, tmp)
+		if err != nil {
+			return nil, err
+		}
+	}
+	args["Id"] = arg0
+	return args, nil
+}
+
+func (ec *executionContext) field_inventory_Tenant_ElectricityContributions_args(ctx context.Context, rawArgs map[string]interface{}) (map[string]interface{}, error) {
 	var err error
 	args := map[string]interface{}{}
 	var arg0 *string
@@ -10257,6 +10357,293 @@ func (ec *executionContext) fieldContext_inventory_Declaration_DataClassificatio
 	return fc, nil
 }
 
+func (ec *executionContext) _inventory_ElectricityContribution_Id(ctx context.Context, field graphql.CollectedField, obj *model.InventoryElectricityContribution) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_inventory_ElectricityContribution_Id(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (interface{}, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Id, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*string)
+	fc.Result = res
+	return ec.marshalOID2ᚖstring(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_inventory_ElectricityContribution_Id(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "inventory_ElectricityContribution",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type ID does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _inventory_ElectricityContribution_ParentLabels(ctx context.Context, field graphql.CollectedField, obj *model.InventoryElectricityContribution) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_inventory_ElectricityContribution_ParentLabels(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (interface{}, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.ParentLabels, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(map[string]interface{})
+	fc.Result = res
+	return ec.marshalOMap2map(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_inventory_ElectricityContribution_ParentLabels(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "inventory_ElectricityContribution",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Map does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _inventory_ElectricityContribution_RecordID(ctx context.Context, field graphql.CollectedField, obj *model.InventoryElectricityContribution) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_inventory_ElectricityContribution_RecordID(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (interface{}, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.RecordID, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*string)
+	fc.Result = res
+	return ec.marshalOString2ᚖstring(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_inventory_ElectricityContribution_RecordID(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "inventory_ElectricityContribution",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _inventory_ElectricityContribution_TenantID(ctx context.Context, field graphql.CollectedField, obj *model.InventoryElectricityContribution) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_inventory_ElectricityContribution_TenantID(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (interface{}, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.TenantID, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*string)
+	fc.Result = res
+	return ec.marshalOString2ᚖstring(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_inventory_ElectricityContribution_TenantID(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "inventory_ElectricityContribution",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _inventory_ElectricityContribution_FacilityID(ctx context.Context, field graphql.CollectedField, obj *model.InventoryElectricityContribution) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_inventory_ElectricityContribution_FacilityID(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (interface{}, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.FacilityID, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*string)
+	fc.Result = res
+	return ec.marshalOString2ᚖstring(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_inventory_ElectricityContribution_FacilityID(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "inventory_ElectricityContribution",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _inventory_ElectricityContribution_Revision(ctx context.Context, field graphql.CollectedField, obj *model.InventoryElectricityContribution) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_inventory_ElectricityContribution_Revision(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (interface{}, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Revision, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*int)
+	fc.Result = res
+	return ec.marshalOInt2ᚖint(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_inventory_ElectricityContribution_Revision(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "inventory_ElectricityContribution",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _inventory_ElectricityContribution_Definition(ctx context.Context, field graphql.CollectedField, obj *model.InventoryElectricityContribution) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_inventory_ElectricityContribution_Definition(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (interface{}, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Definition, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*string)
+	fc.Result = res
+	return ec.marshalOString2ᚖstring(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_inventory_ElectricityContribution_Definition(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "inventory_ElectricityContribution",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _inventory_EngagementTeamMember_Id(ctx context.Context, field graphql.CollectedField, obj *model.InventoryEngagementTeamMember) (ret graphql.Marshaler) {
 	fc, err := ec.fieldContext_inventory_EngagementTeamMember_Id(ctx, field)
 	if err != nil {
@@ -12768,6 +13155,8 @@ func (ec *executionContext) fieldContext_inventory_Inventory_Tenants(ctx context
 				return ec.fieldContext_inventory_Tenant_Id(ctx, field)
 			case "ParentLabels":
 				return ec.fieldContext_inventory_Tenant_ParentLabels(ctx, field)
+			case "ElectricityContributions":
+				return ec.fieldContext_inventory_Tenant_ElectricityContributions(ctx, field)
 			case "UtilitySetups":
 				return ec.fieldContext_inventory_Tenant_UtilitySetups(ctx, field)
 			case "FacilityAssets":
@@ -18036,6 +18425,74 @@ func (ec *executionContext) fieldContext_inventory_Tenant_ParentLabels(ctx conte
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			return nil, errors.New("field of type Map does not have child fields")
 		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _inventory_Tenant_ElectricityContributions(ctx context.Context, field graphql.CollectedField, obj *model.InventoryTenant) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_inventory_Tenant_ElectricityContributions(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (interface{}, error) {
+		ctx = rctx // use context from middleware stack in children
+		return ec.resolvers.Inventory_Tenant().ElectricityContributions(rctx, obj, fc.Args["Id"].(*string))
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.([]*model.InventoryElectricityContribution)
+	fc.Result = res
+	return ec.marshalOinventory_ElectricityContribution2ᚕᚖsaurientᚑplatformᚋbuildᚋnexusᚑgqlᚋgraphᚋmodelᚐInventoryElectricityContributionᚄ(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_inventory_Tenant_ElectricityContributions(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "inventory_Tenant",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "Id":
+				return ec.fieldContext_inventory_ElectricityContribution_Id(ctx, field)
+			case "ParentLabels":
+				return ec.fieldContext_inventory_ElectricityContribution_ParentLabels(ctx, field)
+			case "RecordID":
+				return ec.fieldContext_inventory_ElectricityContribution_RecordID(ctx, field)
+			case "TenantID":
+				return ec.fieldContext_inventory_ElectricityContribution_TenantID(ctx, field)
+			case "FacilityID":
+				return ec.fieldContext_inventory_ElectricityContribution_FacilityID(ctx, field)
+			case "Revision":
+				return ec.fieldContext_inventory_ElectricityContribution_Revision(ctx, field)
+			case "Definition":
+				return ec.fieldContext_inventory_ElectricityContribution_Definition(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type inventory_ElectricityContribution", field.Name)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_inventory_Tenant_ElectricityContributions_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return
 	}
 	return fc, nil
 }
@@ -24985,6 +25442,55 @@ func (ec *executionContext) _inventory_Declaration(ctx context.Context, sel ast.
 	return out
 }
 
+var inventory_ElectricityContributionImplementors = []string{"inventory_ElectricityContribution"}
+
+func (ec *executionContext) _inventory_ElectricityContribution(ctx context.Context, sel ast.SelectionSet, obj *model.InventoryElectricityContribution) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, inventory_ElectricityContributionImplementors)
+	out := graphql.NewFieldSet(fields)
+	var invalids uint32
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("inventory_ElectricityContribution")
+		case "Id":
+
+			out.Values[i] = ec._inventory_ElectricityContribution_Id(ctx, field, obj)
+
+		case "ParentLabels":
+
+			out.Values[i] = ec._inventory_ElectricityContribution_ParentLabels(ctx, field, obj)
+
+		case "RecordID":
+
+			out.Values[i] = ec._inventory_ElectricityContribution_RecordID(ctx, field, obj)
+
+		case "TenantID":
+
+			out.Values[i] = ec._inventory_ElectricityContribution_TenantID(ctx, field, obj)
+
+		case "FacilityID":
+
+			out.Values[i] = ec._inventory_ElectricityContribution_FacilityID(ctx, field, obj)
+
+		case "Revision":
+
+			out.Values[i] = ec._inventory_ElectricityContribution_Revision(ctx, field, obj)
+
+		case "Definition":
+
+			out.Values[i] = ec._inventory_ElectricityContribution_Definition(ctx, field, obj)
+
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch()
+	if invalids > 0 {
+		return graphql.Null
+	}
+	return out
+}
+
 var inventory_EngagementTeamMemberImplementors = []string{"inventory_EngagementTeamMember"}
 
 func (ec *executionContext) _inventory_EngagementTeamMember(ctx context.Context, sel ast.SelectionSet, obj *model.InventoryEngagementTeamMember) graphql.Marshaler {
@@ -26149,6 +26655,23 @@ func (ec *executionContext) _inventory_Tenant(ctx context.Context, sel ast.Selec
 
 			out.Values[i] = ec._inventory_Tenant_ParentLabels(ctx, field, obj)
 
+		case "ElectricityContributions":
+			field := field
+
+			innerFunc := func(ctx context.Context) (res graphql.Marshaler) {
+				defer func() {
+					if r := recover(); r != nil {
+						ec.Error(ctx, ec.Recover(ctx, r))
+					}
+				}()
+				res = ec._inventory_Tenant_ElectricityContributions(ctx, field, obj)
+				return res
+			}
+
+			out.Concurrently(i, func() graphql.Marshaler {
+				return innerFunc(ctx)
+
+			})
 		case "UtilitySetups":
 			field := field
 
@@ -27597,6 +28120,16 @@ func (ec *executionContext) marshalNinventory_Declaration2ᚖsaurientᚑplatform
 	return ec._inventory_Declaration(ctx, sel, v)
 }
 
+func (ec *executionContext) marshalNinventory_ElectricityContribution2ᚖsaurientᚑplatformᚋbuildᚋnexusᚑgqlᚋgraphᚋmodelᚐInventoryElectricityContribution(ctx context.Context, sel ast.SelectionSet, v *model.InventoryElectricityContribution) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			ec.Errorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._inventory_ElectricityContribution(ctx, sel, v)
+}
+
 func (ec *executionContext) marshalNinventory_EngagementTeamMember2ᚖsaurientᚑplatformᚋbuildᚋnexusᚑgqlᚋgraphᚋmodelᚐInventoryEngagementTeamMember(ctx context.Context, sel ast.SelectionSet, v *model.InventoryEngagementTeamMember) graphql.Marshaler {
 	if v == nil {
 		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
@@ -28485,6 +29018,53 @@ func (ec *executionContext) marshalOinventory_Declaration2ᚕᚖsaurientᚑplatf
 				defer wg.Done()
 			}
 			ret[i] = ec.marshalNinventory_Declaration2ᚖsaurientᚑplatformᚋbuildᚋnexusᚑgqlᚋgraphᚋmodelᚐInventoryDeclaration(ctx, sel, v[i])
+		}
+		if isLen1 {
+			f(i)
+		} else {
+			go f(i)
+		}
+
+	}
+	wg.Wait()
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalOinventory_ElectricityContribution2ᚕᚖsaurientᚑplatformᚋbuildᚋnexusᚑgqlᚋgraphᚋmodelᚐInventoryElectricityContributionᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.InventoryElectricityContribution) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	ret := make(graphql.Array, len(v))
+	var wg sync.WaitGroup
+	isLen1 := len(v) == 1
+	if !isLen1 {
+		wg.Add(len(v))
+	}
+	for i := range v {
+		i := i
+		fc := &graphql.FieldContext{
+			Index:  &i,
+			Result: &v[i],
+		}
+		ctx := graphql.WithFieldContext(ctx, fc)
+		f := func(i int) {
+			defer func() {
+				if r := recover(); r != nil {
+					ec.Error(ctx, ec.Recover(ctx, r))
+					ret = nil
+				}
+			}()
+			if !isLen1 {
+				defer wg.Done()
+			}
+			ret[i] = ec.marshalNinventory_ElectricityContribution2ᚖsaurientᚑplatformᚋbuildᚋnexusᚑgqlᚋgraphᚋmodelᚐInventoryElectricityContribution(ctx, sel, v[i])
 		}
 		if isLen1 {
 			f(i)

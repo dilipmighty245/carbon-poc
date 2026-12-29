@@ -65,6 +65,8 @@ func addKnownTypes(scheme *runtime.Scheme) error {
 		&MeterBindingList{},
 		&MappingRevision{},
 		&MappingRevisionList{},
+		&ElectricityContribution{},
+		&ElectricityContributionList{},
 		&Process{},
 		&ProcessList{},
 		&ReportingPeriod{},

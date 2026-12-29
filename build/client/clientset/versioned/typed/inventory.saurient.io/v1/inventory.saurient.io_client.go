@@ -18,6 +18,7 @@ type InventorySaurientV1Interface interface {
 	ApprovalsGetter
 	COIDeclarationsGetter
 	DeclarationsGetter
+	ElectricityContributionsGetter
 	EngagementTeamMembersGetter
 	FacilitiesGetter
 	FacilityAssetsGetter
@@ -60,6 +61,10 @@ func (c *InventorySaurientV1Client) COIDeclarations() COIDeclarationInterface {
 
 func (c *InventorySaurientV1Client) Declarations() DeclarationInterface {
 	return newDeclarations(c)
+}
+
+func (c *InventorySaurientV1Client) ElectricityContributions() ElectricityContributionInterface {
+	return newElectricityContributions(c)
 }
 
 func (c *InventorySaurientV1Client) EngagementTeamMembers() EngagementTeamMemberInterface {

@@ -116,6 +116,16 @@ type InventoryDeclaration struct {
 	DataClassification  *string                `json:"DataClassification"`
 }
 
+type InventoryElectricityContribution struct {
+	Id           *string                `json:"Id"`
+	ParentLabels map[string]interface{} `json:"ParentLabels"`
+	RecordID     *string                `json:"RecordID"`
+	TenantID     *string                `json:"TenantID"`
+	FacilityID   *string                `json:"FacilityID"`
+	Revision     *int                   `json:"Revision"`
+	Definition   *string                `json:"Definition"`
+}
+
 type InventoryEngagementTeamMember struct {
 	Id           *string                `json:"Id"`
 	ParentLabels map[string]interface{} `json:"ParentLabels"`
@@ -348,30 +358,31 @@ type InventorySupplier struct {
 }
 
 type InventoryTenant struct {
-	Id                      *string                            `json:"Id"`
-	ParentLabels            map[string]interface{}             `json:"ParentLabels"`
-	UtilitySetups           []*InventoryUtilitySetup           `json:"UtilitySetups"`
-	FacilityAssets          []*InventoryFacilityAsset          `json:"FacilityAssets"`
-	MeterBindings           []*InventoryMeterBinding           `json:"MeterBindings"`
-	MappingRevisions        []*InventoryMappingRevision        `json:"MappingRevisions"`
-	Facilities              []*InventoryFacility               `json:"Facilities"`
-	Processes               []*InventoryProcess                `json:"Processes"`
-	ReportingPeriods        []*InventoryReportingPeriod        `json:"ReportingPeriods"`
-	Localisation            []*InventoryLocalisation           `json:"Localisation"`
-	Approvals               []*InventoryApproval               `json:"Approvals"`
-	VerificationAgencies    []*InventoryVerificationAgency     `json:"VerificationAgencies"`
-	VerificationEngagements []*InventoryVerificationEngagement `json:"VerificationEngagements"`
-	EngagementTeamMembers   []*InventoryEngagementTeamMember   `json:"EngagementTeamMembers"`
-	COIDeclarations         []*InventoryCOIDeclaration         `json:"COIDeclarations"`
-	Findings                []*InventoryFinding                `json:"Findings"`
-	ReviewSignoffs          []*InventoryReviewVerdict          `json:"ReviewSignoffs"`
-	InputCorrections        []*InventoryInputCorrection        `json:"InputCorrections"`
-	Products                []*InventoryProduct                `json:"Products"`
-	TenantID                *string                            `json:"TenantID"`
-	LegalName               *string                            `json:"LegalName"`
-	Country                 *string                            `json:"Country"`
-	Industry                *string                            `json:"Industry"`
-	ProfileRaw              *string                            `json:"ProfileRaw"`
+	Id                       *string                             `json:"Id"`
+	ParentLabels             map[string]interface{}              `json:"ParentLabels"`
+	ElectricityContributions []*InventoryElectricityContribution `json:"ElectricityContributions"`
+	UtilitySetups            []*InventoryUtilitySetup            `json:"UtilitySetups"`
+	FacilityAssets           []*InventoryFacilityAsset           `json:"FacilityAssets"`
+	MeterBindings            []*InventoryMeterBinding            `json:"MeterBindings"`
+	MappingRevisions         []*InventoryMappingRevision         `json:"MappingRevisions"`
+	Facilities               []*InventoryFacility                `json:"Facilities"`
+	Processes                []*InventoryProcess                 `json:"Processes"`
+	ReportingPeriods         []*InventoryReportingPeriod         `json:"ReportingPeriods"`
+	Localisation             []*InventoryLocalisation            `json:"Localisation"`
+	Approvals                []*InventoryApproval                `json:"Approvals"`
+	VerificationAgencies     []*InventoryVerificationAgency      `json:"VerificationAgencies"`
+	VerificationEngagements  []*InventoryVerificationEngagement  `json:"VerificationEngagements"`
+	EngagementTeamMembers    []*InventoryEngagementTeamMember    `json:"EngagementTeamMembers"`
+	COIDeclarations          []*InventoryCOIDeclaration          `json:"COIDeclarations"`
+	Findings                 []*InventoryFinding                 `json:"Findings"`
+	ReviewSignoffs           []*InventoryReviewVerdict           `json:"ReviewSignoffs"`
+	InputCorrections         []*InventoryInputCorrection         `json:"InputCorrections"`
+	Products                 []*InventoryProduct                 `json:"Products"`
+	TenantID                 *string                             `json:"TenantID"`
+	LegalName                *string                             `json:"LegalName"`
+	Country                  *string                             `json:"Country"`
+	Industry                 *string                             `json:"Industry"`
+	ProfileRaw               *string                             `json:"ProfileRaw"`
 }
 
 type InventoryUtilitySetup struct {

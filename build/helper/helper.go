@@ -22,41 +22,42 @@ const IsNameHashedLabel = "nexus/is_name_hashed"
 //nolint:lll // Generated code. Length depends on actual graph depth.
 func GetCRDParentsMap() map[string][]string {
 	return map[string][]string{
-		"acvagencies.inventory.saurient.io":             {"roots.root.saurient.io", "inventories.inventory.saurient.io"},
-		"acvengagements.runtime.saurient.io":            {"roots.root.saurient.io", "runtimes.runtime.saurient.io"},
-		"approvals.inventory.saurient.io":               {"roots.root.saurient.io", "inventories.inventory.saurient.io", "tenants.inventory.saurient.io"},
-		"auditrecords.runtime.saurient.io":              {"roots.root.saurient.io", "runtimes.runtime.saurient.io", "carbonpassports.runtime.saurient.io"},
-		"carbonpassports.runtime.saurient.io":           {"roots.root.saurient.io", "runtimes.runtime.saurient.io"},
-		"cbambenchmarks.config.saurient.io":             {"roots.root.saurient.io", "configs.config.saurient.io"},
-		"coideclarations.inventory.saurient.io":         {"roots.root.saurient.io", "inventories.inventory.saurient.io", "tenants.inventory.saurient.io"},
-		"configs.config.saurient.io":                    {"roots.root.saurient.io"},
-		"declarations.inventory.saurient.io":            {"roots.root.saurient.io", "inventories.inventory.saurient.io", "suppliers.inventory.saurient.io"},
-		"engagementteammembers.inventory.saurient.io":   {"roots.root.saurient.io", "inventories.inventory.saurient.io", "tenants.inventory.saurient.io"},
-		"facilities.inventory.saurient.io":              {"roots.root.saurient.io", "inventories.inventory.saurient.io", "tenants.inventory.saurient.io"},
-		"facilityassets.inventory.saurient.io":          {"roots.root.saurient.io", "inventories.inventory.saurient.io", "tenants.inventory.saurient.io"},
-		"findings.inventory.saurient.io":                {"roots.root.saurient.io", "inventories.inventory.saurient.io", "tenants.inventory.saurient.io"},
-		"inputcorrections.inventory.saurient.io":        {"roots.root.saurient.io", "inventories.inventory.saurient.io", "tenants.inventory.saurient.io"},
-		"inventories.inventory.saurient.io":             {"roots.root.saurient.io"},
-		"localisations.inventory.saurient.io":           {"roots.root.saurient.io", "inventories.inventory.saurient.io", "tenants.inventory.saurient.io"},
-		"logisticslegs.inventory.saurient.io":           {"roots.root.saurient.io", "inventories.inventory.saurient.io", "tenants.inventory.saurient.io", "products.inventory.saurient.io"},
-		"mappingrevisions.inventory.saurient.io":        {"roots.root.saurient.io", "inventories.inventory.saurient.io", "tenants.inventory.saurient.io"},
-		"meterbindings.inventory.saurient.io":           {"roots.root.saurient.io", "inventories.inventory.saurient.io", "tenants.inventory.saurient.io"},
-		"meters.inventory.saurient.io":                  {"roots.root.saurient.io", "inventories.inventory.saurient.io", "tenants.inventory.saurient.io", "facilities.inventory.saurient.io"},
-		"processes.inventory.saurient.io":               {"roots.root.saurient.io", "inventories.inventory.saurient.io", "tenants.inventory.saurient.io"},
-		"products.inventory.saurient.io":                {"roots.root.saurient.io", "inventories.inventory.saurient.io", "tenants.inventory.saurient.io"},
-		"reportingperiods.inventory.saurient.io":        {"roots.root.saurient.io", "inventories.inventory.saurient.io", "tenants.inventory.saurient.io"},
-		"reviewverdicts.inventory.saurient.io":          {"roots.root.saurient.io", "inventories.inventory.saurient.io", "tenants.inventory.saurient.io"},
-		"roots.root.saurient.io":                        {},
-		"rulebooks.config.saurient.io":                  {"roots.root.saurient.io", "configs.config.saurient.io"},
-		"runtimes.runtime.saurient.io":                  {"roots.root.saurient.io"},
-		"storyboardscenes.config.saurient.io":           {"roots.root.saurient.io", "configs.config.saurient.io"},
-		"suppliers.inventory.saurient.io":               {"roots.root.saurient.io", "inventories.inventory.saurient.io"},
-		"telemetryreadings.runtime.saurient.io":         {"roots.root.saurient.io", "runtimes.runtime.saurient.io"},
-		"tenants.inventory.saurient.io":                 {"roots.root.saurient.io", "inventories.inventory.saurient.io"},
-		"users.inventory.saurient.io":                   {"roots.root.saurient.io", "inventories.inventory.saurient.io", "tenants.inventory.saurient.io"},
-		"utilitysetups.inventory.saurient.io":           {"roots.root.saurient.io", "inventories.inventory.saurient.io", "tenants.inventory.saurient.io"},
-		"verificationagencies.inventory.saurient.io":    {"roots.root.saurient.io", "inventories.inventory.saurient.io", "tenants.inventory.saurient.io"},
-		"verificationengagements.inventory.saurient.io": {"roots.root.saurient.io", "inventories.inventory.saurient.io", "tenants.inventory.saurient.io"},
+		"acvagencies.inventory.saurient.io":              {"roots.root.saurient.io", "inventories.inventory.saurient.io"},
+		"acvengagements.runtime.saurient.io":             {"roots.root.saurient.io", "runtimes.runtime.saurient.io"},
+		"approvals.inventory.saurient.io":                {"roots.root.saurient.io", "inventories.inventory.saurient.io", "tenants.inventory.saurient.io"},
+		"auditrecords.runtime.saurient.io":               {"roots.root.saurient.io", "runtimes.runtime.saurient.io", "carbonpassports.runtime.saurient.io"},
+		"carbonpassports.runtime.saurient.io":            {"roots.root.saurient.io", "runtimes.runtime.saurient.io"},
+		"cbambenchmarks.config.saurient.io":              {"roots.root.saurient.io", "configs.config.saurient.io"},
+		"coideclarations.inventory.saurient.io":          {"roots.root.saurient.io", "inventories.inventory.saurient.io", "tenants.inventory.saurient.io"},
+		"configs.config.saurient.io":                     {"roots.root.saurient.io"},
+		"declarations.inventory.saurient.io":             {"roots.root.saurient.io", "inventories.inventory.saurient.io", "suppliers.inventory.saurient.io"},
+		"electricitycontributions.inventory.saurient.io": {"roots.root.saurient.io", "inventories.inventory.saurient.io", "tenants.inventory.saurient.io"},
+		"engagementteammembers.inventory.saurient.io":    {"roots.root.saurient.io", "inventories.inventory.saurient.io", "tenants.inventory.saurient.io"},
+		"facilities.inventory.saurient.io":               {"roots.root.saurient.io", "inventories.inventory.saurient.io", "tenants.inventory.saurient.io"},
+		"facilityassets.inventory.saurient.io":           {"roots.root.saurient.io", "inventories.inventory.saurient.io", "tenants.inventory.saurient.io"},
+		"findings.inventory.saurient.io":                 {"roots.root.saurient.io", "inventories.inventory.saurient.io", "tenants.inventory.saurient.io"},
+		"inputcorrections.inventory.saurient.io":         {"roots.root.saurient.io", "inventories.inventory.saurient.io", "tenants.inventory.saurient.io"},
+		"inventories.inventory.saurient.io":              {"roots.root.saurient.io"},
+		"localisations.inventory.saurient.io":            {"roots.root.saurient.io", "inventories.inventory.saurient.io", "tenants.inventory.saurient.io"},
+		"logisticslegs.inventory.saurient.io":            {"roots.root.saurient.io", "inventories.inventory.saurient.io", "tenants.inventory.saurient.io", "products.inventory.saurient.io"},
+		"mappingrevisions.inventory.saurient.io":         {"roots.root.saurient.io", "inventories.inventory.saurient.io", "tenants.inventory.saurient.io"},
+		"meterbindings.inventory.saurient.io":            {"roots.root.saurient.io", "inventories.inventory.saurient.io", "tenants.inventory.saurient.io"},
+		"meters.inventory.saurient.io":                   {"roots.root.saurient.io", "inventories.inventory.saurient.io", "tenants.inventory.saurient.io", "facilities.inventory.saurient.io"},
+		"processes.inventory.saurient.io":                {"roots.root.saurient.io", "inventories.inventory.saurient.io", "tenants.inventory.saurient.io"},
+		"products.inventory.saurient.io":                 {"roots.root.saurient.io", "inventories.inventory.saurient.io", "tenants.inventory.saurient.io"},
+		"reportingperiods.inventory.saurient.io":         {"roots.root.saurient.io", "inventories.inventory.saurient.io", "tenants.inventory.saurient.io"},
+		"reviewverdicts.inventory.saurient.io":           {"roots.root.saurient.io", "inventories.inventory.saurient.io", "tenants.inventory.saurient.io"},
+		"roots.root.saurient.io":                         {},
+		"rulebooks.config.saurient.io":                   {"roots.root.saurient.io", "configs.config.saurient.io"},
+		"runtimes.runtime.saurient.io":                   {"roots.root.saurient.io"},
+		"storyboardscenes.config.saurient.io":            {"roots.root.saurient.io", "configs.config.saurient.io"},
+		"suppliers.inventory.saurient.io":                {"roots.root.saurient.io", "inventories.inventory.saurient.io"},
+		"telemetryreadings.runtime.saurient.io":          {"roots.root.saurient.io", "runtimes.runtime.saurient.io"},
+		"tenants.inventory.saurient.io":                  {"roots.root.saurient.io", "inventories.inventory.saurient.io"},
+		"users.inventory.saurient.io":                    {"roots.root.saurient.io", "inventories.inventory.saurient.io", "tenants.inventory.saurient.io"},
+		"utilitysetups.inventory.saurient.io":            {"roots.root.saurient.io", "inventories.inventory.saurient.io", "tenants.inventory.saurient.io"},
+		"verificationagencies.inventory.saurient.io":     {"roots.root.saurient.io", "inventories.inventory.saurient.io", "tenants.inventory.saurient.io"},
+		"verificationengagements.inventory.saurient.io":  {"roots.root.saurient.io", "inventories.inventory.saurient.io", "tenants.inventory.saurient.io"},
 	}
 }
 
@@ -120,6 +121,13 @@ func GetObjectByCRDName(dmClient *datamodel.Clientset, crdName, name string) int
 	}
 	if crdName == "declarations.inventory.saurient.io" {
 		obj, err := dmClient.InventorySaurientV1().Declarations().Get(context.TODO(), name, metav1.GetOptions{})
+		if err != nil {
+			return nil
+		}
+		return obj
+	}
+	if crdName == "electricitycontributions.inventory.saurient.io" {
+		obj, err := dmClient.InventorySaurientV1().ElectricityContributions().Get(context.TODO(), name, metav1.GetOptions{})
 		if err != nil {
 			return nil
 		}

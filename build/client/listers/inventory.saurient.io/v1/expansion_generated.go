@@ -20,6 +20,10 @@ type COIDeclarationListerExpansion interface{}
 // DeclarationLister.
 type DeclarationListerExpansion interface{}
 
+// ElectricityContributionListerExpansion allows custom methods to be added to
+// ElectricityContributionLister.
+type ElectricityContributionListerExpansion interface{}
+
 // EngagementTeamMemberListerExpansion allows custom methods to be added to
 // EngagementTeamMemberLister.
 type EngagementTeamMemberListerExpansion interface{}

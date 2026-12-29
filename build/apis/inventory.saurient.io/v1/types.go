@@ -154,29 +154,30 @@ func (c *Tenant) DisplayName() string {
 
 // +k8s:openapi-gen=true
 type TenantSpec struct {
-	TenantID                   string           `json:"tenantID,omitempty" mapstructure:"tenantID,omitempty" yaml:"tenantID,omitempty"`
-	LegalName                  string           `json:"legalName,omitempty" mapstructure:"legalName,omitempty" yaml:"legalName,omitempty"`
-	Country                    string           `json:"country,omitempty" mapstructure:"country,omitempty" yaml:"country,omitempty"`
-	Industry                   string           `json:"industry,omitempty" mapstructure:"industry,omitempty" yaml:"industry,omitempty"`
-	ProfileRaw                 string           `json:"profileRaw,omitempty" mapstructure:"profileRaw,omitempty" yaml:"profileRaw,omitempty"`
-	UtilitySetupsGvk           map[string]Child `json:"utilitySetupsGvk,omitempty" yaml:"utilitySetupsGvk,omitempty" nexus:"children"`
-	FacilityAssetsGvk          map[string]Child `json:"facilityAssetsGvk,omitempty" yaml:"facilityAssetsGvk,omitempty" nexus:"children"`
-	MeterBindingsGvk           map[string]Child `json:"meterBindingsGvk,omitempty" yaml:"meterBindingsGvk,omitempty" nexus:"children"`
-	MappingRevisionsGvk        map[string]Child `json:"mappingRevisionsGvk,omitempty" yaml:"mappingRevisionsGvk,omitempty" nexus:"children"`
-	FacilitiesGvk              map[string]Child `json:"facilitiesGvk,omitempty" yaml:"facilitiesGvk,omitempty" nexus:"children"`
-	ProcessesGvk               map[string]Child `json:"processesGvk,omitempty" yaml:"processesGvk,omitempty" nexus:"children"`
-	ReportingPeriodsGvk        map[string]Child `json:"reportingPeriodsGvk,omitempty" yaml:"reportingPeriodsGvk,omitempty" nexus:"children"`
-	LocalisationGvk            map[string]Child `json:"localisationGvk,omitempty" yaml:"localisationGvk,omitempty" nexus:"children"`
-	ApprovalsGvk               map[string]Child `json:"approvalsGvk,omitempty" yaml:"approvalsGvk,omitempty" nexus:"children"`
-	VerificationAgenciesGvk    map[string]Child `json:"verificationAgenciesGvk,omitempty" yaml:"verificationAgenciesGvk,omitempty" nexus:"children"`
-	VerificationEngagementsGvk map[string]Child `json:"verificationEngagementsGvk,omitempty" yaml:"verificationEngagementsGvk,omitempty" nexus:"children"`
-	EngagementTeamMembersGvk   map[string]Child `json:"engagementTeamMembersGvk,omitempty" yaml:"engagementTeamMembersGvk,omitempty" nexus:"children"`
-	COIDeclarationsGvk         map[string]Child `json:"cOIDeclarationsGvk,omitempty" yaml:"cOIDeclarationsGvk,omitempty" nexus:"children"`
-	FindingsGvk                map[string]Child `json:"findingsGvk,omitempty" yaml:"findingsGvk,omitempty" nexus:"children"`
-	ReviewSignoffsGvk          map[string]Child `json:"reviewSignoffsGvk,omitempty" yaml:"reviewSignoffsGvk,omitempty" nexus:"children"`
-	InputCorrectionsGvk        map[string]Child `json:"inputCorrectionsGvk,omitempty" yaml:"inputCorrectionsGvk,omitempty" nexus:"children"`
-	ProductsGvk                map[string]Child `json:"productsGvk,omitempty" yaml:"productsGvk,omitempty" nexus:"children"`
-	UsersGvk                   map[string]Child `json:"usersGvk,omitempty" yaml:"usersGvk,omitempty" nexus:"children"`
+	TenantID                    string           `json:"tenantID,omitempty" mapstructure:"tenantID,omitempty" yaml:"tenantID,omitempty"`
+	LegalName                   string           `json:"legalName,omitempty" mapstructure:"legalName,omitempty" yaml:"legalName,omitempty"`
+	Country                     string           `json:"country,omitempty" mapstructure:"country,omitempty" yaml:"country,omitempty"`
+	Industry                    string           `json:"industry,omitempty" mapstructure:"industry,omitempty" yaml:"industry,omitempty"`
+	ProfileRaw                  string           `json:"profileRaw,omitempty" mapstructure:"profileRaw,omitempty" yaml:"profileRaw,omitempty"`
+	ElectricityContributionsGvk map[string]Child `json:"electricityContributionsGvk,omitempty" yaml:"electricityContributionsGvk,omitempty" nexus:"children"`
+	UtilitySetupsGvk            map[string]Child `json:"utilitySetupsGvk,omitempty" yaml:"utilitySetupsGvk,omitempty" nexus:"children"`
+	FacilityAssetsGvk           map[string]Child `json:"facilityAssetsGvk,omitempty" yaml:"facilityAssetsGvk,omitempty" nexus:"children"`
+	MeterBindingsGvk            map[string]Child `json:"meterBindingsGvk,omitempty" yaml:"meterBindingsGvk,omitempty" nexus:"children"`
+	MappingRevisionsGvk         map[string]Child `json:"mappingRevisionsGvk,omitempty" yaml:"mappingRevisionsGvk,omitempty" nexus:"children"`
+	FacilitiesGvk               map[string]Child `json:"facilitiesGvk,omitempty" yaml:"facilitiesGvk,omitempty" nexus:"children"`
+	ProcessesGvk                map[string]Child `json:"processesGvk,omitempty" yaml:"processesGvk,omitempty" nexus:"children"`
+	ReportingPeriodsGvk         map[string]Child `json:"reportingPeriodsGvk,omitempty" yaml:"reportingPeriodsGvk,omitempty" nexus:"children"`
+	LocalisationGvk             map[string]Child `json:"localisationGvk,omitempty" yaml:"localisationGvk,omitempty" nexus:"children"`
+	ApprovalsGvk                map[string]Child `json:"approvalsGvk,omitempty" yaml:"approvalsGvk,omitempty" nexus:"children"`
+	VerificationAgenciesGvk     map[string]Child `json:"verificationAgenciesGvk,omitempty" yaml:"verificationAgenciesGvk,omitempty" nexus:"children"`
+	VerificationEngagementsGvk  map[string]Child `json:"verificationEngagementsGvk,omitempty" yaml:"verificationEngagementsGvk,omitempty" nexus:"children"`
+	EngagementTeamMembersGvk    map[string]Child `json:"engagementTeamMembersGvk,omitempty" yaml:"engagementTeamMembersGvk,omitempty" nexus:"children"`
+	COIDeclarationsGvk          map[string]Child `json:"cOIDeclarationsGvk,omitempty" yaml:"cOIDeclarationsGvk,omitempty" nexus:"children"`
+	FindingsGvk                 map[string]Child `json:"findingsGvk,omitempty" yaml:"findingsGvk,omitempty" nexus:"children"`
+	ReviewSignoffsGvk           map[string]Child `json:"reviewSignoffsGvk,omitempty" yaml:"reviewSignoffsGvk,omitempty" nexus:"children"`
+	InputCorrectionsGvk         map[string]Child `json:"inputCorrectionsGvk,omitempty" yaml:"inputCorrectionsGvk,omitempty" nexus:"children"`
+	ProductsGvk                 map[string]Child `json:"productsGvk,omitempty" yaml:"productsGvk,omitempty" nexus:"children"`
+	UsersGvk                    map[string]Child `json:"usersGvk,omitempty" yaml:"usersGvk,omitempty" nexus:"children"`
 }
 
 // +k8s:deepcopy-gen:interfaces=k8s.io/apimachinery/pkg/runtime.Object
@@ -705,6 +706,50 @@ type MappingRevisionList struct {
 	metav1.TypeMeta `json:",inline" yaml:",inline"`
 	metav1.ListMeta `json:"metadata" yaml:"metadata"`
 	Items           []MappingRevision `json:"items" yaml:"items"`
+}
+
+// +genclient
+// +genclient:noStatus
+// +genclient:nonNamespaced
+// +k8s:deepcopy-gen:interfaces=k8s.io/apimachinery/pkg/runtime.Object
+// +k8s:openapi-gen=true
+type ElectricityContribution struct {
+	metav1.TypeMeta   `json:",inline" yaml:",inline"`
+	metav1.ObjectMeta `json:"metadata" yaml:"metadata"`
+	Spec              ElectricityContributionSpec        `json:"spec,omitempty" yaml:"spec,omitempty"`
+	Status            ElectricityContributionNexusStatus `json:"status,omitempty" yaml:"status,omitempty"`
+}
+
+// +k8s:openapi-gen=true
+type ElectricityContributionNexusStatus struct {
+	Nexus NexusStatus `json:"nexus,omitempty" yaml:"nexus,omitempty"`
+}
+
+func (c *ElectricityContribution) CRDName() string {
+	return "electricitycontributions.inventory.saurient.io"
+}
+
+func (c *ElectricityContribution) DisplayName() string {
+	if c.GetLabels() != nil {
+		return c.GetLabels()[common.DisplayNameLabel]
+	}
+	return ""
+}
+
+// +k8s:openapi-gen=true
+type ElectricityContributionSpec struct {
+	RecordID   string `json:"recordID,omitempty" mapstructure:"recordID,omitempty" yaml:"recordID,omitempty"`
+	TenantID   string `json:"tenant_id,omitempty" mapstructure:"tenant_id,omitempty" yaml:"tenant_id,omitempty"`
+	FacilityID string `json:"facility_id,omitempty" mapstructure:"facility_id,omitempty" yaml:"facility_id,omitempty"`
+	Revision   int    `json:"revision,omitempty" mapstructure:"revision,omitempty" yaml:"revision,omitempty"`
+	Definition string `json:"definition,omitempty" mapstructure:"definition,omitempty" yaml:"definition,omitempty"`
+}
+
+// +k8s:deepcopy-gen:interfaces=k8s.io/apimachinery/pkg/runtime.Object
+type ElectricityContributionList struct {
+	metav1.TypeMeta `json:",inline" yaml:",inline"`
+	metav1.ListMeta `json:"metadata" yaml:"metadata"`
+	Items           []ElectricityContribution `json:"items" yaml:"items"`
 }
 
 // +genclient

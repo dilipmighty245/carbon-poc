@@ -29,7 +29,8 @@ func (c *Clientset) SubscribeFacilityConfiguration(ctx context.Context) error {
 	(&facilityassetInventorySaurientV1Chainer{client: c}).Subscribe()
 	(&meterbindingInventorySaurientV1Chainer{client: c}).Subscribe()
 	(&mappingrevisionInventorySaurientV1Chainer{client: c}).Subscribe()
-	for _, key := range []string{"utilitysetups.inventory.saurient.io", "facilityassets.inventory.saurient.io", "meterbindings.inventory.saurient.io", "mappingrevisions.inventory.saurient.io"} {
+	(&electricitycontributionInventorySaurientV1Chainer{client: c}).Subscribe()
+	for _, key := range []string{"utilitysetups.inventory.saurient.io", "facilityassets.inventory.saurient.io", "meterbindings.inventory.saurient.io", "mappingrevisions.inventory.saurient.io", "electricitycontributions.inventory.saurient.io"} {
 		value, _ := c.subscriptions.Load(key)
 		sub := value.(*subscription)
 		acknowledge := func(raw interface{}) {
@@ -298,5 +299,53 @@ func (c *Clientset) SaveMappingRevisionCAS(ctx context.Context, obj *inventory.M
 		return err
 	}
 	c.configurationWritten("mappingrevisions.inventory.saurient.io", saved)
+	return nil
+}
+
+// ReadElectricityContributions serves the Nexus cache after subscription sync. The transport
+// path supports clients deliberately constructed without subscriptions in tests.
+func (c *Clientset) ReadElectricityContributions(ctx context.Context, options metav1.ListOptions, fresh ...bool) ([]inventory.ElectricityContribution, error) {
+	objects, cached, err := c.configurationObjects("electricitycontributions.inventory.saurient.io")
+	if err != nil {
+		return nil, err
+	}
+	if !cached || (len(fresh) > 0 && fresh[0]) {
+		list, err := c.baseClient.InventorySaurientV1().ElectricityContributions().List(ctx, options)
+		if err != nil {
+			return nil, err
+		}
+		return list.Items, nil
+	}
+	result := make([]inventory.ElectricityContribution, 0, len(objects))
+	for _, obj := range objects {
+		result = append(result, *obj.(*inventory.ElectricityContribution))
+	}
+	return result, nil
+}
+
+// SaveElectricityContributionCAS preserves create uniqueness and resource-version conflicts;
+// the generic generated Update method patches without a version precondition.
+func (c *Clientset) SaveElectricityContributionCAS(ctx context.Context, obj *inventory.ElectricityContribution, expected int) error {
+	writer := c.baseClient.InventorySaurientV1().ElectricityContributions()
+	var saved *inventory.ElectricityContribution
+	var err error
+	if expected == 0 {
+		saved, err = writer.Create(ctx, obj, metav1.CreateOptions{})
+	} else {
+		old, readErr := writer.Get(ctx, obj.Name, metav1.GetOptions{})
+		if readErr != nil {
+			return readErr
+		}
+		if old.Spec.Revision != expected || old.Spec.TenantID != obj.Spec.TenantID || old.Spec.FacilityID != obj.Spec.FacilityID {
+			return apierrors.NewConflict(schema.GroupResource{Group: "inventory.saurient.io", Resource: "electricitycontributions"}, obj.Name, fmt.Errorf("configuration revision changed"))
+		}
+		obj = obj.DeepCopy()
+		obj.ResourceVersion = old.ResourceVersion
+		saved, err = writer.Update(ctx, obj, metav1.UpdateOptions{})
+	}
+	if err != nil {
+		return err
+	}
+	c.configurationWritten("electricitycontributions.inventory.saurient.io", saved)
 	return nil
 }

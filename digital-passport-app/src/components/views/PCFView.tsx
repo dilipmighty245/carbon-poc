@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import React, { useState, useCallback, useRef } from 'react';
 import { PcfProvider, usePcf } from '../../context/PcfContext';
 import { ReadinessTracker } from '../pcf/ReadinessTracker';
@@ -143,8 +144,8 @@ function InnerPCFWorkspace() {
 
 export const PCFView: React.FC = () => {
   return (
-    <PcfProvider>
+    <><div className="rounded-xl bg-amber-50 p-4 mb-4 text-sm">The general PCF workspace below contains demonstration data. <Link className="font-bold underline text-emerald-800" to="/pcf/electricity">Open real batch electricity contributions and frozen evidence</Link></div><PcfProvider>
       <InnerPCFWorkspace />
-    </PcfProvider>
+    </PcfProvider></>
   );
 };

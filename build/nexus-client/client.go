@@ -149,6 +149,8 @@ func (c *Clientset) SubscribeAll() {
 
 	(&mappingrevisionInventorySaurientV1Chainer{client: c}).Subscribe()
 
+	(&electricitycontributionInventorySaurientV1Chainer{client: c}).Subscribe()
+
 	(&processInventorySaurientV1Chainer{client: c}).Subscribe()
 
 	(&reportingperiodInventorySaurientV1Chainer{client: c}).Subscribe()
@@ -6927,6 +6929,14 @@ func (group *InventorySaurientV1) DeleteTenantByName(ctx context.Context, hashed
 		return err
 	}
 
+	for _, child := range group.client.children.GetChildren("tenants.inventory.saurient.io", hashedName, "electricitycontributions.inventory.saurient.io") {
+		err := group.client.Inventory().DeleteElectricityContributionByName(ctx, child)
+		if err != nil && errors.IsNotFound(err) == false {
+			return err
+		}
+		group.client.children.RemoveChild("tenants.inventory.saurient.io", hashedName, "electricitycontributions.inventory.saurient.io", child)
+	}
+
 	for _, child := range group.client.children.GetChildren("tenants.inventory.saurient.io", hashedName, "utilitysetups.inventory.saurient.io") {
 		err := group.client.Inventory().DeleteUtilitySetupByName(ctx, child)
 		if err != nil && errors.IsNotFound(err) == false {
@@ -7139,6 +7149,7 @@ func (group *InventorySaurientV1) CreateTenantByName(ctx context.Context,
 		objToCreate.Labels[common.DisplayNameLabel] = objToCreate.GetName()
 	}
 
+	objToCreate.Spec.ElectricityContributionsGvk = nil
 	objToCreate.Spec.UtilitySetupsGvk = nil
 	objToCreate.Spec.FacilityAssetsGvk = nil
 	objToCreate.Spec.MeterBindingsGvk = nil
@@ -7491,6 +7502,137 @@ func (obj *InventoryTenant) GetParent(ctx context.Context) (result *InventoryInv
 	hashedName := helper.GetHashedName("inventories.inventory.saurient.io", obj.Labels, obj.Labels["inventories.inventory.saurient.io"])
 	logger.Debugf("[GetParent] Get parent of InventoryTenant name %s [labels %#v] of parent type inventories.inventory.saurient.io and name %s", obj.Name, obj.Labels, hashedName)
 	return obj.client.Inventory().GetInventoryByName(ctx, hashedName)
+}
+
+type InventoryTenantElectricityContributions struct {
+	client                   *Clientset
+	ElectricityContributions []baseinventorysaurientiov1.Child
+}
+
+func (n *InventoryTenantElectricityContributions) Next(ctx context.Context) (*InventoryElectricityContribution, error) {
+	for index, child := range n.ElectricityContributions {
+		logger.Debugf("[InventoryTenantElectricityContributions Next] Get next ElectricityContributions with name %s", child.Name)
+		obj, err := n.client.Inventory().GetElectricityContributionByName(ctx, child.Name)
+		if err == nil {
+			if index == len(n.ElectricityContributions)-1 {
+				n.ElectricityContributions = nil
+			} else {
+				n.ElectricityContributions = n.ElectricityContributions[index+1:]
+			}
+			return obj, nil
+		} else if errors.IsNotFound(err) {
+			continue
+		} else {
+			return nil, err
+		}
+	}
+	return nil, nil
+}
+
+// GetAllElectricityContributionsIter returns an iterator for all children of given type
+func (obj *InventoryTenant) GetAllElectricityContributionsIter(ctx context.Context) (
+	result InventoryTenantElectricityContributions) {
+	result.client = obj.client
+	for _, v := range obj.client.children.GetChildren("tenants.inventory.saurient.io", obj.Name, "electricitycontributions.inventory.saurient.io") {
+		result.ElectricityContributions = append(result.ElectricityContributions, baseinventorysaurientiov1.Child{
+			Group: "inventory.saurient.io",
+			Kind:  "ElectricityContribution",
+			Name:  v,
+		})
+	}
+	return
+}
+
+// GetAllElectricityContributions returns all children of a given type
+func (obj *InventoryTenant) GetAllElectricityContributions(ctx context.Context) (
+	result []*InventoryElectricityContribution, err error) {
+	for _, v := range obj.client.children.GetChildren("tenants.inventory.saurient.io", obj.Name, "electricitycontributions.inventory.saurient.io") {
+		logger.Debugf("[InventoryTenant GetAllElectricityContributions] Get next ElectricityContributions with name %s", v)
+		l, err := obj.client.Inventory().GetElectricityContributionByName(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		result = append(result, l)
+	}
+	return
+}
+
+// GetElectricityContributions returns child which has given displayName
+func (obj *InventoryTenant) GetElectricityContributions(ctx context.Context,
+	displayName string) (result *InventoryElectricityContribution, err error) {
+
+	parentLabels := make(map[string]string)
+	for k, v := range obj.Labels {
+		parentLabels[k] = v
+	}
+	parentLabels["tenants.inventory.saurient.io"] = obj.DisplayName()
+	childHashName := helper.GetHashedName("electricitycontributions.inventory.saurient.io", parentLabels, displayName)
+	logger.Debugf("[GetElectricityContributions] in InventoryTenant with name %s, displayName %s, parentLabels %#v", childHashName, displayName, parentLabels)
+	if obj.client.children.IsChildExists("tenants.inventory.saurient.io", obj.Name, "electricitycontributions.inventory.saurient.io", childHashName) == false {
+		logger.Debugf("[GetElectricityContributions] ChildNotFound ElectricityContributions with name %s, displayName %s ", childHashName, displayName)
+		return nil, NewChildNotFound(obj.DisplayName(), "Inventory.Tenant", "ElectricityContributions", displayName)
+	}
+
+	logger.Debugf("[GetElectricityContributions] invoke GetElectricityContributionByName name %s, displayName %s", childHashName, displayName)
+	result, err = obj.client.Inventory().GetElectricityContributionByName(ctx, childHashName)
+	return
+}
+
+// AddElectricityContributions calculates hashed name of the child to create based on objToCreate.Name
+// and parents names and creates it. objToCreate.Name is changed to the hashed name. Original name is preserved in
+// nexus/display_name label and can be obtained using DisplayName() method.
+func (obj *InventoryTenant) AddElectricityContributions(ctx context.Context,
+	objToCreate *baseinventorysaurientiov1.ElectricityContribution) (result *InventoryElectricityContribution, err error) {
+	logger.Debugf("[AddElectricityContributions] Received objToAdd: %s", objToCreate.GetName())
+	if objToCreate.Labels == nil {
+		objToCreate.Labels = map[string]string{}
+	}
+	for _, v := range helper.GetCRDParentsMap()["tenants.inventory.saurient.io"] {
+		objToCreate.Labels[v] = obj.Labels[v]
+	}
+	objToCreate.Labels["tenants.inventory.saurient.io"] = obj.DisplayName()
+	if objToCreate.Labels[common.IsNameHashedLabel] != "true" {
+		objToCreate.Labels[common.DisplayNameLabel] = objToCreate.GetName()
+		objToCreate.Labels[common.IsNameHashedLabel] = "true"
+		hashedName := helper.GetHashedName(objToCreate.CRDName(), objToCreate.Labels, objToCreate.GetName())
+		objToCreate.Name = hashedName
+	}
+	result, err = obj.client.Inventory().CreateElectricityContributionByName(ctx, objToCreate)
+	logger.Debugf("[AddElectricityContributions] ElectricityContribution created successfully: %s", objToCreate.GetName())
+	updatedObj, getErr := obj.client.Inventory().GetTenantByName(ctx, obj.GetName())
+	if getErr == nil {
+		obj.Tenant = updatedObj.Tenant
+	}
+	logger.Debugf("[AddElectricityContributions] Executed Successfully: %s", objToCreate.GetName())
+	return
+}
+
+// DeleteElectricityContributions calculates hashed name of the child to delete based on displayName
+// and parents names and deletes it.
+
+func (obj *InventoryTenant) DeleteElectricityContributions(ctx context.Context, displayName string) (err error) {
+	logger.Debugf("[ DeleteElectricityContributions] Received for ElectricityContribution object: %s to delete", displayName)
+
+	parentLabels := make(map[string]string)
+	for k, v := range obj.Labels {
+		parentLabels[k] = v
+	}
+	parentLabels["tenants.inventory.saurient.io"] = obj.DisplayName()
+	childHashName := helper.GetHashedName("electricitycontributions.inventory.saurient.io", parentLabels, displayName)
+	if obj.client.children.IsChildExists("tenants.inventory.saurient.io", obj.Name, "electricitycontributions.inventory.saurient.io", childHashName) == false {
+		return NewChildNotFound(obj.DisplayName(), "Inventory.Tenant", "ElectricityContributions", displayName)
+	}
+
+	err = obj.client.Inventory().DeleteElectricityContributionByName(ctx, childHashName)
+	if err != nil {
+		return err
+	}
+	logger.Debugf("[ DeleteElectricityContributions] ElectricityContribution object: %s deleted successfully", displayName)
+	updatedObj, err := obj.client.Inventory().GetTenantByName(ctx, obj.GetName())
+	if err == nil {
+		obj.Tenant = updatedObj.Tenant
+	}
+	return
 }
 
 type InventoryTenantUtilitySetups struct {
@@ -9986,6 +10128,54 @@ func (c *tenantInventorySaurientV1Chainer) RegisterUpdateCallback(cbfn func(oldO
 
 func (c *tenantInventorySaurientV1Chainer) RegisterDeleteCallback(cbfn func(obj *InventoryTenant)) (cache.ResourceEventHandlerRegistration, error) {
 	return c.RegisterEventHandler(nil, nil, cbfn)
+}
+
+func (c *tenantInventorySaurientV1Chainer) ElectricityContributions(name string) *electricitycontributionInventorySaurientV1Chainer {
+	parentLabels := c.parentLabels
+	parentLabels["electricitycontributions.inventory.saurient.io"] = name
+	return &electricitycontributionInventorySaurientV1Chainer{
+		client:       c.client,
+		name:         name,
+		parentLabels: parentLabels,
+	}
+}
+
+// GetElectricityContributions calculates hashed name of the object based on displayName and it's parents and returns the object
+func (c *tenantInventorySaurientV1Chainer) GetElectricityContributions(ctx context.Context, displayName string) (result *InventoryElectricityContribution, err error) {
+	hashedName := helper.GetHashedName("electricitycontributions.inventory.saurient.io", c.parentLabels, displayName)
+	logger.Debugf("[GetElectricityContributions] using chainer for name %s, displayName %s, labels %#v", hashedName, displayName, c.parentLabels)
+	return c.client.Inventory().GetElectricityContributionByName(ctx, hashedName)
+}
+
+// AddElectricityContributions calculates hashed name of the child to create based on objToCreate.Name
+// and parents names and creates it. objToCreate.Name is changed to the hashed name. Original name is preserved in
+// nexus/display_name label and can be obtained using DisplayName() method.
+func (c *tenantInventorySaurientV1Chainer) AddElectricityContributions(ctx context.Context,
+	objToCreate *baseinventorysaurientiov1.ElectricityContribution) (result *InventoryElectricityContribution, err error) {
+	if objToCreate.Labels == nil {
+		objToCreate.Labels = map[string]string{}
+	}
+	for k, v := range c.parentLabels {
+		objToCreate.Labels[k] = v
+	}
+	if objToCreate.Labels[common.IsNameHashedLabel] != "true" {
+		objToCreate.Labels[common.DisplayNameLabel] = objToCreate.GetName()
+		objToCreate.Labels[common.IsNameHashedLabel] = "true"
+		hashedName := helper.GetHashedName("electricitycontributions.inventory.saurient.io", c.parentLabels, objToCreate.GetName())
+		objToCreate.Name = hashedName
+	}
+	return c.client.Inventory().CreateElectricityContributionByName(ctx, objToCreate)
+}
+
+// DeleteElectricityContributions calculates hashed name of the child to delete based on displayName
+// and parents names and deletes it.
+func (c *tenantInventorySaurientV1Chainer) DeleteElectricityContributions(ctx context.Context, name string) (err error) {
+	if c.parentLabels == nil {
+		c.parentLabels = map[string]string{}
+	}
+	c.parentLabels[common.IsNameHashedLabel] = "true"
+	hashedName := helper.GetHashedName("electricitycontributions.inventory.saurient.io", c.parentLabels, name)
+	return c.client.Inventory().DeleteElectricityContributionByName(ctx, hashedName)
 }
 
 func (c *tenantInventorySaurientV1Chainer) UtilitySetups(name string) *utilitysetupInventorySaurientV1Chainer {
@@ -19907,6 +20097,713 @@ func (c *mappingrevisionInventorySaurientV1Chainer) RegisterUpdateCallback(cbfn 
 }
 
 func (c *mappingrevisionInventorySaurientV1Chainer) RegisterDeleteCallback(cbfn func(obj *InventoryMappingRevision)) (cache.ResourceEventHandlerRegistration, error) {
+	return c.RegisterEventHandler(nil, nil, cbfn)
+}
+
+func (group *InventorySaurientV1) GetElectricityContributionChildrenMap() map[string]baseinventorysaurientiov1.Child {
+	return map[string]baseinventorysaurientiov1.Child{}
+}
+
+func (group *InventorySaurientV1) GetElectricityContributionChild(grp, kind, name string) baseinventorysaurientiov1.Child {
+	return baseinventorysaurientiov1.Child{
+		Group: grp,
+		Kind:  kind,
+		Name:  name,
+	}
+}
+
+// GetElectricityContributionByName returns object stored in the database under the hashedName which is a hash of display
+// name and parents names. Use it when you know hashed name of object.
+func (group *InventorySaurientV1) GetElectricityContributionByName(ctx context.Context, hashedName string) (*InventoryElectricityContribution, error) {
+	key := "electricitycontributions.inventory.saurient.io"
+	if s, ok := group.client.subscriptions.Load(key); ok {
+		// Check if the object is in write cache.
+		resWrCache, inWrCache := s.(*subscription).WriteCacheObjects.Load(hashedName)
+		item, exists, _ := s.(*subscription).informer.GetStore().GetByKey(hashedName)
+		if exists {
+			logger.Debugf("[GetElectricityContributionByName] Object: %s exists in cache", hashedName)
+			resultCache, _ := item.(*baseinventorysaurientiov1.ElectricityContribution)
+			subsCacheVersion, subsCacheVersionErr := strconv.Atoi(resultCache.ResourceVersion)
+			if subsCacheVersionErr != nil {
+				logger.Debugf("[GetElectricityContributionByName] Getting version of Object: %s failed with error %v", hashedName, subsCacheVersionErr)
+			}
+
+			writeCacheVersion := 0
+			var writeCacheVersionErr error
+			if inWrCache {
+				writeCacheVersion, writeCacheVersionErr = strconv.Atoi(resWrCache.(*baseinventorysaurientiov1.ElectricityContribution).ResourceVersion)
+				if writeCacheVersionErr != nil {
+					logger.Debugf("[GetElectricityContributionByName] Getting version of Object: %s in write cache failed with error %v", hashedName, writeCacheVersionErr)
+				}
+			}
+
+			if !inWrCache || subsCacheVersion >= writeCacheVersion {
+				if inWrCache {
+					s.(*subscription).WriteCacheObjects.Delete(hashedName)
+				}
+				return &InventoryElectricityContribution{
+					client:                  group.client,
+					ElectricityContribution: resultCache.DeepCopy(),
+				}, nil
+			}
+		}
+		if inWrCache {
+			return &InventoryElectricityContribution{
+				client:                  group.client,
+				ElectricityContribution: resWrCache.(*baseinventorysaurientiov1.ElectricityContribution).DeepCopy(),
+			}, nil
+		}
+	}
+
+	retryCount := 0
+	for {
+		result, err := group.client.baseClient.
+			InventorySaurientV1().
+			ElectricityContributions().Get(ctx, hashedName, metav1.GetOptions{})
+		if err == nil {
+			return &InventoryElectricityContribution{
+				client:                  group.client,
+				ElectricityContribution: result,
+			}, nil
+		} else if errors.IsNotFound(err) {
+			logger.Debugf("[GetElectricityContributionByName]: object %v not found", hashedName)
+			return nil, err
+		} else {
+			if errors.IsTimeout(err) || customerrors.Is(err, context.DeadlineExceeded) {
+				logger.Debugf("[Retry count: (%d) obj: %s ] %+v", retryCount, hashedName, err)
+				if retryCount == maxRetryCount {
+					logger.Errorf("Max retry exceed on Get ElectricityContributions: %s", hashedName)
+					return nil, err
+				}
+				retryCount += 1
+				time.Sleep(sleepTime * time.Second)
+			} else if customerrors.Is(err, context.Canceled) {
+				logger.Errorf("[GetElectricityContributionByName]: %+v", err)
+				return nil, context.Canceled
+			} else {
+				logger.Errorf("[GetElectricityContributionByName]: %+v", err)
+				return nil, err
+			}
+		}
+	}
+}
+
+// ForceReadElectricityContributionByName read object directly from the database under the hashedName which is a hash of display
+// name and parents names. Use it when you know hashed name of object.
+func (group *InventorySaurientV1) ForceReadElectricityContributionByName(ctx context.Context, hashedName string) (*InventoryElectricityContribution, error) {
+	logger.Debugf("[ForceReadElectricityContributionByName] Received object :%s to read from DB", hashedName)
+	retryCount := 0
+	for {
+		result, err := group.client.baseClient.
+			InventorySaurientV1().
+			ElectricityContributions().Get(ctx, hashedName, metav1.GetOptions{})
+		if err != nil {
+			logger.Errorf("[ForceReadElectricityContributionByName] Failed to Get ElectricityContributions: %+v", err)
+			if errors.IsTimeout(err) || customerrors.Is(err, context.DeadlineExceeded) {
+				logger.Errorf("[Retry Count: %d ] %+v", retryCount, err)
+				if retryCount == maxRetryCount {
+					logger.Errorf("Max Retry exceed on Get ElectricityContributions: %s", hashedName)
+					return nil, err
+				}
+				retryCount += 1
+				time.Sleep(sleepTime * time.Second)
+			} else if customerrors.Is(err, context.Canceled) {
+				logger.Errorf("[ForceReadElectricityContributionByName]: %+v", err)
+				return nil, context.Canceled
+			} else {
+				logger.Errorf("[ForceReadElectricityContributionByName]: %+v", err)
+				return nil, err
+			}
+		} else {
+			logger.Debugf("[ForceReadElectricityContributionByName] Executed Successfully :%s", hashedName)
+			return &InventoryElectricityContribution{
+				client:                  group.client,
+				ElectricityContribution: result,
+			}, nil
+		}
+	}
+}
+
+// DeleteElectricityContributionByName deletes object stored in the database under the hashedName which is a hash of
+// display name and parents names. Use it when you know hashed name of object.
+func (group *InventorySaurientV1) DeleteElectricityContributionByName(ctx context.Context, hashedName string) (err error) {
+	logger.Debugf("[DeleteElectricityContributionByName] Received objectToDelete: %s", hashedName)
+	var (
+		retryCount int
+		result     *baseinventorysaurientiov1.ElectricityContribution
+	)
+
+	retryCount = 0
+	for {
+		result, err = group.client.baseClient.
+			InventorySaurientV1().
+			ElectricityContributions().Get(ctx, hashedName, metav1.GetOptions{})
+		if err != nil {
+			logger.Errorf("[DeleteElectricityContributionByName] Failed to get ElectricityContributions: %+v", err)
+			if errors.IsTimeout(err) || customerrors.Is(err, context.DeadlineExceeded) {
+				logger.Debugf("[Retry count: (%d) obj: %s ] %+v", retryCount, hashedName, err)
+				if retryCount == maxRetryCount {
+					logger.Errorf("Max retry exceed on get ElectricityContributions: %s", hashedName)
+					return err
+				}
+				retryCount += 1
+				time.Sleep(sleepTime * time.Second)
+			} else if customerrors.Is(err, context.Canceled) {
+				logger.Errorf("[DeleteElectricityContributionByName] context canceled: %s", hashedName)
+				return context.Canceled
+			} else if errors.IsNotFound(err) {
+				logger.Errorf("[DeleteElectricityContributionByName] Object: %s not found", hashedName)
+				break
+			} else {
+				logger.Errorf("[DeleteElectricityContributionByName] Object: %s unexpected error: %+v", hashedName, err)
+				return err
+			}
+		} else {
+			break
+		}
+	}
+
+	if result == nil {
+		return err
+	}
+
+	retryCount = 0
+	for {
+		err = group.client.baseClient.
+			InventorySaurientV1().
+			ElectricityContributions().Delete(ctx, hashedName, metav1.DeleteOptions{})
+		if err != nil {
+			logger.Errorf("[DeleteElectricityContributionByName] failed to delete ElectricityContributions: %+v", err)
+			if errors.IsTimeout(err) || customerrors.Is(err, context.DeadlineExceeded) {
+				logger.Debugf("[Retry count: (%d) obj: %s ] %+v", retryCount, hashedName, err)
+				if retryCount == maxRetryCount {
+					logger.Errorf("Max retry exceed on delete ElectricityContributions: %s", hashedName)
+					return err
+				}
+				retryCount += 1
+				time.Sleep(sleepTime * time.Second)
+			} else if customerrors.Is(err, context.Canceled) {
+				logger.Errorf("[DeleteElectricityContributionByName]: context canceled: %s", hashedName)
+				return context.Canceled
+			} else if errors.IsNotFound(err) {
+				logger.Errorf("[DeleteElectricityContributionByName] Object: %s not found", hashedName)
+				break
+			} else {
+				logger.Errorf("[DeleteElectricityContributionByName] Object: %s unexpected error: %+v", hashedName, err)
+				return err
+			}
+		} else {
+			if s, ok := group.client.subscriptions.Load("electricitycontributions.inventory.saurient.io"); ok {
+				s.(*subscription).WriteCacheObjects.Delete(hashedName)
+			}
+			break
+		}
+	}
+	// Get Parent Node and check if gvk present before patch
+
+	logger.Debugf("[DeleteElectricityContributionByName] Get parent details for object: %s", hashedName)
+	// var patch Patch
+	parents := result.GetLabels()
+	if parents == nil {
+		parents = make(map[string]string)
+	}
+	parentName, ok := parents["tenants.inventory.saurient.io"]
+	if !ok {
+		parentName = helper.DefaultKey
+	}
+	if result.GetLabels() != nil {
+		if parents[common.IsNameHashedLabel] == "true" {
+			parentName = helper.GetHashedName("tenants.inventory.saurient.io", parents, parentName)
+		}
+	} else {
+		parentName = helper.GetHashedName("tenants.inventory.saurient.io", parents, parentName)
+	}
+	group.client.children.RemoveChild("tenants.inventory.saurient.io", parentName, "electricitycontributions.inventory.saurient.io", hashedName)
+
+	return nil
+}
+
+// CreateElectricityContributionByName creates object in the database without hashing the name.
+// Use it directly ONLY when objToCreate.Name is hashed name of the object.
+func (group *InventorySaurientV1) CreateElectricityContributionByName(ctx context.Context,
+	objToCreate *baseinventorysaurientiov1.ElectricityContribution) (*InventoryElectricityContribution, error) {
+	logger.Debugf("[CreateElectricityContributionByName] Received objToCreate: %s", objToCreate.GetName())
+	if objToCreate.GetLabels() == nil {
+		objToCreate.Labels = make(map[string]string)
+	}
+	if _, ok := objToCreate.Labels[common.DisplayNameLabel]; !ok {
+		objToCreate.Labels[common.DisplayNameLabel] = objToCreate.GetName()
+	}
+
+	var (
+		retryCount int
+		result     *baseinventorysaurientiov1.ElectricityContribution
+		err        error
+	)
+	retryCount = 0
+	for {
+		result, err = group.client.baseClient.
+			InventorySaurientV1().
+			ElectricityContributions().Create(ctx, objToCreate, metav1.CreateOptions{})
+		if err != nil {
+			logger.Errorf("[CreateElectricityContributionByName] Failed to create ElectricityContribution: %s, error: %+v", objToCreate.GetName(), err)
+			if errors.IsTimeout(err) || customerrors.Is(err, context.DeadlineExceeded) {
+				logger.Debugf("[Retry count: (%d) obj: %s ] %+v", retryCount, objToCreate.GetName(), err)
+				if retryCount == maxRetryCount {
+					logger.Errorf("Max retry exceed on create ElectricityContribution: %s", objToCreate.GetName())
+					return nil, err
+				}
+				retryCount += 1
+				time.Sleep(sleepTime * time.Second)
+			} else if customerrors.Is(err, context.Canceled) {
+				logger.Errorf("[CreateElectricityContributionByName] context canceled while creating ElectricityContribution: %s", objToCreate.GetName())
+				return nil, context.Canceled
+			} else if errors.IsAlreadyExists(err) {
+				logger.Debugf("[CreateElectricityContributionByName] ElectricityContribution: %s already exists, error: %+v", objToCreate.GetName(), err)
+				result, err = group.client.baseClient.InventorySaurientV1().ElectricityContributions().Get(ctx, objToCreate.GetName(), metav1.GetOptions{})
+				if err != nil {
+					logger.Fatalf("[CreateElectricityContributionByName] Unable to Get ElectricityContribution %s after it was flagged as already exists, error: %+v", objToCreate.GetName(), err)
+				}
+				break
+			} else {
+				logger.Errorf("[CreateElectricityContributionByName] found unexpected error while creating ElectricityContribution: %s, error: %+v", objToCreate.GetName(), err)
+				return nil, err
+			}
+		} else {
+			logger.Debugf("[CreateElectricityContributionByName] ElectricityContribution: %s created successfully", objToCreate.GetName())
+			if s, ok := group.client.subscriptions.Load("electricitycontributions.inventory.saurient.io"); ok {
+				logger.Debugf("[CreateElectricityContributionByName] ElectricityContribution: %s stored in wr-cache", objToCreate.GetName())
+				s.(*subscription).WriteCacheObjects.Store(objToCreate.GetName(), result)
+			}
+			break
+		}
+	}
+
+	parentName, ok := objToCreate.GetLabels()["tenants.inventory.saurient.io"]
+	if !ok {
+		parentName = helper.DefaultKey
+	}
+	parentHashedName := helper.GetHashedName("tenants.inventory.saurient.io", objToCreate.GetLabels(), parentName)
+
+	group.client.children.AddChild("tenants.inventory.saurient.io", parentHashedName, "electricitycontributions.inventory.saurient.io", objToCreate.Name)
+
+	logger.Debugf("[CreateElectricityContributionByName] Executed Successfully: %s", objToCreate.GetName())
+	return &InventoryElectricityContribution{
+		client:                  group.client,
+		ElectricityContribution: result,
+	}, nil
+}
+
+// UpdateElectricityContributionByName updates object stored in the database under the hashedName which is a hash of
+// display name and parents names.
+func (group *InventorySaurientV1) UpdateElectricityContributionByName(ctx context.Context,
+	objToUpdate *baseinventorysaurientiov1.ElectricityContribution) (*InventoryElectricityContribution, error) {
+	logger.Debugf("[UpdateElectricityContributionByName] Received objToUpdate: %s", objToUpdate.GetName())
+
+	var patch Patch
+
+	if objToUpdate.Annotations != nil || objToUpdate.Labels != nil {
+		current, err := group.client.Inventory().GetElectricityContributionByName(ctx, objToUpdate.Name)
+		if err != nil {
+			return nil, err
+		}
+
+		if objToUpdate.Annotations != nil {
+			if current.Annotations[ownershipAnnotation] != "" {
+				objToUpdate.Annotations[ownershipAnnotation] = current.Annotations[ownershipAnnotation]
+			}
+			patch = append(patch, PatchOp{
+				Op:    "replace",
+				Path:  "/metadata/annotations",
+				Value: objToUpdate.Annotations,
+			})
+		}
+
+		if objToUpdate.Labels != nil {
+			parentsList := helper.GetCRDParentsMap()["electricitycontributions.inventory.saurient.io"]
+			for _, k := range parentsList {
+				objToUpdate.Labels[k] = current.Labels[k]
+			}
+			objToUpdate.Labels[common.IsNameHashedLabel] = current.Labels[common.IsNameHashedLabel]
+			objToUpdate.Labels[common.DisplayNameLabel] = current.Labels[common.DisplayNameLabel]
+			patch = append(patch, PatchOp{
+				Op:    "replace",
+				Path:  "/metadata/labels",
+				Value: objToUpdate.Labels,
+			})
+		}
+		patch = append(patch, PatchOp{
+			Op:    "replace",
+			Path:  "/metadata/finalizers",
+			Value: objToUpdate.Finalizers,
+		})
+	}
+
+	var rt reflect.Type
+
+	rt = reflect.TypeOf(objToUpdate.Spec.RecordID)
+	if rt.Kind() == reflect.Slice || rt.Kind() == reflect.Array || rt.Kind() == reflect.Map {
+		if !reflect.ValueOf(objToUpdate.Spec.RecordID).IsNil() {
+			patchValueRecordID := objToUpdate.Spec.RecordID
+			patchOpRecordID := PatchOp{
+				Op:    "replace",
+				Path:  "/spec/recordID",
+				Value: patchValueRecordID,
+			}
+			patch = append(patch, patchOpRecordID)
+		}
+	} else {
+		patchValueRecordID := objToUpdate.Spec.RecordID
+		patchOpRecordID := PatchOp{
+			Op:    "replace",
+			Path:  "/spec/recordID",
+			Value: patchValueRecordID,
+		}
+		patch = append(patch, patchOpRecordID)
+	}
+
+	rt = reflect.TypeOf(objToUpdate.Spec.TenantID)
+	if rt.Kind() == reflect.Slice || rt.Kind() == reflect.Array || rt.Kind() == reflect.Map {
+		if !reflect.ValueOf(objToUpdate.Spec.TenantID).IsNil() {
+			patchValueTenantID := objToUpdate.Spec.TenantID
+			patchOpTenantID := PatchOp{
+				Op:    "replace",
+				Path:  "/spec/tenant_id",
+				Value: patchValueTenantID,
+			}
+			patch = append(patch, patchOpTenantID)
+		}
+	} else {
+		patchValueTenantID := objToUpdate.Spec.TenantID
+		patchOpTenantID := PatchOp{
+			Op:    "replace",
+			Path:  "/spec/tenant_id",
+			Value: patchValueTenantID,
+		}
+		patch = append(patch, patchOpTenantID)
+	}
+
+	rt = reflect.TypeOf(objToUpdate.Spec.FacilityID)
+	if rt.Kind() == reflect.Slice || rt.Kind() == reflect.Array || rt.Kind() == reflect.Map {
+		if !reflect.ValueOf(objToUpdate.Spec.FacilityID).IsNil() {
+			patchValueFacilityID := objToUpdate.Spec.FacilityID
+			patchOpFacilityID := PatchOp{
+				Op:    "replace",
+				Path:  "/spec/facility_id",
+				Value: patchValueFacilityID,
+			}
+			patch = append(patch, patchOpFacilityID)
+		}
+	} else {
+		patchValueFacilityID := objToUpdate.Spec.FacilityID
+		patchOpFacilityID := PatchOp{
+			Op:    "replace",
+			Path:  "/spec/facility_id",
+			Value: patchValueFacilityID,
+		}
+		patch = append(patch, patchOpFacilityID)
+	}
+
+	rt = reflect.TypeOf(objToUpdate.Spec.Revision)
+	if rt.Kind() == reflect.Slice || rt.Kind() == reflect.Array || rt.Kind() == reflect.Map {
+		if !reflect.ValueOf(objToUpdate.Spec.Revision).IsNil() {
+			patchValueRevision := objToUpdate.Spec.Revision
+			patchOpRevision := PatchOp{
+				Op:    "replace",
+				Path:  "/spec/revision",
+				Value: patchValueRevision,
+			}
+			patch = append(patch, patchOpRevision)
+		}
+	} else {
+		patchValueRevision := objToUpdate.Spec.Revision
+		patchOpRevision := PatchOp{
+			Op:    "replace",
+			Path:  "/spec/revision",
+			Value: patchValueRevision,
+		}
+		patch = append(patch, patchOpRevision)
+	}
+
+	rt = reflect.TypeOf(objToUpdate.Spec.Definition)
+	if rt.Kind() == reflect.Slice || rt.Kind() == reflect.Array || rt.Kind() == reflect.Map {
+		if !reflect.ValueOf(objToUpdate.Spec.Definition).IsNil() {
+			patchValueDefinition := objToUpdate.Spec.Definition
+			patchOpDefinition := PatchOp{
+				Op:    "replace",
+				Path:  "/spec/definition",
+				Value: patchValueDefinition,
+			}
+			patch = append(patch, patchOpDefinition)
+		}
+	} else {
+		patchValueDefinition := objToUpdate.Spec.Definition
+		patchOpDefinition := PatchOp{
+			Op:    "replace",
+			Path:  "/spec/definition",
+			Value: patchValueDefinition,
+		}
+		patch = append(patch, patchOpDefinition)
+	}
+
+	marshaled, err := patch.Marshal()
+	if err != nil {
+		return nil, err
+	}
+
+	var (
+		result *baseinventorysaurientiov1.ElectricityContribution
+	)
+	newCtx := context.TODO()
+	retryCount := 0
+	for {
+		result, err = group.client.baseClient.
+			InventorySaurientV1().
+			ElectricityContributions().Patch(newCtx, objToUpdate.GetName(), types.JSONPatchType, marshaled, metav1.PatchOptions{}, "")
+		if err != nil {
+			logger.Errorf("[UpdateElectricityContributionByName] Failed to patch ElectricityContribution %s with error: %+v", objToUpdate.GetName(), err)
+			if errors.IsTimeout(err) || customerrors.Is(err, context.DeadlineExceeded) {
+				logger.Debugf("[Retry count: (%d) obj: %s ] %+v", retryCount, objToUpdate.GetName(), err)
+				if retryCount == maxRetryCount {
+					logger.Errorf("Max retry exceed on patching: %s", objToUpdate.GetName())
+					logger.Debugf("Trigger ElectricityContribution Delete: %s", objToUpdate.GetName())
+					delErr := group.DeleteElectricityContributionByName(newCtx, objToUpdate.GetName())
+					if delErr != nil {
+						logger.Debugf("Error occur while deleting ElectricityContribution: %s", objToUpdate.GetName())
+						return nil, delErr
+					}
+					logger.Debugf("ElectricityContribution deleted: %s", objToUpdate.GetName())
+					return nil, err
+				}
+				retryCount += 1
+				time.Sleep(sleepTime * time.Second)
+			} else if customerrors.Is(err, context.Canceled) {
+				logger.Errorf("[UpdateElectricityContributionByName]: context canceled: %s", objToUpdate.GetName())
+				return nil, context.Canceled
+			} else {
+				logger.Errorf("[UpdateElectricityContributionByName] Object: %s unexpected error: %+v", objToUpdate.GetName(), err)
+				logger.Debugf("Trigger ElectricityContribution Delete: %s", objToUpdate.GetName())
+				delErr := group.DeleteElectricityContributionByName(newCtx, objToUpdate.GetName())
+				if delErr != nil {
+					logger.Debugf("Error occur while deleting ElectricityContribution: %+v", objToUpdate.GetName())
+					return nil, delErr
+				}
+				logger.Debugf("ElectricityContribution Deleted: %s", objToUpdate.GetName())
+				return nil, err
+			}
+		} else {
+			logger.Debugf("[UpdateElectricityContributionByName] Patch ElectricityContribution Success :%s", objToUpdate.GetName())
+			if s, ok := group.client.subscriptions.Load("electricitycontributions.inventory.saurient.io"); ok {
+				logger.Debugf("[UpdateElectricityContributionByName] %s stored in wr-cache", objToUpdate.GetName())
+				s.(*subscription).WriteCacheObjects.Store(objToUpdate.GetName(), result)
+			}
+			break
+		}
+	}
+	logger.Debugf("[UpdateElectricityContributionByName] Executed Successfully %s", objToUpdate.GetName())
+	return &InventoryElectricityContribution{
+		client:                  group.client,
+		ElectricityContribution: result,
+	}, nil
+}
+
+// ListElectricityContributions returns slice of all existing objects of this type. Selectors can be provided in opts parameter.
+func (group *InventorySaurientV1) ListElectricityContributions(ctx context.Context,
+	opts metav1.ListOptions) (result []*InventoryElectricityContribution, err error) {
+	key := "electricitycontributions.inventory.saurient.io"
+	if s, ok := group.client.subscriptions.Load(key); ok && s.(*subscription).informer.HasSynced() {
+		items := s.(*subscription).informer.GetStore().List()
+		result = make([]*InventoryElectricityContribution, len(items))
+		for k, v := range items {
+			item, _ := v.(*baseinventorysaurientiov1.ElectricityContribution)
+			result[k] = &InventoryElectricityContribution{
+				client:                  group.client,
+				ElectricityContribution: item.DeepCopy(),
+			}
+		}
+	} else {
+		list, err := group.client.baseClient.InventorySaurientV1().
+			ElectricityContributions().List(ctx, opts)
+		if err != nil {
+			return nil, err
+		}
+		result = make([]*InventoryElectricityContribution, len(list.Items))
+		for k, v := range list.Items {
+			item := v
+			result[k] = &InventoryElectricityContribution{
+				client:                  group.client,
+				ElectricityContribution: &item,
+			}
+		}
+	}
+	return
+}
+
+type InventoryElectricityContribution struct {
+	client *Clientset
+	*baseinventorysaurientiov1.ElectricityContribution
+}
+
+// Delete removes obj and all it's children from the database.
+func (obj *InventoryElectricityContribution) Delete(ctx context.Context) error {
+	err := obj.client.Inventory().DeleteElectricityContributionByName(ctx, obj.GetName())
+	if err != nil {
+		return err
+	}
+	obj.ElectricityContribution = nil
+	return nil
+}
+
+// Update updates spec of object in database. Children and Link can not be updated using this function.
+func (obj *InventoryElectricityContribution) Update(ctx context.Context) error {
+	result, err := obj.client.Inventory().UpdateElectricityContributionByName(ctx, obj.ElectricityContribution)
+	if err != nil {
+		return err
+	}
+	obj.ElectricityContribution = result.ElectricityContribution
+	return nil
+}
+
+func (obj *InventoryElectricityContribution) GetParent(ctx context.Context) (result *InventoryTenant, err error) {
+	hashedName := helper.GetHashedName("tenants.inventory.saurient.io", obj.Labels, obj.Labels["tenants.inventory.saurient.io"])
+	logger.Debugf("[GetParent] Get parent of InventoryElectricityContribution name %s [labels %#v] of parent type tenants.inventory.saurient.io and name %s", obj.Name, obj.Labels, hashedName)
+	return obj.client.Inventory().GetTenantByName(ctx, hashedName)
+}
+
+type electricitycontributionInventorySaurientV1Chainer struct {
+	client       *Clientset
+	name         string
+	parentLabels map[string]string
+}
+
+// informer shares one watch and one set of hierarchy handlers per client/resource.
+func (c *electricitycontributionInventorySaurientV1Chainer) informer() (cache.SharedIndexInformer, error) {
+	var internal cache.ResourceEventHandler
+
+	internal = cache.ResourceEventHandlerFuncs{
+		AddFunc: func(obj interface{}) {
+			if resource := c.eventResource(obj); resource != nil {
+				c.addCallback(resource)
+			}
+		},
+		DeleteFunc: func(obj interface{}) {
+			if resource := c.eventResource(obj); resource != nil {
+				c.deleteCallback(resource)
+			}
+		},
+	}
+
+	return c.client.subscribe("electricitycontributions.inventory.saurient.io", func() cache.SharedIndexInformer {
+		return informerinventorysaurientiov1.NewElectricityContributionInformer(c.client.baseClient, informerResyncPeriod*time.Second, cache.Indexers{})
+	}, internal)
+}
+
+func (c *electricitycontributionInventorySaurientV1Chainer) Subscribe() {
+	if _, err := c.informer(); err != nil {
+		logger.Errorf("Subscribe electricitycontributions.inventory.saurient.io: %v", err)
+	}
+}
+
+func (c *electricitycontributionInventorySaurientV1Chainer) Unsubscribe() {
+	c.client.unsubscribe("electricitycontributions.inventory.saurient.io")
+}
+
+func (c *electricitycontributionInventorySaurientV1Chainer) IsSubscribed() bool {
+	_, ok := c.client.subscriptions.Load("electricitycontributions.inventory.saurient.io")
+	return ok
+}
+
+func (c *electricitycontributionInventorySaurientV1Chainer) addCallback(obj *baseinventorysaurientiov1.ElectricityContribution) {
+	parentDisplayName := helper.DefaultKey
+	if value, ok := obj.Labels["tenants.inventory.saurient.io"]; ok {
+		parentDisplayName = value
+	}
+	parentHashName := helper.GetHashedName("tenants.inventory.saurient.io", obj.Labels, parentDisplayName)
+	logger.Debugf("[addCallback] received for electricitycontributions.inventory.saurient.io name %s parent tenants.inventory.saurient.io name %s parentDisplayName %s", obj.Name, parentHashName, parentDisplayName)
+
+	c.client.children.AddChild("tenants.inventory.saurient.io", parentHashName, "electricitycontributions.inventory.saurient.io", obj.Name)
+}
+
+func (c *electricitycontributionInventorySaurientV1Chainer) deleteCallback(obj *baseinventorysaurientiov1.ElectricityContribution) {
+	parentDisplayName := helper.DefaultKey
+	if value, ok := obj.Labels["tenants.inventory.saurient.io"]; ok {
+		parentDisplayName = value
+	}
+	parentHashName := helper.GetHashedName("tenants.inventory.saurient.io", obj.Labels, parentDisplayName)
+	logger.Debugf("[deleteCallback] received for electricitycontributions.inventory.saurient.io name %s parent tenants.inventory.saurient.io name %s parentDisplayName %s", obj.Name, parentHashName, parentDisplayName)
+
+	c.client.children.RemoveChild("tenants.inventory.saurient.io", parentHashName, "electricitycontributions.inventory.saurient.io", obj.Name)
+}
+
+// eventResource unwraps deletion tombstones without copying. Internal hierarchy
+// bookkeeping only reads these objects; application callbacks use eventObject.
+func (c *electricitycontributionInventorySaurientV1Chainer) eventResource(obj interface{}) *baseinventorysaurientiov1.ElectricityContribution {
+	resource, ok := subscriptionObject(obj).(*baseinventorysaurientiov1.ElectricityContribution)
+	if !ok || resource == nil {
+		logger.Errorf("Ignoring invalid electricitycontributions.inventory.saurient.io notification: %T", obj)
+		return nil
+	}
+	return resource
+}
+
+// Every application callback receives its own copy of the cached object.
+func (c *electricitycontributionInventorySaurientV1Chainer) eventObject(obj interface{}) *InventoryElectricityContribution {
+	resource := c.eventResource(obj)
+	if resource == nil {
+		return nil
+	}
+	return &InventoryElectricityContribution{
+		client:                  c.client,
+		ElectricityContribution: resource.DeepCopy(),
+	}
+}
+
+// Only the internal handler maintains hierarchy state, in informer event order.
+// A delayed application callback must never reapply an old hierarchy change.
+func (c *electricitycontributionInventorySaurientV1Chainer) eventHandlers(addCB func(*InventoryElectricityContribution), updateCB func(*InventoryElectricityContribution, *InventoryElectricityContribution), deleteCB func(*InventoryElectricityContribution)) cache.ResourceEventHandlerFuncs {
+	handler := cache.ResourceEventHandlerFuncs{}
+	if addCB != nil {
+		handler.AddFunc = func(obj interface{}) {
+			if node := c.eventObject(obj); node != nil {
+				addCB(node)
+			}
+		}
+	}
+	if updateCB != nil {
+		handler.UpdateFunc = func(oldObj, newObj interface{}) {
+			oldNode, newNode := c.eventObject(oldObj), c.eventObject(newObj)
+			if oldNode != nil && newNode != nil {
+				updateCB(oldNode, newNode)
+			}
+		}
+	}
+	if deleteCB != nil {
+		handler.DeleteFunc = func(obj interface{}) {
+			if node := c.eventObject(obj); node != nil {
+				deleteCB(node)
+			}
+		}
+	}
+	return handler
+}
+
+func (c *electricitycontributionInventorySaurientV1Chainer) RegisterEventHandler(addCB func(obj *InventoryElectricityContribution), updateCB func(oldObj, newObj *InventoryElectricityContribution), deleteCB func(obj *InventoryElectricityContribution)) (cache.ResourceEventHandlerRegistration, error) {
+	informer, err := c.informer()
+	if err != nil {
+		return nil, err
+	}
+	return informer.AddEventHandler(c.eventHandlers(addCB, updateCB, deleteCB))
+}
+
+func (c *electricitycontributionInventorySaurientV1Chainer) RegisterAddCallback(cbfn func(obj *InventoryElectricityContribution)) (cache.ResourceEventHandlerRegistration, error) {
+	return c.RegisterEventHandler(cbfn, nil, nil)
+}
+
+func (c *electricitycontributionInventorySaurientV1Chainer) RegisterUpdateCallback(cbfn func(oldObj, newObj *InventoryElectricityContribution)) (cache.ResourceEventHandlerRegistration, error) {
+	return c.RegisterEventHandler(nil, cbfn, nil)
+}
+
+func (c *electricitycontributionInventorySaurientV1Chainer) RegisterDeleteCallback(cbfn func(obj *InventoryElectricityContribution)) (cache.ResourceEventHandlerRegistration, error) {
 	return c.RegisterEventHandler(nil, nil, cbfn)
 }
 

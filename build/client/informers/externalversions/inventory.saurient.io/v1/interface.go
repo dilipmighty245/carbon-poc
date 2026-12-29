@@ -18,6 +18,8 @@ type Interface interface {
 	COIDeclarations() COIDeclarationInformer
 	// Declarations returns a DeclarationInformer.
 	Declarations() DeclarationInformer
+	// ElectricityContributions returns a ElectricityContributionInformer.
+	ElectricityContributions() ElectricityContributionInformer
 	// EngagementTeamMembers returns a EngagementTeamMemberInformer.
 	EngagementTeamMembers() EngagementTeamMemberInformer
 	// Facilities returns a FacilityInformer.
@@ -91,6 +93,11 @@ func (v *version) COIDeclarations() COIDeclarationInformer {
 // Declarations returns a DeclarationInformer.
 func (v *version) Declarations() DeclarationInformer {
 	return &declarationInformer{factory: v.factory, tweakListOptions: v.tweakListOptions}
+}
+
+// ElectricityContributions returns a ElectricityContributionInformer.
+func (v *version) ElectricityContributions() ElectricityContributionInformer {
+	return &electricityContributionInformer{factory: v.factory, tweakListOptions: v.tweakListOptions}
 }
 
 // EngagementTeamMembers returns a EngagementTeamMemberInformer.

@@ -706,6 +706,7 @@ func main() {
 	}
 	orgHandler.Utilities = &api.FacilityUtilityHandler{Repo: &nexus.UtilityRepository{Client: nClient}, Telemetry: telemetryStore, Consumption: emissionsHandler.Consumption, Organisation: orgHandler}
 	emissionsHandler.RegisterRoutes(http.DefaultServeMux)
+	(&api.ElectricityHandler{Emissions: emissionsHandler, Client: nClient, Repo: &nexus.ElectricityRepository{Client: nClient}}).RegisterRoutes(http.DefaultServeMux)
 
 	// Redirect root / to /swagger/
 	http.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {

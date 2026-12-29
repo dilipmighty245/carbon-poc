@@ -962,20 +962,51 @@ export interface FacilityConsumption {
   meters: MeterConsumption[]; note: string;
 }
 
-async function consumptionFetch<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    ...init,
-    headers: {
-      'Content-Type': 'application/json',
-      'X-Tenant-ID': getActiveTenantId(),
-      Authorization: `Bearer ${localStorage.getItem('saurient_auth_token') || ''}`,
-    },
-  });
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({}));
-    throw new Error(error.error || `Request failed (${response.status})`);
+export class ApiRequestError extends Error {
+  status: number;
+  method: string;
+  path: string;
+  code: string;
+  diagnostics?: unknown;
+  constructor(message: string, status: number, method: string, path: string, code: string, diagnostics?: unknown) {
+    super(message); this.name = 'ApiRequestError'; this.status = status; this.method = method; this.path = path; this.code = code; this.diagnostics = diagnostics;
   }
-  return response.json();
+}
+
+async function consumptionFetch<T>(path: string, init?: RequestInit): Promise<T> {
+  const method = init?.method || 'GET';
+  const requestPath = `${API_BASE_URL}${path}`.split('?')[0];
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, {
+      ...init,
+      headers: { 'Content-Type': 'application/json', 'X-Tenant-ID': getActiveTenantId(), Authorization: `Bearer ${localStorage.getItem('saurient_auth_token') || ''}` },
+    });
+  } catch (error) {
+    if (error instanceof Error && error.name === 'AbortError') throw error;
+    throw new ApiRequestError('Cannot connect to the service. Check your connection and try again.', 0, method, requestPath, 'connection_failed');
+  }
+  const text = await response.text();
+  let payload: unknown;
+  try { payload = JSON.parse(text); } catch { payload = null; }
+  if (!response.ok) {
+    const details = payload && typeof payload === 'object' ? payload as Record<string, unknown> : {};
+    const serverMessage = typeof details.error === 'string' ? details.error : '';
+    const unavailableFeature = response.status === 404 && path.startsWith('/electricity/') && !serverMessage;
+    const fallback: Record<number, string> = {
+      401: 'Your session has expired. Sign in again to continue.',
+      403: 'You do not have permission to access this facility or action. Contact your organisation administrator.',
+      404: 'The requested record is unavailable. Refresh the records and check the selected facility.',
+      409: 'This record changed since you opened it. Refresh before trying again.',
+      503: 'The service is temporarily unavailable. Try again shortly.',
+    };
+    const message = unavailableFeature
+      ? 'Batch contributions are unavailable because the running service does not support this feature yet. Ask your administrator to update the service, then retry.'
+      : serverMessage || fallback[response.status] || 'The service could not complete this request. Try again; if the problem continues, share the technical details with support.';
+    throw new ApiRequestError(message, response.status, method, requestPath, unavailableFeature ? 'feature_unavailable' : typeof details.code === 'string' ? details.code : `http_${response.status}`, details.diagnostics);
+  }
+  if (payload === null) throw new ApiRequestError('The service returned an unexpected response. Try again; if this continues, contact support.', response.status, method, requestPath, 'invalid_response');
+  return payload as T;
 }
 
 /** Metered consumption and Scope 2 emissions derived from stored readings. Writes nothing. */
@@ -1003,6 +1034,13 @@ export function saveMeterCalculation(facilityId: string, meterId: string, period
 /** Persisted facility configuration uses the same signed tenant/session headers. */
 export function facilityUtilityRequest<T>(facilityId: string, path: string, method = 'GET', body?: unknown, signal?: AbortSignal): Promise<T> {
   return consumptionFetch(`/organisation/facilities/${encodeURIComponent(facilityId)}/${path}`, {
+    method, signal, ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+}
+
+/** Electricity-only pilot records and immutable, tenant-private evidence. */
+export function electricityRequest<T>(facilityId: string, path: string, method = 'GET', body?: unknown, signal?: AbortSignal): Promise<T> {
+  return consumptionFetch(`/electricity/${path}?${new URLSearchParams({ facility_id: facilityId })}`, {
     method, signal, ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
 }

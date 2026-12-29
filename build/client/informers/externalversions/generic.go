@@ -60,6 +60,8 @@ func (f *sharedInformerFactory) ForResource(resource schema.GroupVersionResource
 		return &genericInformer{resource: resource.GroupResource(), informer: f.InventorySaurient().V1().COIDeclarations().Informer()}, nil
 	case inventorysaurientiov1.SchemeGroupVersion.WithResource("declarations"):
 		return &genericInformer{resource: resource.GroupResource(), informer: f.InventorySaurient().V1().Declarations().Informer()}, nil
+	case inventorysaurientiov1.SchemeGroupVersion.WithResource("electricitycontributions"):
+		return &genericInformer{resource: resource.GroupResource(), informer: f.InventorySaurient().V1().ElectricityContributions().Informer()}, nil
 	case inventorysaurientiov1.SchemeGroupVersion.WithResource("engagementteammembers"):
 		return &genericInformer{resource: resource.GroupResource(), informer: f.InventorySaurient().V1().EngagementTeamMembers().Informer()}, nil
 	case inventorysaurientiov1.SchemeGroupVersion.WithResource("facilities"):

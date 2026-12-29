@@ -59,6 +59,11 @@ func (r *inventory_SupplierResolver) Declarations(ctx context.Context, obj *mode
 	return getInventorySupplierDeclarationsResolver(obj, id)
 }
 
+// ElectricityContributions is the resolver for the ElectricityContributions field.
+func (r *inventory_TenantResolver) ElectricityContributions(ctx context.Context, obj *model.InventoryTenant, id *string) ([]*model.InventoryElectricityContribution, error) {
+	return getInventoryTenantElectricityContributionsResolver(obj, id)
+}
+
 // UtilitySetups is the resolver for the UtilitySetups field.
 func (r *inventory_TenantResolver) UtilitySetups(ctx context.Context, obj *model.InventoryTenant, id *string) ([]*model.InventoryUtilitySetup, error) {
 	return getInventoryTenantUtilitySetupsResolver(obj, id)

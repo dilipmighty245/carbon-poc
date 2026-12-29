@@ -56,6 +56,8 @@ models:
         resolver: true
   inventory_Tenant:
     fields:
+      ElectricityContributions:
+        resolver: true
       UtilitySetups:
         resolver: true
       FacilityAssets:

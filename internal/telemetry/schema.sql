@@ -111,3 +111,23 @@ CREATE INDEX IF NOT EXISTS emission_calculations_facility ON emission_calculatio
 
 -- Preserve interpretation even if facility mappings are subsequently revised.
 ALTER TABLE emission_calculations ADD COLUMN IF NOT EXISTS mapping_snapshots jsonb NOT NULL DEFAULT '[]'::jsonb;
+
+-- Immutable derived electricity evidence. Business batch context remains in Nexus.
+CREATE TABLE IF NOT EXISTS electricity_evidence (
+ id text PRIMARY KEY,
+ tenant_id text NOT NULL,
+ facility_id text NOT NULL,
+ batch_record_id text NOT NULL,
+ content bytea NOT NULL,
+ content_hash text NOT NULL,
+ created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS electricity_evidence_owner ON electricity_evidence(tenant_id,facility_id,batch_record_id);
+CREATE OR REPLACE FUNCTION electricity_evidence_append_only() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN RAISE EXCEPTION 'electricity evidence is append-only; create a successor batch'; END;
+$$;
+DO $$ BEGIN
+ IF NOT EXISTS(SELECT 1 FROM pg_trigger WHERE tgname='electricity_evidence_immutable' AND tgrelid='electricity_evidence'::regclass) THEN
+ CREATE TRIGGER electricity_evidence_immutable BEFORE UPDATE OR DELETE ON electricity_evidence FOR EACH ROW EXECUTE FUNCTION electricity_evidence_append_only();
+ END IF;
+END $$;
